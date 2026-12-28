@@ -77,9 +77,25 @@ public final class Site {
         return best;
     }
 
+    /** Free blocks between two machines: enough to walk through and to stand in with a bucket. */
+    static final int WALK = 2;
     static final int YARD_X = 13, YARD_Z = 11;
     /** A clear, flat place for a module close to a point: lowest corner, or null. Keeps a walkway round other modules. */
     public static int[] find(Remembered w, int sx, int sy, int sz, int[] near, Stations st) {
+        // wall to wall with what stands already, in line with it: short ways, one yard, little ground to level
+        int[] row = null; double rs = 1e9;
+        for (Stations.Built o : st.built) {
+            if (!st.modules.containsKey(o.id)) continue;
+            int[] q = st.box(o);
+            if (Math.abs(q[1] - near[1]) > 4 || Math.hypot(q[0] - near[0], q[2] - near[2]) > 60) continue;
+            int xe = q[3] + WALK + 1, xw = q[0] - WALK - sx, zs = q[5] + WALK + 1, zn = q[2] - WALK - sz;
+            for (int[] c : new int[][] {{xe, q[2]}, {xe, q[5] - sz + 1}, {xw, q[2]}, {xw, q[5] - sz + 1}, {q[0], zs}, {q[3] - sx + 1, zs}, {q[0], zn}, {q[3] - sx + 1, zn}}) {
+                double d = Math.hypot(c[0] + sx / 2.0 - near[0], c[1] + sz / 2.0 - near[2]);
+                if (d >= rs || d > 45 || !ground(w.info(c[0], q[1] - 1, c[1])) || !level(w, c[0], q[1], c[1], sx, sy, sz) || taken(c[0], c[1], sx, sz, st, near)) continue;
+                rs = d; row = new int[] {c[0], q[1], c[1]};
+            }
+        }
+        if (row != null) return row;
         // the yard first: cells of 13 by 11 round the middle, the nearest free one, so that machines stand in rows with room to walk
         if (sx <= YARD_X - 2 && sz <= YARD_Z - 2) {
             List<int[]> cells = new ArrayList<>();
@@ -137,7 +153,7 @@ public final class Site {
     static boolean taken(int x, int z, int sx, int sz, Stations st, int[] near) {
         if (near[0] >= x - 4 && near[0] <= x + sx + 3 && near[2] >= z - 4 && near[2] <= z + sz + 3) return true; // not on our own doorstep
         for (int i = x - 1; i <= x + sx; i += Math.max(1, Math.min(8, sx))) for (int k = z - 1; k <= z + sz; k += Math.max(1, Math.min(8, sz))) if (st.barred.test(i, k) || st.barred.test(x + sx, z + sz)) return true;
-        for (Stations.Built b : st.built) { if (!st.modules.containsKey(b.id)) continue; int[] q = st.box(b); if (x - 4 <= q[3] && x + sx + 3 >= q[0] && z - 4 <= q[5] && z + sz + 3 >= q[2]) return true; }
+        for (Stations.Built b : st.built) { if (!st.modules.containsKey(b.id)) continue; int[] q = st.box(b); if (x - WALK <= q[3] && x + sx - 1 + WALK >= q[0] && z - WALK <= q[5] && z + sz - 1 + WALK >= q[2]) return true; }
         return false;
     }
 

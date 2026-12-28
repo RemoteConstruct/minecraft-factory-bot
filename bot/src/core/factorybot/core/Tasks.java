@@ -1610,7 +1610,7 @@ public final class Tasks {
                 if (!l.isEmpty() && b.chests.all.values().stream().anyMatch(r -> r.dim.equals(b.me.dimension()) && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 90)) { b.push(new Fetch(b, l).within(150), "for the mine"); return true; }
             }
             // three smooth stones and three sticks for five hundred blows that take nine blocks each
-            if (!hammered && want.ore) {
+            if (!hammered && want.ore && n >= 20) { // for a handful it is not worth the smelting
                 hammered = true;
                 if (Bore.hammer(b) < 0 && b.recipes != null) {
                     if (b.chests.total(HAMMER, b.me.dimension()) > 0) { b.push(new Withdraw(b, HAMMER, 1, null).within(200), "for the mine"); return true; }
