@@ -2219,7 +2219,35 @@ public final class Tasks {
     // ---------------------------------------------------------------- containers
 
     /** Shared part: walk to a container, open it like a player, act, close it. */
+    /** Something of no account that stands there and can go: earth and stone, a plank, a crafting table. Never a chest, a machine or a piece of a build. */
+    static boolean loose(Brain b, int x, int y, int z) {
+        Cells.Info q = b.mem.info(x, y, z);
+        return b.mem.known(x, y, z) && q.height > 0 && q.breakable() && !b.foreign(x, z) && !b.stations.inside(b.me.dimension(), x, y, z)
+                && (q.is(Cells.WORKBENCH) || !q.is(Cells.CONTAINER | Cells.MACHINE | Cells.FURNACE | Cells.BED | Cells.DOOR | Cells.SPAWNER) && !q.id.endsWith("farmland") && (Names.natural(q.id) || q.id.endsWith("_planks") || q.id.matches("minecraft:(cobblestone|cobbled_deepslate|torch|ladder|scaffolding)")));
+    }
+    /** What stands on a thing or right before it and keeps me from getting at it, the one nearest to me; or MIN_VALUE. */
+    static long inTheWay(Brain b, int x, int y, int z) {
+        if (b.mem.info(x, y, z).id.contains("chest") && b.mem.info(x, y + 1, z).is(Cells.OPAQUE) && loose(b, x, y + 1, z)) return P.pack(x, y + 1, z);
+        long best = Long.MIN_VALUE; double bd = 1e9;
+        for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0, 0}}) for (int h = d[0] == 0 && d[1] == 0 ? 1 : 0; h <= 1; h++) {
+            if (!loose(b, x + d[0], y + h, z + d[1])) continue;
+            double e = P.dist(P.pack(x + d[0], y + h, z + d[1]), b.me.x(), b.me.eyeY(), b.me.z()) - (b.mem.info(x + d[0], y + h, z + d[1]).is(Cells.WORKBENCH) ? 3 : 0);
+            if (e < bd) { bd = e; best = P.pack(x + d[0], y + h, z + d[1]); }
+        }
+        return best;
+    }
     abstract static class AtBox extends Task {
+        /** No way to it: before giving up, whatever blocks it goes. */
+        private boolean freeUp() {
+            if (cleared >= 5) return false;
+            long p = inTheWay(b, P.x(box), P.y(box), P.z(box));
+            if (p == Long.MIN_VALUE || P.dist(p, b.me.x(), b.me.y(), b.me.z()) > 12) return false;
+            cleared++; near = 0; walkFails = 0; blind = 0; there = false; b.nav.stop();
+            b.log(b.mem.info(P.x(p), P.y(p), P.z(p)).id + " at " + P.str(p) + " is in the way, out with it");
+            b.push(new Collect(b, i -> i.endsWith("crafting_table"), 5, 3).at_(p), "what stood there");
+            b.push(new Mine(b, P.x(p), P.y(p), P.z(p)).within(25), "it is in the way");
+            return true;
+        }
         protected long box = Long.MIN_VALUE;
         private int clicks, tries, walkFails;
         private long wait;
@@ -2251,7 +2279,7 @@ public final class Tasks {
             if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.AIR)) { b.chests.forget(b.me.dimension(), box); b.stations.lost(b.me.dimension(), x, y, z); unreachable("it is gone"); return true; }
             if (b.foreign(x, z)) { unreachable("claimed by " + b.whose(x, z)); return true; }
             // buried, or under our own feet: walking round it for ever helps nobody
-            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 400) { unreachable("I cannot get at it"); return true; }
+            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 200) { if (freeUp()) return false; if (near > 400) { unreachable("I cannot get at it"); return true; } }
             if (there && b.me.y() > y + 0.3 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 1.0) there = false;
             if (there && !Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.3)) there = false;
             if (there) {
@@ -2290,11 +2318,11 @@ public final class Tasks {
             // in the barrel room: to the one spot from which all of them can be opened
             if (tries == 0 && walkFails == 0 && b.room != null && b.room.has(b.me.dimension(), box)) to = new Goal.Near(b.room.x, b.room.y, b.room.z, 0);
             Nav.State s = walk(b, out, tries > 0 && walkFails == 0 ? new Goal.Under(to, y) : to, travel(b));
-            if (s == Nav.State.FAILED) { b.nav.stop(); if (++walkFails > 1) { unreachable(b.nav.why.isEmpty() ? "no way to it" : b.nav.why); return true; } }
+            if (s == Nav.State.FAILED) { b.nav.stop(); if (++walkFails > 1) { if (freeUp()) return false; unreachable(b.nav.why.isEmpty() ? "no way to it" : b.nav.why); return true; } }
             if (s == Nav.State.ARRIVED) {
                 b.nav.stop(); there = true;
                 // here I am, and from here it cannot be reached after all: a step back and another side of it
-                if (!Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.3) && ++blind > 3) { blind = 0; back = true; if (++tries > 3) { unreachable("I cannot see it from anywhere"); return true; } }
+                if (!Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.3) && ++blind > 3) { if (freeUp()) return false; blind = 0; back = true; if (++tries > 3) { unreachable("I cannot see it from anywhere"); return true; } }
             }
             return false;
         }

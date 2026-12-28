@@ -150,7 +150,9 @@ final class Farm {
                     long p = P.pack(a, y, c);
                     if (!ok) { ok = true; if (++looks > 1) { looks = 0; done.add(p); b.avoid.put(p, b.tick + 48000); return R.RUN; } } // not again at the next visit either: the field is big enough without that corner
                     Cells.Info up = b.mem.info(a, y, c), g = b.mem.info(a, y - 1, c);
-                    if (!up.is(Cells.AIR) && b.mem.known(a, y, c) && Hands.soft(up)) { b.push(new Tasks.Mine(b, a, y, c), "clearing the ground"); return R.RUN; }
+                    if (!up.is(Cells.AIR) && b.mem.known(a, y, c) && (Hands.soft(up) || Tasks.loose(b, a, y, c))) { b.push(new Tasks.Mine(b, a, y, c), "clearing the ground"); return R.RUN; }
+                    // a stone hanging right over it is as bad: no room to stand, no light
+                    if (Tasks.loose(b, a, y + 1, c)) { b.push(new Tasks.Mine(b, a, y + 1, c), "clearing the ground"); return R.RUN; }
                     if (!g.id.endsWith("farmland")) {
                         if (!soil(g)) {
                             if (b.bag.count("minecraft:dirt") == 0 || tilled.merge(p, 1, Integer::sum) > 4) { done.add(p); return R.RUN; }
