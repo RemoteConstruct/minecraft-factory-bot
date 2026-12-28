@@ -55,6 +55,7 @@ final class Book implements Recipes.Book {
                 byItem.computeIfAbsent(id, k -> new ArrayList<>()).add(new Recipes.Grid(h.id().toString(), w, ht, slots, id, out.getCount()));
             } catch (RuntimeException | LinkageError e) { /* one odd recipe must not lose the rest */ }
         }
+        Recipes.distinct(byItem);
     }
     @Override public List<Recipes.Grid> making(String item) { return byItem.getOrDefault(item, List.of()); }
     private final List<Resolver.Cook> cook = new ArrayList<>();

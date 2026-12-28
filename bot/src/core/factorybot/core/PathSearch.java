@@ -39,6 +39,8 @@ public final class PathSearch {
         public int dive = 11, deep;
         /** Extra for every step in water. */
         public double wetCost;
+        /** Extra for every step beside a drop that kills. */
+        public double ledge;
         public int blocks;             // building blocks in the bag
         public int maxFall = 3, maxY = 320;
         public int maxNodes = 60000;
@@ -197,11 +199,23 @@ public final class PathSearch {
     private boolean inside;
     private boolean on(int x, int y, int z) { for (int[] q : o.off) if (x >= q[0] && x <= q[3] && z >= q[2] && z <= q[5] && y >= q[1] && y <= q[4] + 1) return !w.info(x, y - 1, z).id.equals("minecraft:stone_bricks"); return false; } // a platform of stone bricks is there to be walked on
     private void start() { digs.clear(); guessed = false; }
+    private double rim;
+    /** On how many sides it goes down eight blocks or more. */
+    private int drops(int x, int y, int z) {
+        int n = 0;
+        for (int k = 0; k < 4; k++) {
+            int a = x + (k == 0 ? 1 : k == 1 ? -1 : 0), c = z + (k == 2 ? 1 : k == 3 ? -1 : 0);
+            boolean open = true;
+            for (int d = -1; d <= 8 && open; d++) { int q = w.cell(a, y - d, c); if (q == 0) { open = d > 3; break; } Cells.Info i = w.cells().info(q); if (i.height > 0 || i.is(Cells.WATER)) open = false; }
+            if (open) n++;
+        }
+        return n;
+    }
     private void relax(int x, int y, int z, Kind k, double cost) {
         if (!(cost < 1e6)) return;
         if (y < -64 || y > o.maxY) return;
         if (guessed) cost += o.unknownCost;
-        cost += extras(x, y, z);
+        cost += extras(x, y, z) + rim;
         // diving is a last resort, and never for longer than a few seconds
         int down = wet(w.info(x, y + 1, z)) ? deep[cur] + 1 : 0;
         if (down > o.dive) return;
@@ -261,6 +275,7 @@ public final class PathSearch {
             double hh = goal.h(x, y, z);
             for (int i = 0; i < 3; i++) { double score = hh + g[cur] * pat[i]; if (score < bs[i] - 1e-9 && deep[cur] == 0) { /* half a way must not end under water */ bs[i] = score; best[i] = cur; } }
             if (++count > o.maxNodes || (count & 255) == 0 && System.currentTimeMillis() > stop) break;
+            rim = o.ledge > 0 && count > 1 ? o.ledge * drops(x, y, z) : 0;
             expand(x, y, z);
         }
         res.visited = count;

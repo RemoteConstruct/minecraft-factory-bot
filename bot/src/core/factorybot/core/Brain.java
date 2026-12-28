@@ -288,10 +288,10 @@ public final class Brain {
     private void killedAt(int x, int y, int z) {
         long now = me.gameTime();
         deaths.removeIf(q -> q.until < now);
-        boolean twice = false;
-        for (Zone q : deaths) twice |= q.dim.equals(dim) && P.dist(P.pack(q.x, q.y, q.z), x, y, z) < 17;
+        boolean twice = false; int often = 0;
+        for (Zone q : deaths) if (q.dim.equals(dim) && P.dist(P.pack(q.x, q.y, q.z), x, y, z) < 17) { twice = true; often++; }
         deaths.add(new Zone(x, y, z, dim, false, now + 48000));
-        if (twice && !nearHome(x, z)) zones.add(new Zone(x, y, z, dim, false, now + 48000));
+        if (twice && !nearHome(x, z) || often >= 2 && home != null && Math.hypot(P.x(home.pos()) - x, P.z(home.pos()) - z) > 20) zones.add(new Zone(x, y, z, dim, false, now + 48000));
     }
     private static JsonArray zonesJson(List<Zone> l) { JsonArray w = new JsonArray(); for (Zone z : l) { JsonObject q = new JsonObject(); q.addProperty("x", z.x); q.addProperty("y", z.y); q.addProperty("z", z.z); q.addProperty("dimension", z.dim); q.addProperty("water", z.water); q.addProperty("until", z.until); w.add(q); } return w; }
     private static void readZones(JsonObject o, String key, List<Zone> to) { if (o.has(key)) for (JsonElement e : o.getAsJsonArray(key)) { JsonObject q = e.getAsJsonObject(); to.add(new Zone(q.get("x").getAsInt(), q.get("y").getAsInt(), q.get("z").getAsInt(), q.get("dimension").getAsString(), q.get("water").getAsBoolean(), q.get("until").getAsLong())); } }

@@ -78,7 +78,11 @@ final class JobLog {
         e.calls.addLast(b.tick); while (e.calls.size() > 30) e.calls.removeFirst();
         if (e.calls.size() == 30 && b.tick - e.calls.peekFirst() < 1200 && e.done == e.doneThen && !LITTLE.contains(t.name)) { e.banUntil = b.tick + 2400; e.calls.clear(); return "round in circles with it"; }
         if (e.done != e.doneThen) { e.doneThen = e.done; e.calls.clear(); }
-        if (!BIG.contains(t.name)) return null;
+        if (!BIG.contains(t.name)) {
+            // a little job at one spot that failed six times running is not going to work now
+            if (LITTLE.contains(t.name) || e.misses.size() < 6 || b.tick - e.lastFail > 6000 || b.tick - e.misses.peekFirst() > DAY / 2) return null;
+            return "that failed six times running";
+        }
         e.misses.removeIf(m -> b.tick - m > DAY / 2);
         if (e.misses.size() < 3 || b.tick - e.lastFail > 6000) return null;
         String most = ""; int n = 0; for (var w : e.why.entrySet()) if (w.getValue() > n) { n = w.getValue(); most = w.getKey(); }

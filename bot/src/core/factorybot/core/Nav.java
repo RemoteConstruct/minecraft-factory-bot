@@ -144,6 +144,7 @@ public final class Nav {
         o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
         o.deep = b.me.eyesInWater() ? b.under / 11 : 0;
         o.zones = b.live();
+        if (!a.hasSky()) o.ledge = 4; // one hit from a ghast or a skeleton there and it is all over
         // just out of the water with empty lungs: anything dry is better, even twice as long
         if (b.tick - b.gaspTick < 1500) { o.wetCost = Math.max(o.wetCost, 25); o.dive = Math.min(o.dive, 6); }
         if (s.dry) { o.wetCost = 200; o.dive = 0; o.maxNodes = Math.max(o.maxNodes, 30000); }

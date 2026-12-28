@@ -23,7 +23,8 @@ public final class Gate {
         private int[] from;
         Make(Brain b) { super(b, "portal"); }
         private static final int[][] FRAME = {{0, 0, 0}, {1, 0, 1}, {2, 0, 1}, {3, 0, 0}, {0, 1, 1}, {3, 1, 1}, {0, 2, 1}, {3, 2, 1}, {0, 3, 1}, {3, 3, 1}, {0, 4, 0}, {3, 4, 0}, {1, 4, 1}, {2, 4, 1}};
-        public void childDone(Task c, boolean good) { if (!good) { tries++; note = c.note; } }
+        private int[] made; private boolean good;
+        public void childDone(Task c, boolean ok) { if (c.name.equals("flatten")) good = ok; if (!ok) { tries++; note = c.note; } }
         public R tick(Out out) {
             if (tries > 8) return fail(note);
             if (find(b) != Long.MIN_VALUE) return done("there is a portal at " + P.str(find(b)));
@@ -34,6 +35,7 @@ public final class Gate {
                 int o = b.bag.count(OBS);
                 { if (!Work.bring(b, Map.of(OBS, left), "for the portal")) b.push(Work.obtain(b, OBS, left - o), "for the portal"); tries++; return R.RUN; }
             }
+            if (made != null && good && at == null) { at = made; b.portals.put("site " + b.me.dimension(), P.pack(at[0], at[1], at[2])); b.save(); }
             if (at == null) {
                 for (Map.Entry<String, Integer> e : Map.of(CORNER, 4, "minecraft:flint_and_steel", 1).entrySet()) if (b.bag.count(e.getKey()) < e.getValue()) { tries++; if (!Work.bring(b, Map.of(e.getKey(), e.getValue()), "for the portal")) b.push(Work.obtain(b, e.getKey(), e.getValue()), "for the portal"); return R.RUN; }
                 if (b.home != null && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) > 40 && looks == 0) { looks++; b.push(new Tasks.GoHome(b), "the portal goes near home"); return R.RUN; }
@@ -44,7 +46,7 @@ public final class Gate {
                     // hills all round: then a place is made for it
                     levelled = true;
                     int[] q = Site.leastWork(b, 4, 5, 3, f, 600, Set.of());
-                    if (q != null) { b.event("note", "no flat place for the portal, making one at " + q[0] + " " + q[1] + " " + q[2]); b.push(new Flatten(b, new int[] {q[0], q[2], q[0] + 3, q[2] + 2, q[1]}).wide(5).within(600), "a place for the portal"); return R.RUN; }
+                    if (q != null) { made = new int[] {q[0], q[1], q[2]}; good = false; b.event("note", "no flat place for the portal, making one at " + q[0] + " " + q[1] + " " + q[2]); b.push(new Flatten(b, new int[] {q[0], q[2], q[0] + 3, q[2] + 2, q[1]}).wide(5).within(600), "a place for the portal"); return R.RUN; }
                 }
                 if (at == null) { if (++looks > 4) return fail("no flat clear place for a portal near home"); b.push(new Tasks.Survey(b, null, 4), "a place for the portal"); return R.RUN; }
                 return R.RUN;

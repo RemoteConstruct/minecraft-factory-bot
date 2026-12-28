@@ -297,7 +297,7 @@ public final class Threats {
             if (oneHit) { mode = Mode.FIGHT; target = s; reason = "one hit, then away"; return; }
             if (k.explodes && s.swelling && d < 7.6) { /* it only calms down when I am seven blocks off or out of its sight */ flee(s, "creeper about to blow"); return; }
             if (k.explodes && fuse.getOrDefault(s.id, 0) > 0 && d < 9.5 && b.tick - s.seenTick < 10 && !veiled(s)) { flee(s, "its fuse is still warm"); return; }
-            if (k.range >= 8 && d < 17 && b.tick - s.seenTick < 100 && !s.type.matches(".*(skeleton|stray|bogged).*") && b.feared(s.type)) { flee(s, "that one has killed me twice"); return; }
+            if (k.range >= 8 && d < 17 && b.tick - s.seenTick < 100 && !s.type.matches(".*(skeleton|stray|bogged).*") && b.feared(s.type) && !(a.effects().contains("slowness") && d < 9)) { flee(s, "that one has killed me twice"); return; }
             if (k.never && d < 20 && b.tick - s.seenTick < 100) { flee(s, "far too strong: " + s.type); return; }
         }
         // --- who counts

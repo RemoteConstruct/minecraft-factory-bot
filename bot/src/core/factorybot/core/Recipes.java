@@ -13,6 +13,22 @@ public final class Recipes {
     public record Grid(String recipe, int w, int h, List<List<String>> slots, String out, int count) {
         public boolean small() { return w <= 2 && h <= 2; }
     }
+    /** Eight stones make a furnace, but eight of one certain stone make another furnace by a recipe of their own: that stone is taken off the list of the first. */
+    public static void distinct(Map<String, List<Grid>> all) {
+        Map<String, String> own = new HashMap<>();
+        for (List<Grid> l : all.values()) for (Grid g : l) { List<String> u = uniform(g); if (u != null && u.size() == 1) own.putIfAbsent(mask(g) + u.get(0), g.out()); }
+        for (List<Grid> l : all.values()) for (int i = 0; i < l.size(); i++) {
+            Grid g = l.get(i); List<String> u = uniform(g);
+            if (u == null || u.size() < 2) continue;
+            List<String> left = new ArrayList<>(u); String m = mask(g);
+            left.removeIf(o -> own.containsKey(m + o) && !own.get(m + o).equals(g.out()));
+            if (left.isEmpty() || left.size() == u.size()) continue;
+            List<List<String>> s = new ArrayList<>(); for (List<String> o : g.slots()) s.add(o.isEmpty() ? o : List.copyOf(left));
+            l.set(i, new Grid(g.recipe(), g.w(), g.h(), s, g.out(), g.count()));
+        }
+    }
+    private static List<String> uniform(Grid g) { List<String> u = null; for (List<String> o : g.slots()) if (!o.isEmpty()) { if (u == null) u = o; else if (!u.equals(o)) return null; } return u; }
+    private static String mask(Grid g) { StringBuilder s = new StringBuilder().append(g.w()).append('x').append(g.h()); for (List<String> o : g.slots()) s.append(o.isEmpty() ? '.' : '#'); return s.toString(); }
     /** The game's own recipe book (what JEI shows a player). May be null. */
     public interface Book {
         /** Groups of blocks that a Chipped table turns into one another. */
