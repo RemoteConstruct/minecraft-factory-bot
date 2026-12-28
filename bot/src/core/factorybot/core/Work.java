@@ -447,6 +447,12 @@ public final class Work {
             int f = b.bag.free();
             if (f >= 14 || tries == 0 && f >= 12) return done("put things away");
             if (!tossed && Tasks.Toss.rubble(b).size() >= 2) { tossed = true; b.push(new Tasks.Toss(b), "rubble first"); return R.RUN; }
+            // in another world than home there is no chest and often no wood for one: what is cheap goes, and if that is not enough the lot goes home through the portal
+            if (b.home != null && !b.home.dim().equals(b.me.dimension())) {
+                if (!light) { light = true; if (b.worths.known()) { b.push(new Tasks.Toss(b).cheap(32), "only the good things come along"); return R.RUN; } }
+                if (f >= 4) return done("left the cheap things behind");
+                if (!through && b.portals.containsKey(b.me.dimension())) { through = true; b.grant(12000); b.push(new Gate.Go(b, b.home.dim()).within(600), "home with a full bag"); return R.RUN; }
+            }
             if (tries > 5) return fail("could not put things away: " + note);
             double[] at = b.home != null && b.home.dim().equals(b.me.dimension()) ? new double[] {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())} : new double[] {b.me.x(), b.me.y(), b.me.z()};
             if (!here && Tasks.Surface.deep(b) && at[1] - b.me.y() > 25) here = true; // the way home is longer than it looks
@@ -477,7 +483,7 @@ public final class Work {
             return R.RUN;
         }
         private int stage, before;
-        private boolean tossed, light;
+        private boolean tossed, light, through;
     }
 
     /** The chests at home fill up with things nobody will ever want: out with them, a bag at a time. */

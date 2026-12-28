@@ -17,6 +17,8 @@ public final class Vision {
     public final Map<Integer, Sighting> sightings = new HashMap<>();
     /** Extra spots worth a direct look (path ahead, block being mined). Only used when inside the view cone. */
     public final List<double[]> attention = new ArrayList<>();
+    static final int AROUND = Integer.getInteger("AROUND", 0);
+    private long near;
     public long raysCast;
     /** Where the eye met nothing but darkness: a black hole in a hillside looks like this. */
     final it.unimi.dsi.fastutil.longs.LongOpenHashSet gloom = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
@@ -44,6 +46,12 @@ public final class Vision {
             if (l < 0.01 || l > range) continue;
             dx /= l; dy /= l; dz /= l;
             if (inCone(dx, dy, dz, f, r, u, tanH, tanV)) ray(mem, ox, oy, oz, dx, dy, dz, Math.min(range, l + 1.5), range, gameTime);
+        }
+        // what is within a few steps a person knows without looking: they came past it, or fill it in from the corner of the eye. Open faces only, like every other look
+        for (int i = 0; i < AROUND; i++) {
+            near += 1;
+            double z = near * 0.6180339887498949 % 1 * 2 - 1, a = near * 0.7548776662466927 % 1 * Math.PI * 2, c = Math.sqrt(1 - z * z);
+            ray(mem, ox, oy, oz, Math.cos(a) * c, z, Math.sin(a) * c, 5.5, range, gameTime);
         }
         for (int i = 0; i < maxRays; i++) {
             if ((i & 7) == 7 && System.nanoTime() > end) break;

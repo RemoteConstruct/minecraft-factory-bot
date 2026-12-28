@@ -586,6 +586,8 @@ public final class Survival {
             double q = s.dist(a.x(), a.y(), a.z());
             if (q > 16 || b.tick - s.seenTick > 60 || Math.abs(s.y - a.y()) > 5) continue;
             if (s.swelling && q < 4 || open && Threats.kind(s).explodes() && q < 7) return false;
+            // half a second is what a wall takes. With a creeper this close and the wall still open, standing here is the worst of all
+            if (Threats.kind(s).explodes() && q < 5.5 && b.tick - boxSince < 90 && b.tick - boxSince > 14) { boxNot = b.tick + 80; boxSince = -999; return false; }
             if (Threats.kind(s).range() > 5) bows++;
             if (!b.threats.veiled(s)) nd = Math.min(nd, q);
             double v = 1 / Math.max(1, q);

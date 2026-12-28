@@ -791,6 +791,12 @@ public final class Brain {
             fetching = false; worth = false; // what lies down there stays there
             if (!own && !graves.isEmpty()) graves.remove(graves.size() - 1);
             save();
+        } else if (cause.contains("radiation")) {
+            // what glows there goes on glowing: nothing down there is worth it without the suit, my own things included
+            int x = P.x(deathPos), y = P.y(deathPos), z = P.z(deathPos);
+            for (int[] o : new int[][] {{0, 0}, {9, 0}, {-9, 0}, {0, 9}, {0, -9}}) zones.add(new Zone(x + o[0], y, z + o[1], dim, false, Long.MAX_VALUE));
+            graves.removeIf(g -> g.dim.equals(dim) && P.dist(g.at, x, y, z) < 14); fetching = false; worth = false;
+            mine = null; ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::zoned));
         } else if (!own) killedAt(P.x(deathPos), P.y(deathPos), P.z(deathPos));
         while (graves.size() > 30) { int k = 0; for (int i = graves.size() - 1; i >= 0; i--) if (!graves.get(i).worth || !graves.get(i).dim.equals("minecraft:the_nether")) k = i; graves.remove(k); }
         if (cause.contains("drown")) {

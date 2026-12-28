@@ -47,7 +47,15 @@ final class Control {
         if (mc.level != null) { opening = false; return; }
         Screen s = mc.screen;
         if (s == null || s instanceof TitleScreen || s instanceof GenericMessageScreen || s instanceof LevelLoadingScreen) return;
-        for (var c : s.children()) if (c instanceof net.minecraft.client.gui.components.AbstractButton q && q.active && q.getMessage().getString().equals("Proceed")) { FactoryBot.LOG.info("Factory Bot control: proceed"); q.onPress(); return; }
+        for (var c : s.children()) if (c instanceof net.minecraft.client.gui.components.AbstractButton q && q.active && (q.getMessage().getString().equals("Proceed") || s instanceof net.minecraft.client.gui.screens.BackupConfirmScreen && q.getMessage().equals(Component.translatable("selectWorld.backupJoinSkipButton")))) { FactoryBot.LOG.info("Factory Bot control: proceed"); q.onPress(); return; }
+        if (s.getClass().getName().equals("org.betterx.bclib.client.gui.screens.ConfirmFixScreen")) {
+            // the same question with buttons of its own kind: yes, and with a backup
+            if (told == s) return;
+            told = s;
+            try { var m = s.getClass().getDeclaredMethod("resolve", boolean.class, boolean.class); m.setAccessible(true); FactoryBot.LOG.info("Factory Bot control: proceed, with a backup"); m.invoke(s, true, true); }
+            catch (ReflectiveOperationException | RuntimeException e) { FactoryBot.LOG.warn("Factory Bot control: that screen does not answer: {}", e.toString()); }
+            return;
+        }
         if (told != s) { told = s; StringBuilder l = new StringBuilder(); for (var c : s.children()) l.append(' ').append(c.getClass().getName()); FactoryBot.LOG.info("Factory Bot control: waiting at {} with{}", s.getClass().getName(), l); }
     }
     void tick(Minecraft mc, String linkDir) {
