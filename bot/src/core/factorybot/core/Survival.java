@@ -491,7 +491,8 @@ public final class Survival {
         fledAt = b.tick;
         // far enough for the moment: into the ground, before they are here again
         boolean archers = DIGIN && b.threats.archersOnly();
-        if (b.threats.hide && !fuse && (archers || b.tick - fleeSince > 30) && (archers || b.threats.nearest() > GAP || b.tick - fleeSince > 140 && b.threats.nearest() > 8) && a.onGround() && !a.inWater() && b.tick > digAt && !b.hasTask("shelter") && !b.hasTask("sleep") && b.hasWork() && b.bag.countBuilding() > 0) {
+        boolean run4 = homeward() != null;
+        if (b.threats.hide && !fuse && !run4 && (archers || b.tick - fleeSince > 30) && (archers || b.threats.nearest() > GAP || b.tick - fleeSince > 140 && b.threats.nearest() > 8) && a.onGround() && !a.inWater() && b.tick > digAt && !b.hasTask("shelter") && !b.hasTask("sleep") && b.hasWork() && b.bag.countBuilding() > 0) {
             digAt = b.tick + 300; hideAt = b.tick + 1200;
             b.push(new Tasks.Shelter(b).heal(), "too many of them: out of sight until I am well");
             return false;
@@ -516,8 +517,15 @@ public final class Survival {
             double r = t != null && Threats.kind(t).explodes() ? 12 : t != null && Threats.kind(t).range() > 10 ? 26 : 20;
             escape = new Goal.Away(from.toArray(new double[0][]), r);
             if (home) escape = new Goal.Column(P.floor(anchor[0]), P.floor(anchor[2]), 8);
+            // hurt or outnumbered up on the land: not away from this one and that one in circles, but home. There is my bed, and should it end on the way my things lie near it
+            double[] way = fuse ? null : homeward();
+            if (way != null && !stuck) {
+                escape = new Goal.Column(P.floor(way[0]), P.floor(way[1]), 5);
+                if (b.tick - homeRun > 400) b.event("note", "too much for me here: straight home, " + (int) Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) + " blocks");
+                homeRun = b.tick;
+            }
             // from arrows: behind something, when there is anything near
-            int[] c = COVER && !fuse ? cover() : null;
+            int[] c = COVER && !fuse && way == null ? cover() : null;
             if (c != null) escape = new Goal.At(c[0], c[1], c[2]);
             // swimming away from anything is hopeless: ashore first
             double[] land = a.inWater() ? shore() : null;
@@ -557,6 +565,28 @@ public final class Survival {
         return true;
     }
     private double[] anchor;
+    private long homeRun = -9999;
+    /** Badly hurt or too many of them, up on the land, legs that still run, and home not a day away: the next stretch of the straight way there, bent round whoever stands in it. Null when that is not the thing to do. */
+    private double[] homeward() {
+        Avatar a = b.me;
+        if (b.home == null || !b.home.dim().equals(a.dimension()) || !a.hasSky() || Tasks.Surface.deep(b) || a.food() <= 6 || a.inWater()) return null;
+        double hx = P.x(b.home.pos()) + 0.5 - a.x(), hz = P.z(b.home.pos()) + 0.5 - a.z(), far = Math.hypot(hx, hz);
+        if (far < 16 || far > 260) return null;
+        int many = 0;
+        for (Sighting s : b.threats.hostile) if (b.tick - s.seenTick < 100 && s.dist(a.x(), a.y(), a.z()) < 18) many++;
+        if (a.health() > 10 && many < 3 && b.tick - homeRun > 200) return null;
+        double base = Math.atan2(hz, hx), len = Math.min(30, far);
+        for (double off : new double[] {0, 0.5, -0.5, 1, -1, 1.5, -1.5}) {
+            double dx = Math.cos(base + off), dz = Math.sin(base + off); boolean free = true;
+            for (Sighting s : b.threats.hostile) {
+                if (b.tick - s.seenTick > 100) continue;
+                double sx = s.x - a.x(), sz = s.z - a.z(), along = sx * dx + sz * dz, side = Math.abs(sx * dz - sz * dx);
+                if (along > 0.5 && along < 22 && side < (Threats.kind(s).explodes() ? 6 : 4)) { free = false; break; }
+            }
+            if (free) return new double[] {a.x() + dx * len, a.z() + dz * len};
+        }
+        return null;
+    }
     private long anchorAt = -9999, fleeSince, fledAt, digAt;
     private long boxSince = -999, boxNot = -999, boxRest = -999;
     /** The cells round my body somebody could come or shoot through. */
@@ -1226,11 +1256,13 @@ public final class Survival {
         if (!b.hasWork()) return;
         boolean homeHere = b.home != null && b.home.dim().equals(a.dimension());
         double away = homeHere ? P.dist(b.home.pos(), a.x(), a.y(), a.z()) : 0;
-        if (b.cfg.autoHome && homeHere && away > 24 && !b.hasTask("go_home") && (lastHome == 0 || b.tick - lastHome > 6000)) {
+        if (b.cfg.autoHome && homeHere && away > 24 && !b.hasTask("go_home") && (lastHome == 0 || b.tick - lastHome > 6000 || b.tick - homeRun < 200 && b.tick - lastHome > 600)) {
             long clock = a.dayTime();
             // a hole in the ground at night is safer than any walk home
             boolean stay = b.hasTask("shelter") || b.hasTask("sleep") || b.hasTask("perch") || a.hasSky() && clock > 12000 && clock < 23200 && away > 40;
             boolean weak = !stay && a.health() < 7 && !b.hands.hasFood(false) || !stay && a.food() < 5 && !b.hands.hasFood(true) && homeFood();
+            // begun, so finished too: they are out of sight, not gone
+            weak |= b.tick - homeRun < 200 && a.health() < 13;
             if (weak) {
                 lastHome = b.tick;
                 b.event("going_home", "low health or food, heading home");
