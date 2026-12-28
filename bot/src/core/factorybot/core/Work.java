@@ -2618,7 +2618,7 @@ public final class Work {
                         }
                         // I have looked round and there is none: make one, where it is the least work
                         if (tries >= 2 && dug < 3) {
-                            int[] q = Site.leastWork(b, m.sx, m.sy, m.sz, near, 420, notHere);
+                            int[] q = Site.leastWork(b, m.sx, m.sy, m.sz, near, Math.max(420, m.sx * m.sz * 6), notHere);
                             if (q != null) {
                                 dug++; made = q; flatOk = false;
                                 notHere.add(P.pack(q[0], q[1], q[2]));

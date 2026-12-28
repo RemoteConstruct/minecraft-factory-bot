@@ -863,14 +863,6 @@
      "count": 1
     },
     {
-     "get": "minecraft:bow",
-     "count": 1
-    },
-    {
-     "get": "minecraft:arrow",
-     "count": 64
-    },
-    {
      "get": "minecraft:cobblestone",
      "count": 64
     },
@@ -908,6 +900,38 @@
     "real_3_8x": 0.8,
     "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
    }
+  },
+  {
+   "id": "arrows",
+   "phase": 2,
+   "title": "Bow and arrows",
+   "why": "Good against ghasts and blazes, but no reason to wait for the Nether",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:bow",
+     "count": 1
+    },
+    {
+     "get": "minecraft:arrow",
+     "count": 64
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "gear"
+   ],
+   "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets",
+   "status": "ready",
+   "hours": {
+    "game_low": 1.5,
+    "game": 3,
+    "game_high": 6,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "minutes": 15
   },
   {
    "id": "portal",
