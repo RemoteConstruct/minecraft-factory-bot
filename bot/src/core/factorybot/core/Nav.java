@@ -148,6 +148,7 @@ public final class Nav {
         // just out of the water with empty lungs: anything dry is better, even twice as long
         if (b.tick - b.gaspTick < 1500) { o.wetCost = Math.max(o.wetCost, 25); o.dive = Math.min(o.dive, 6); }
         if (s.dry) { o.wetCost = 200; o.dive = 0; o.maxNodes = Math.max(o.maxNodes, 30000); }
+        for (var e : b.slips.entrySet()) if (e.getValue().equals(b.me.dimension()) && P.dist(e.getKey(), a.x(), a.y(), a.z()) < 90) for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) for (int j = -1; j <= 2; j++) o.badSpots.put(P.pack(P.x(e.getKey()) + i, P.y(e.getKey()) + j, P.z(e.getKey()) + k), 45.0);
         for (var e : b.gasps.entrySet()) if (e.getValue() > 1) for (int i = 0; i < 64; i++) o.badSpots.put(P.pack((P.x(e.getKey()) << 2) + (i & 3), (P.y(e.getKey()) << 2) + (i >> 4), (P.z(e.getKey()) << 2) + (i >> 2 & 3)), 150.0);
         o.wetCost = Math.max(o.wetCost, 4); // round a lake rather than through it, unless that is far
         if (a.hasSky() && a.openSky() && a.dayTime() > 12700 && a.dayTime() < 23000 && a.armor() < 10) o.wetCost = Math.max(o.wetCost, 25); // drowned come out at night

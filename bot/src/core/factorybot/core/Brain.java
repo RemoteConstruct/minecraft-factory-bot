@@ -419,6 +419,9 @@ public final class Brain {
     /** Last time the air ran short, and where. */
     long gaspTick = -99999;
     final Map<Long, Integer> gasps = new HashMap<>();
+    /** Where I last stood, and the edges I went over to my death, by world: nobody walks along there twice. */
+    private long stoodAt = Long.MIN_VALUE;
+    final Map<Long, String> slips = new LinkedHashMap<>();
     /** Ore that was dug out of the way and may still lie there. */
     long oreGone = Long.MIN_VALUE;
     /** No cooking until then: it did not work here. */
@@ -587,7 +590,7 @@ public final class Brain {
         if (store != null) store.loadNotable();
         vision.sightings.clear();
         skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); dryWater.clear(); lowGround.clear(); fell.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
-        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); herds.clear(); caves.clear(); zones.clear(); deaths.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
+        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); slips.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); zones.clear(); deaths.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
         survival.reset();
@@ -787,6 +790,7 @@ public final class Brain {
         risky = cause.contains(" by ") || cause.contains("mob") || cause.contains("drown") || cause.contains("lava");
         worth = valuables; // looked up while still alive: the bag is empty by now
         deathPos = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()));
+        if (cause.startsWith("fall") && stoodAt != Long.MIN_VALUE && P.y(stoodAt) - P.y(deathPos) > 3) { slips.put(stoodAt, dim); log("I went over the edge at " + P.str(stoodAt) + ", never along there again"); if (slips.size() > 40) slips.remove(slips.keySet().iterator().next()); }
         deathDim = dim;
         topDeath = upTop; useful = usefulNow; lavaDeath = cause.contains("lava") || cause.contains("fire");
         keepMine();
@@ -1012,6 +1016,7 @@ public final class Brain {
     /** Look and listen. Also runs while the player plays, if allowed, so the bot learns the place. */
     public void perceive(double fovH, double fovV, double renderBlocks) {
         tick++;
+        if (me.onGround()) { stoodAt = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z())); }
         long real = System.nanoTime();
         if (lastReal != 0 && real - lastReal > 1_500_000_000L) log("the game stood still for " + (real - lastReal) / 100_000_000L / 10.0 + " s at " + place());
         lastReal = real;
