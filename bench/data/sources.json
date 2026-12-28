@@ -1,0 +1,624 @@
+{
+"minecraft:oak_log": {
+"how": "mine",
+"effort": 2,
+"dim": "overworld",
+"block": "minecraft:oak_log"
+},
+"minecraft:birch_log": {
+"how": "mine",
+"effort": 3,
+"dim": "overworld",
+"block": "minecraft:birch_log"
+},
+"minecraft:spruce_log": {
+"how": "mine",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:spruce_log"
+},
+"minecraft:dark_oak_log": {
+"how": "mine",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:dark_oak_log"
+},
+"minecraft:acacia_log": {
+"how": "mine",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:acacia_log"
+},
+"minecraft:jungle_log": {
+"how": "mine",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:jungle_log"
+},
+"minecraft:cherry_log": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:cherry_log"
+},
+"minecraft:mangrove_log": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:mangrove_log"
+},
+"minecraft:cobblestone": {
+"how": "mine",
+"effort": 1,
+"dim": "overworld",
+"block": "minecraft:stone",
+"tool": "wooden_pickaxe"
+},
+"minecraft:andesite": {
+"how": "mine",
+"effort": 1.5,
+"dim": "overworld",
+"block": "minecraft:andesite",
+"tool": "wooden_pickaxe"
+},
+"minecraft:diorite": {
+"how": "mine",
+"effort": 1.5,
+"dim": "overworld",
+"block": "minecraft:diorite",
+"tool": "wooden_pickaxe"
+},
+"minecraft:granite": {
+"how": "mine",
+"effort": 1.5,
+"dim": "overworld",
+"block": "minecraft:granite",
+"tool": "wooden_pickaxe"
+},
+"minecraft:tuff": {
+"how": "mine",
+"effort": 1.5,
+"dim": "overworld",
+"block": "minecraft:tuff",
+"tool": "wooden_pickaxe"
+},
+"minecraft:cobbled_deepslate": {
+"how": "mine",
+"effort": 2,
+"dim": "overworld",
+"block": "minecraft:deepslate",
+"tool": "wooden_pickaxe"
+},
+"minecraft:coal": {
+"how": "mine",
+"effort": 3,
+"dim": "overworld",
+"block": "minecraft:coal_ore",
+"tool": "wooden_pickaxe"
+},
+"minecraft:raw_iron": {
+"how": "mine",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:iron_ore",
+"tool": "stone_pickaxe"
+},
+"minecraft:raw_copper": {
+"how": "mine",
+"effort": 3,
+"dim": "overworld",
+"block": "minecraft:copper_ore",
+"tool": "stone_pickaxe"
+},
+"minecraft:raw_gold": {
+"how": "mine",
+"effort": 14,
+"dim": "overworld",
+"block": "minecraft:gold_ore",
+"tool": "iron_pickaxe"
+},
+"minecraft:redstone": {
+"how": "mine",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:redstone_ore",
+"tool": "iron_pickaxe"
+},
+"minecraft:lapis_lazuli": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:lapis_ore",
+"tool": "stone_pickaxe"
+},
+"minecraft:diamond": {
+"how": "mine",
+"effort": 120,
+"dim": "overworld",
+"block": "minecraft:diamond_ore",
+"tool": "iron_pickaxe"
+},
+"minecraft:obsidian": {
+"how": "mine",
+"effort": 30,
+"dim": "overworld",
+"block": "minecraft:obsidian",
+"tool": "diamond_pickaxe"
+},
+"minecraft:dirt": {
+"how": "mine",
+"effort": 0.7,
+"dim": "overworld",
+"block": "minecraft:grass_block"
+},
+"minecraft:sand": {
+"how": "mine",
+"effort": 0.8,
+"dim": "overworld",
+"block": "minecraft:sand"
+},
+"minecraft:gravel": {
+"how": "mine",
+"effort": 0.8,
+"dim": "overworld",
+"block": "minecraft:gravel"
+},
+"minecraft:flint": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:gravel"
+},
+"minecraft:clay_ball": {
+"how": "mine",
+"effort": 1.5,
+"dim": "overworld",
+"block": "minecraft:clay"
+},
+"minecraft:calcite": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:calcite",
+"tool": "wooden_pickaxe"
+},
+"minecraft:amethyst_shard": {
+"how": "mine",
+"effort": 60,
+"dim": "overworld",
+"block": "minecraft:amethyst_cluster",
+"tool": "wooden_pickaxe"
+},
+"minecraft:smooth_basalt": {
+"how": "mine",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:smooth_basalt",
+"tool": "wooden_pickaxe"
+},
+"minecraft:pointed_dripstone": {
+"how": "mine",
+"effort": 15,
+"dim": "overworld",
+"block": "minecraft:pointed_dripstone",
+"tool": "wooden_pickaxe"
+},
+"minecraft:dripstone_block": {
+"how": "mine",
+"effort": 10,
+"dim": "overworld",
+"block": "minecraft:dripstone_block",
+"tool": "wooden_pickaxe"
+},
+"create:raw_zinc": {
+"how": "mine",
+"effort": 6,
+"dim": "overworld",
+"block": "create:zinc_ore",
+"tool": "stone_pickaxe"
+},
+"create:limestone": {
+"how": "mine",
+"effort": 2,
+"dim": "overworld",
+"block": "create:limestone",
+"tool": "wooden_pickaxe"
+},
+"minecraft:sugar_cane": {
+"how": "gather",
+"effort": 3,
+"dim": "overworld",
+"block": "minecraft:sugar_cane"
+},
+"minecraft:kelp": {
+"how": "gather",
+"effort": 2,
+"dim": "overworld",
+"block": "minecraft:kelp"
+},
+"minecraft:bamboo": {
+"how": "gather",
+"effort": 1,
+"dim": "overworld",
+"block": "minecraft:bamboo"
+},
+"minecraft:cactus": {
+"how": "gather",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:cactus"
+},
+"minecraft:pumpkin": {
+"how": "gather",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:pumpkin"
+},
+"minecraft:melon_slice": {
+"how": "gather",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:melon"
+},
+"minecraft:sweet_berries": {
+"how": "gather",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:sweet_berry_bush"
+},
+"minecraft:poppy": {
+"how": "gather",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:poppy"
+},
+"minecraft:dandelion": {
+"how": "gather",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:dandelion"
+},
+"minecraft:lily_of_the_valley": {
+"how": "gather",
+"effort": 20,
+"dim": "overworld",
+"block": "minecraft:lily_of_the_valley"
+},
+"minecraft:cornflower": {
+"how": "gather",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:cornflower"
+},
+"minecraft:azure_bluet": {
+"how": "gather",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:azure_bluet"
+},
+"minecraft:oxeye_daisy": {
+"how": "gather",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:oxeye_daisy"
+},
+"minecraft:brown_mushroom": {
+"how": "gather",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:brown_mushroom"
+},
+"minecraft:red_mushroom": {
+"how": "gather",
+"effort": 8,
+"dim": "overworld",
+"block": "minecraft:red_mushroom"
+},
+"minecraft:vine": {
+"how": "gather",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:vine"
+},
+"minecraft:seagrass": {
+"how": "gather",
+"effort": 4,
+"dim": "overworld",
+"block": "minecraft:seagrass"
+},
+"minecraft:wheat_seeds": {
+"how": "gather",
+"effort": 2,
+"dim": "overworld",
+"block": "minecraft:short_grass"
+},
+"minecraft:wheat": {
+"how": "crop",
+"effort": 5,
+"dim": "overworld",
+"block": "minecraft:wheat"
+},
+"minecraft:potato": {
+"how": "crop",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:potatoes"
+},
+"minecraft:carrot": {
+"how": "crop",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:carrots"
+},
+"minecraft:beetroot": {
+"how": "crop",
+"effort": 6,
+"dim": "overworld",
+"block": "minecraft:beetroots"
+},
+"supplementaries:flax": {
+"how": "crop",
+"effort": 6,
+"dim": "overworld",
+"block": "supplementaries:flax"
+},
+"minecraft:oak_sapling": {
+"how": "gather",
+"effort": 3,
+"dim": "overworld",
+"block": "minecraft:oak_leaves"
+},
+"minecraft:string": {
+"how": "hunt",
+"effort": 15,
+"dim": "overworld",
+"mob": "minecraft:spider"
+},
+"minecraft:gunpowder": {
+"how": "hunt",
+"effort": 25,
+"dim": "overworld",
+"mob": "minecraft:creeper"
+},
+"minecraft:bone": {
+"how": "hunt",
+"effort": 15,
+"dim": "overworld",
+"mob": "minecraft:skeleton"
+},
+"minecraft:rotten_flesh": {
+"how": "hunt",
+"effort": 10,
+"dim": "overworld",
+"mob": "minecraft:zombie"
+},
+"minecraft:leather": {
+"how": "hunt",
+"effort": 12,
+"dim": "overworld",
+"mob": "minecraft:cow"
+},
+"minecraft:beef": {
+"how": "hunt",
+"effort": 8,
+"dim": "overworld",
+"mob": "minecraft:cow"
+},
+"minecraft:porkchop": {
+"how": "hunt",
+"effort": 8,
+"dim": "overworld",
+"mob": "minecraft:pig"
+},
+"minecraft:chicken": {
+"how": "hunt",
+"effort": 8,
+"dim": "overworld",
+"mob": "minecraft:chicken"
+},
+"minecraft:feather": {
+"how": "hunt",
+"effort": 10,
+"dim": "overworld",
+"mob": "minecraft:chicken"
+},
+"minecraft:mutton": {
+"how": "hunt",
+"effort": 8,
+"dim": "overworld",
+"mob": "minecraft:sheep"
+},
+"minecraft:white_wool": {
+"how": "hunt",
+"effort": 6,
+"dim": "overworld",
+"mob": "minecraft:sheep"
+},
+"minecraft:slime_ball": {
+"how": "hunt",
+"effort": 40,
+"dim": "overworld",
+"mob": "minecraft:slime"
+},
+"minecraft:ender_pearl": {
+"how": "hunt",
+"effort": 90,
+"dim": "overworld",
+"mob": "minecraft:enderman"
+},
+"minecraft:ink_sac": {
+"how": "hunt",
+"effort": 20,
+"dim": "overworld",
+"mob": "minecraft:squid"
+},
+"minecraft:spider_eye": {
+"how": "hunt",
+"effort": 25,
+"dim": "overworld",
+"mob": "minecraft:spider"
+},
+"minecraft:arrow": {
+"how": "hunt",
+"effort": 15,
+"dim": "overworld",
+"mob": "minecraft:skeleton"
+},
+"minecraft:netherrack": {
+"how": "mine",
+"effort": 1,
+"dim": "nether",
+"block": "minecraft:netherrack",
+"tool": "wooden_pickaxe"
+},
+"minecraft:quartz": {
+"how": "mine",
+"effort": 4,
+"dim": "nether",
+"block": "minecraft:nether_quartz_ore",
+"tool": "wooden_pickaxe"
+},
+"minecraft:glowstone_dust": {
+"how": "mine",
+"effort": 8,
+"dim": "nether",
+"block": "minecraft:glowstone"
+},
+"minecraft:soul_sand": {
+"how": "mine",
+"effort": 2,
+"dim": "nether",
+"block": "minecraft:soul_sand"
+},
+"minecraft:soul_soil": {
+"how": "mine",
+"effort": 2,
+"dim": "nether",
+"block": "minecraft:soul_soil"
+},
+"minecraft:magma_block": {
+"how": "mine",
+"effort": 5,
+"dim": "nether",
+"block": "minecraft:magma_block",
+"tool": "wooden_pickaxe"
+},
+"minecraft:basalt": {
+"how": "mine",
+"effort": 2,
+"dim": "nether",
+"block": "minecraft:basalt",
+"tool": "wooden_pickaxe"
+},
+"minecraft:blackstone": {
+"how": "mine",
+"effort": 2,
+"dim": "nether",
+"block": "minecraft:blackstone",
+"tool": "wooden_pickaxe"
+},
+"minecraft:nether_wart": {
+"how": "mine",
+"effort": 15,
+"dim": "nether",
+"block": "minecraft:nether_wart"
+},
+"minecraft:crimson_stem": {
+"how": "mine",
+"effort": 4,
+"dim": "nether",
+"block": "minecraft:crimson_stem"
+},
+"minecraft:warped_stem": {
+"how": "mine",
+"effort": 4,
+"dim": "nether",
+"block": "minecraft:warped_stem"
+},
+"minecraft:blaze_rod": {
+"how": "hunt",
+"effort": 60,
+"dim": "nether",
+"mob": "minecraft:blaze"
+},
+"minecraft:ghast_tear": {
+"how": "hunt",
+"effort": 400,
+"dim": "nether",
+"mob": "minecraft:ghast"
+},
+"minecraft:magma_cream": {
+"how": "hunt",
+"effort": 80,
+"dim": "nether",
+"mob": "minecraft:magma_cube"
+},
+"create:blaze_burner": {
+"how": "capture",
+"effort": 80,
+"dim": "nether",
+"mob": "minecraft:blaze",
+"uses": "create:empty_blaze_burner"
+},
+"minecraft:end_stone": {
+"how": "mine",
+"effort": 2,
+"dim": "end",
+"block": "minecraft:end_stone",
+"tool": "wooden_pickaxe"
+},
+"minecraft:chorus_fruit": {
+"how": "gather",
+"effort": 5,
+"dim": "end",
+"block": "minecraft:chorus_plant"
+},
+"minecraft:shulker_shell": {
+"how": "hunt",
+"effort": 300,
+"dim": "end",
+"mob": "minecraft:shulker"
+},
+"fluid:minecraft:water": {
+"how": "scoop",
+"effort": 1,
+"dim": "overworld",
+"block": "minecraft:water",
+"uses": "minecraft:bucket"
+},
+"fluid:minecraft:lava": {
+"how": "scoop",
+"effort": 12,
+"dim": "overworld",
+"block": "minecraft:lava",
+"uses": "minecraft:bucket"
+},
+"minecraft:stripped_oak_log": {
+"how": "strip",
+"effort": 2.5,
+"dim": "overworld",
+"block": "minecraft:oak_log",
+"tool": "iron_axe"
+},
+"minecraft:stripped_birch_log": {
+"how": "strip",
+"effort": 2.5,
+"dim": "overworld",
+"block": "minecraft:birch_log",
+"tool": "iron_axe"
+},
+"minecraft:stripped_spruce_log": {
+"how": "strip",
+"effort": 2.5,
+"dim": "overworld",
+"block": "minecraft:spruce_log",
+"tool": "iron_axe"
+},
+"minecraft:stripped_dark_oak_log": {
+"how": "strip",
+"effort": 2.5,
+"dim": "overworld",
+"block": "minecraft:dark_oak_log",
+"tool": "iron_axe"
+}
+}

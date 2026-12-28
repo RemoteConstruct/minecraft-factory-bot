@@ -1,0 +1,146 @@
+package factorybot.core;
+
+import com.google.gson.*;
+import java.util.*;
+
+/** What was in each container the last time the bot opened it. */
+public final class Chests {
+    public static final class Rec {
+        public long pos;
+        public String dim = "", block = "", title = "", when = "";
+        public int slots, free;
+        public final Map<String, Integer> items = new TreeMap<>();
+    }
+    public final Map<String, Rec> all = new LinkedHashMap<>();
+    public boolean dirty;
+    /** Chests that belong to a machine: nothing is stored there. */
+    public java.util.function.Predicate<Rec> machine = r -> false;
+
+    /** Deep in a mine while I have nothing to dig with: not a place to fetch things from. */
+    public java.util.function.Predicate<Rec> buried = r -> false;
+
+    /** Far under the ground, and I am not near it. */
+    public java.util.function.Predicate<Rec> deep = r -> false;
+    /** Stone tools are made in a minute, nobody climbs down a mine for them. */
+    /** How far off this chest is, and whether it stands at home: set by the brain. */
+    public java.util.function.ToDoubleFunction<Rec> way = r -> 0;
+    public java.util.function.Predicate<Rec> athome = r -> true;
+    private static final java.util.regex.Pattern SMALL = java.util.regex.Pattern.compile("quark:[a-z_]+_chest|minecraft:(stick|.*_planks|.*_log|cobblestone|cobbled_deepslate|dirt|sand|gravel|torch|furnace|crafting_table|salmon|cod|beef|porkchop|mutton|chicken|rabbit|potato|egg|.*_seeds|string|flint|coal|charcoal|(?:stone|wooden)_(?:pickaxe|axe|shovel|sword|hoe)|andesite|granite|diorite|chest|bucket|bone|bone_meal|arrow|leather|feather)");
+    private static final java.util.regex.Pattern PLAIN = java.util.regex.Pattern.compile(".*(raw_|_nugget|_ingot|cooked_|bread|baked_).*");
+    /** Not worth the walk: two fish a hundred blocks away are no fish at all. */
+    java.util.function.ToDoubleBiFunction<String, Integer> value = (id, n) -> 99;
+    boolean notWorth(String id, Rec r) {
+        double d = way.applyAsDouble(r);
+        if (d < 48) return false;
+        int n = r.items.getOrDefault(id, 0);
+        boolean home = athome.test(r);
+        if (!home && d > 60 && value.applyAsDouble(id, n) < d / 7) return true; // four hundred blocks for one shaft: no
+        if (SMALL.matcher(id).matches()) return d > (home ? 90 : 36) + 2.0 * Math.min(n, 64);
+        return !home && PLAIN.matcher(id).matches() && d > 60 + 14.0 * Math.min(n, 64);
+    }
+    private boolean cheap(String id, Rec r) { return notWorth(id, r) || (id.startsWith("minecraft:stone_") || id.startsWith("minecraft:wooden_")) && id.matches(".*_(pickaxe|axe|shovel|sword|hoe)") && deep.test(r); }
+
+    /** One of the barrels round the spot where I need not walk. */
+    public java.util.function.Predicate<Rec> roomy = r -> false;
+    /** On land of others. */
+    public java.util.function.Predicate<Rec> closed = r -> false;
+
+    static String key(String dim, long pos) { return dim + "|" + P.str(pos); }
+
+    public Rec record(String dim, long pos, String block, MenuView m) {
+        Rec r = new Rec();
+        r.pos = pos; r.dim = dim; r.block = block; r.title = m.title; r.slots = m.own;
+        r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        for (int i = 0; i < m.own; i++) {
+            ItemView v = m.slots.get(i);
+            if (v.empty()) r.free++; else r.items.merge(v.id, v.count, Integer::sum);
+        }
+        all.put(key(dim, pos), r);
+        dirty = true;
+        return r;
+    }
+    /** One we put down ourselves this moment: no need to open it to know that it is empty. */
+    public void fresh(String dim, long pos, String block, int slots) {
+        Rec r = new Rec();
+        r.pos = pos; r.dim = dim; r.block = block; r.slots = r.free = slots;
+        r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        all.put(key(dim, pos), r);
+        dirty = true;
+    }
+    public Rec get(String dim, long pos) { return all.get(key(dim, pos)); }
+    public void forget(String dim, long pos) { if (all.remove(key(dim, pos)) != null) dirty = true; }
+    public int total(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r) && !cheap(id, r)) n += r.items.getOrDefault(id, 0); return n; }
+    public Map<String, Integer> totals(String dim) {
+        Map<String, Integer> m = new TreeMap<>();
+        for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
+        return m;
+    }
+    /** Nearest container known to hold the item. */
+    public Rec with(String id, String dim, double x, double y, double z, Set<Long> skip) {
+        Rec b = null;
+        double bd = 1e9;
+        for (Rec r : all.values()) {
+            if (!r.dim.equals(dim) || !r.items.containsKey(id) || skip.contains(r.pos) || closed.test(r) || buried.test(r) || cheap(id, r)) continue;
+            double d = P.dist(r.pos, x, y + (P.y(r.pos) - y) * -1.2, z);
+            if (d < bd) { bd = d; b = r; }
+        }
+        return b;
+    }
+    /** Where to put things: somewhere that already has them, else the nearest with room. */
+    public Rec room(Collection<String> ids, String dim, double x, double y, double z, double r, Set<Long> skip) {
+        Rec b = null;
+        double bs = 1e9;
+        for (Rec c : all.values()) {
+            if (!c.dim.equals(dim) || c.free == 0 || c.block != null && c.block.startsWith("lootr:") || skip.contains(c.pos) || machine.test(c) || closed.test(c)) continue;
+            double d = P.dist(c.pos, x, y + (P.y(c.pos) - y) * -1.2, z);
+            if (d > r) continue;
+            long same = ids.stream().filter(c.items::containsKey).count();
+            double s = d - same * 12 - (d < 70 && roomy.test(c) ? 200 : 0);
+            if (s < bs) { bs = s; b = c; }
+        }
+        return b;
+    }
+    public boolean hasSpaceNear(long p, double r, String dim) { return room(List.of(), dim, P.x(p), P.y(p), P.z(p), r, Set.of()) != null; }
+
+    /** The other half of a double chest, or the same spot. The lower position stands for the pair. */
+    public static long canonical(Remembered w, long p) {
+        Cells.Info i = w.info(P.x(p), P.y(p), P.z(p));
+        String t = i.prop("type"), f = i.prop("facing");
+        if (!t.equals("left") && !t.equals("right") || f.isEmpty()) return p;
+        int dx = 0, dz = 0;
+        switch (f) { case "north" -> dx = 1; case "south" -> dx = -1; case "east" -> dz = 1; default -> dz = -1; }
+        if (t.equals("right")) { dx = -dx; dz = -dz; }
+        return Math.min(p, P.add(p, dx, 0, dz));
+    }
+
+    public JsonObject toJson() {
+        JsonObject o = new JsonObject();
+        JsonArray a = new JsonArray();
+        for (Rec r : all.values()) { if (machine.test(r)) continue;
+            JsonObject c = new JsonObject();
+            c.addProperty("dimension", r.dim);
+            c.addProperty("x", P.x(r.pos)); c.addProperty("y", P.y(r.pos)); c.addProperty("z", P.z(r.pos));
+            c.addProperty("block", r.block); c.addProperty("title", r.title);
+            c.addProperty("slots", r.slots); c.addProperty("free", r.free); c.addProperty("seen", r.when);
+            JsonObject it = new JsonObject();
+            r.items.forEach(it::addProperty);
+            c.add("items", it);
+            a.add(c);
+        }
+        o.add("containers", a);
+        return o;
+    }
+    public void fromJson(JsonObject o) {
+        if (!o.has("containers")) return;
+        for (JsonElement e : o.getAsJsonArray("containers")) {
+            JsonObject c = e.getAsJsonObject();
+            Rec r = new Rec();
+            r.pos = P.pack(c.get("x").getAsInt(), c.get("y").getAsInt(), c.get("z").getAsInt());
+            r.dim = c.get("dimension").getAsString();
+            r.block = c.get("block").getAsString(); r.title = c.get("title").getAsString();
+            r.slots = c.get("slots").getAsInt(); r.free = c.get("free").getAsInt(); r.when = c.get("seen").getAsString();
+            c.getAsJsonObject("items").entrySet().forEach(x -> r.items.put(x.getKey(), x.getValue().getAsInt()));
+            all.put(key(r.dim, r.pos), r);
+        }
+    }
+}

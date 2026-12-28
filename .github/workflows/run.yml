@@ -1,0 +1,30 @@
+name: Test runs
+on:
+  workflow_dispatch:
+    inputs:
+      seeds: {description: 'World seeds, as a JSON list', default: '[1001,1002,1003,1004]'}
+      ticks: {description: 'Game ticks for each world (72000 is one hour of game time)', default: '216000'}
+      minutes: {description: 'Stop after this many minutes', default: '60'}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: actions/cache@v4
+        with:
+          path: ~/server
+          key: server-${{ hashFiles('bench/mods.txt', 'bench/get.sh', 'bench/mods.py') }}
+      - run: bash bench/get.sh ~/server
+      - run: bash bench/run.sh ~/server ${{ matrix.seed }} ${{ inputs.ticks }} result
+        env: {MINUTES: '${{ inputs.minutes }}', MEM: 9g}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'run-${{ matrix.seed }}', path: result, retention-days: 14}

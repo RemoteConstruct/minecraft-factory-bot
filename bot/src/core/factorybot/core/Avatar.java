@@ -1,0 +1,64 @@
+package factorybot.core;
+
+import java.util.List;
+
+/** The bot's body. Everything here is something a player at the keyboard could sense or do. */
+public interface Avatar {
+    enum Click { PICKUP, QUICK, THROW }
+    record Cross(boolean block, int x, int y, int z, int face, int entity) {}
+    /** Faces: 0 down, 1 up, 2 north -z, 3 south +z, 4 west -x, 5 east +x. */
+    int[][] FACE = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+
+    double x(); double y(); double z();
+    double eyeY();
+    double vy();
+    float yaw(); float pitch();
+    boolean onGround(); boolean inWater(); boolean eyesInWater(); boolean inLava(); boolean onFire(); /** Inside powder snow, or still freezing from it. */ default boolean freezing() { return false; } /** The head is inside a block: sand or gravel came down. */ default boolean buried() { return false; } boolean bumped(); boolean climbing();
+    float health(); float maxHealth();
+    /** What burns before the food bar does: with a full bar and some of this, health comes back ten times as fast. */
+    default float saturation() { return 5; }
+    int food(); int air(); int maxAir(); int armor();
+    boolean dead(); boolean sleeping(); boolean usingItem(); boolean riding();
+    /** Attack cooldown 0..1. */
+    float charge();
+    double reach();
+    int selected();
+    /** Slots 0..8 hotbar, 9..35 bag, 40 off hand. Index equals slot; 41 entries. */
+    List<ItemView> bag();
+    Cross cross();
+    /** Ticks to break a block with the item in a slot (slot -1 = bare hand). */
+    double digTicks(int cell, int slot);
+    /** How much of this block is already broken through, 0 to 1: the cracks everybody sees, only finer. Below 0 when that cannot be told. */
+    default double progress(int x, int y, int z) { return -1; }
+    /** Cracks on the block being mined, 0..9, or -1. Anyone can see these. */
+    int cracks();
+    /** Would breaking it with this slot drop anything? */
+    boolean harvests(int cell, int slot);
+    /** Would a new tool of this kind get the drop? */
+    boolean harvestsWith(int cell, String itemId);
+    /** Id of whoever last hurt the bot in the last few seconds, or -1. */
+    int attacker();
+    boolean blinded();
+    /** Names of what works on me at the moment, for the log. */
+    default String effects() { return ""; }
+    /** Nothing overhead, the way anyone can tell they are outdoors. */
+    boolean openSky();
+
+    /** The line: -1 when nobody can tell, 0 not out, 1 out but not in the water, 2 in the water, 3 something bites. */
+    default int fishing() { return -1; }
+    void select(int hotbar);
+    MenuView menu();
+    void openInventory();
+    void closeMenu();
+    void click(int slot, int button, Click type);
+    /** Swap a bag slot with a hotbar slot inside the open inventory, the way number keys do. */
+    void swap(int menuSlot, int hotbar);
+    /** At an open stonecutter: pick this result from the list. False while it is not offered. */
+    default boolean cut(String result) { return false; }
+    /** At an open Chipped table with a stack chosen: pick this result and press craft. */
+    default boolean chisel(String result) { return false; }
+
+    /** Time of day 0..23999 and total game time. */
+    long dayTime(); long gameTime();
+    String dimension(); boolean hasSky(); boolean raining();
+}

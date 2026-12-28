@@ -1,0 +1,111 @@
+package factorybot.bench;
+
+import com.simibubi.create.AllDataComponents;
+import com.simibubi.create.content.schematics.cannon.ConfigureSchematicannonPacket;
+import com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity;
+import com.simibubi.create.content.schematics.cannon.SchematicannonMenu;
+import com.simibubi.create.content.schematics.requirement.ItemRequirement;
+import com.simibubi.create.foundation.utility.CreatePaths;
+import com.simibubi.create.infrastructure.config.AllConfigs;
+import factorybot.core.*;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.Stream;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Rotation;
+import com.simibubi.create.Create;
+import com.simibubi.create.content.schematics.packet.SchematicSyncPacket;
+import com.simibubi.create.content.schematics.table.SchematicTableMenu;
+import net.minecraft.world.level.block.Mirror;
+
+/** Create's tables and cannons from the server's side: hands in what the client's screens would send. Made by derive.py. */
+public final class BenchCannon implements Cannon {
+    private final Config cfg; private final Me me;
+    private List<String> names = List.of(); private long listed;
+    public BenchCannon(Config cfg, Me me) { this.cfg = cfg; this.me = me; }
+    /** Schematics delivered next to the link folder. */
+    private Path extra() { try { Path p = Path.of(cfg.linkDir).toAbsolutePath().getParent(); return p == null ? null : p.resolve("schematics"); } catch (RuntimeException e) { return null; } }
+    private static void list(Path dir, Set<String> to) {
+        if (dir == null || !Files.isDirectory(dir)) return;
+        try (Stream<Path> s = Files.list(dir)) { s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".nbt")).forEach(n -> to.add(n.substring(0, n.length() - 4))); }
+        catch (IOException | RuntimeException e) { Bench.LOG.warn("Cannot list {}", dir, e); }
+    }
+    @Override public List<String> names() {
+        if (System.currentTimeMillis() - listed > 5000) {
+            listed = System.currentTimeMillis();
+            TreeSet<String> n = new TreeSet<>();
+            list(CreatePaths.SCHEMATICS_DIR, n);
+            list(extra(), n);
+            names = List.copyOf(n);
+        }
+        return names;
+    }
+    @Override public byte[] read(String name) throws IOException {
+        if (name.contains("/") || name.contains("\\") || name.contains("..")) throw new IOException("bad name");
+        Path f = CreatePaths.SCHEMATICS_DIR.resolve(name + ".nbt");
+        // machine files belong to the bot: a newer one replaces the copy made earlier
+        Path own = extra() == null ? null : extra().resolve(name + ".nbt");
+        if (name.startsWith("mod_") && own != null && Files.isRegularFile(own) && Files.isRegularFile(f) && Files.mismatch(own, f) != -1) Files.copy(own, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        if (!Files.isRegularFile(f)) {
+            // only in the bot's own folder: put a copy where Create looks. Never overwrites anything
+            Path e = extra() == null ? null : extra().resolve(name + ".nbt");
+            if (e == null || !Files.isRegularFile(e)) throw new IOException("file not found");
+            Files.createDirectories(f.getParent());
+            Files.copy(e, f);
+        }
+        if (Files.size(f) > 16 << 20) throw new IOException("the file is over 16 MB");
+        return Files.readAllBytes(f);
+    }
+    @Override public String tooBig(long bytes) {
+        if (me != null) return null; // Create does not limit your own world
+        int kb = 256;
+        try { kb = AllConfigs.server().schematics.maxTotalSchematicSize.get(); } catch (RuntimeException e) { /* the usual limit */ }
+        return bytes > kb * 1000L ? "the file is " + bytes / 1000 + " KB and this server takes at most " + kb + " KB" : null;
+    }
+    @Override public Map<String, Integer> cost(String state) {
+        try {
+            var s = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), state, false).blockState();
+            ItemRequirement r = ItemRequirement.of(s, null);
+            if (r.isInvalid() || r.isEmpty()) return Map.of();
+            Map<String, Integer> m = new HashMap<>();
+            for (ItemRequirement.StackRequirement q : r.getRequiredItems())
+                if (q.usage == ItemRequirement.ItemUseType.CONSUME) m.merge(BuiltInRegistries.ITEM.getKey(q.stack.getItem()).toString(), q.stack.getCount(), Integer::sum);
+            return m;
+        } catch (Exception | LinkageError e) { return null; }
+    }
+
+    @Override public boolean upload(String name) {
+        if (!(me.player().containerMenu instanceof SchematicTableMenu m)) return false;
+        try {
+            byte[] d = read(name); var p = me.player(); String f = name + ".nbt"; var r = Create.SCHEMATIC_RECEIVER;
+            r.handleNewUpload(p, f, d.length, m.contentHolder.getBlockPos());
+            int k = AllConfigs.server().schematics.maxSchematicPacketSize.get();
+            for (int i = 0; i < d.length; i += k) r.handleWriteRequest(p, f, Arrays.copyOfRange(d, i, Math.min(d.length, i + k)));
+            r.handleFinishedUpload(p, f);
+            return true;
+        } catch (IOException | RuntimeException e) { Bench.LOG.warn("Schematic table", e); return false; }
+    }
+    @Override public int position(String name, int x, int y, int z, int turns) {
+        ItemStack held = me.player().getMainHandItem();
+        if (held.get(AllDataComponents.SCHEMATIC_FILE) == null) return 0;
+        var dim = held.get(AllDataComponents.SCHEMATIC_BOUNDS);
+        if (dim == null) { com.simibubi.create.content.schematics.SchematicItem.writeSize(me.level(), held); dim = held.get(AllDataComponents.SCHEMATIC_BOUNDS); if (dim == null) return -1; }
+        int[] a = Schem.anchor(dim.getX(), dim.getZ(), x, y, z, turns);
+        BlockPos want = new BlockPos(a[0], a[1], a[2]);
+        if (want.equals(held.get(AllDataComponents.SCHEMATIC_ANCHOR)) && Boolean.TRUE.equals(held.get(AllDataComponents.SCHEMATIC_DEPLOYED)) && held.getOrDefault(AllDataComponents.SCHEMATIC_ROTATION, Rotation.NONE).ordinal() == turns) return 1;
+        new SchematicSyncPacket(me.player().getInventory().selected, true, want, Rotation.values()[turns], Mirror.NONE).handle(me.player());
+        return 0;
+    }
+    private SchematicannonBlockEntity open() { return me.player() != null && me.player().containerMenu instanceof SchematicannonMenu m ? m.contentHolder : null; }
+    @Override public Status status() {
+        SchematicannonBlockEntity c = open();
+        if (c == null) return null;
+        ItemStack miss = c.missingItem == null ? ItemStack.EMPTY : c.missingItem;
+        return new Status(c.state.name(), c.statusMsg == null ? "" : c.statusMsg, c.blocksPlaced, c.blocksToPlace, miss.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(miss.getItem()).toString(), miss.getCount(), c.hasCreativeCrate ? 9999 : c.remainingFuel);
+    }
+    @Override public void press(String option, boolean on) { if (open() != null) new ConfigureSchematicannonPacket(ConfigureSchematicannonPacket.Option.valueOf(option), on).handle(me.player()); }
+}

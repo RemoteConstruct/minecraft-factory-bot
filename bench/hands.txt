@@ -1,0 +1,118 @@
+    // --- screens, as the server sees them
+    private boolean bagOpen;
+    boolean containerOpen() { return bagOpen || pl() != null && pl().containerMenu != pl().inventoryMenu; }
+    public void openInventory() { if (!containerOpen()) { bagOpen = true; me.title = "Crafting"; } }
+    public void closeMenu() { if (!containerOpen()) return; bagOpen = false; pl().doCloseContainer(); newTick(); }
+    public void click(int slot, int button, Click type) {
+        if (!containerOpen()) return;
+        AbstractContainerMenu m = pl().containerMenu;
+        if (slot != -999 && (slot < 0 || slot >= m.slots.size())) return;
+        m.clicked(slot, button, type == Click.QUICK ? ClickType.QUICK_MOVE : type == Click.THROW ? ClickType.THROW : ClickType.PICKUP, pl());
+        m.broadcastChanges();
+        newTick();
+    }
+    @Override public boolean cut(String result) {
+        if (!containerOpen() || !(pl().containerMenu instanceof net.minecraft.world.inventory.StonecutterMenu m)) return false;
+        var l = m.getRecipes();
+        for (int i = 0; i < l.size(); i++) if (BuiltInRegistries.ITEM.getKey(l.get(i).value().getResultItem(pl().registryAccess()).getItem()).toString().equals(result)) { m.clickMenuButton(pl(), i); m.broadcastChanges(); newTick(); return true; }
+        return false;
+    }
+    public void swap(int slot, int hotbar) {
+        if (!containerOpen() || slot < 0 || hotbar < 0 || hotbar > 8 && hotbar != 40) return;
+        pl().containerMenu.clicked(slot, hotbar, ClickType.SWAP, pl()); pl().containerMenu.broadcastChanges(); newTick();
+    }
+
+    // --- looking
+    private HitResult hit;
+    /** The crosshair: the client's own pick. */
+    private void pick() {
+        double br = pl().blockInteractionRange(), er = pl().entityInteractionRange(), far = Math.max(br, er);
+        Vec3 from = pl().getEyePosition(1f), dir = pl().getViewVector(1f), to = from.add(dir.scale(far));
+        HitResult h = pl().pick(far, 1f, false);
+        double d = h.getLocation().distanceToSqr(from), lim = h.getType() != HitResult.Type.MISS ? d : far * far, l = Math.sqrt(lim);
+        EntityHitResult e = ProjectileUtil.getEntityHitResult(pl(), from, from.add(dir.scale(l)), pl().getBoundingBox().expandTowards(dir.scale(l)).inflate(1), x -> !x.isSpectator() && x.isPickable(), lim);
+        if (e != null && e.getLocation().distanceToSqr(from) < lim) hit = e.getLocation().closerThan(from, er) ? e : null;
+        else hit = h.getType() != HitResult.Type.MISS && h.getLocation().closerThan(from, br) ? h : null;
+    }
+    public Cross cross() {
+        if (hit instanceof EntityHitResult e) return new Cross(false, 0, 0, 0, 0, e.getEntity().getId());
+        if (hit instanceof BlockHitResult b) { var p = b.getBlockPos(); return new Cross(true, p.getX(), p.getY(), p.getZ(), b.getDirection().get3DDataValue(), 0); }
+        return null;
+    }
+
+    // --- mining
+    private BlockPos digging; private float done; private int rest, miss, useWait, seq;
+    private ItemStack with = ItemStack.EMPTY;
+    public double progress(int x, int y, int z) { return digging == null ? 0 : digging.getX() == x && digging.getY() == y && digging.getZ() == z ? done : 0; }
+    String dug() { return digging == null ? "-" : digging.toShortString() + String.format(java.util.Locale.ROOT, " %.2f", done); }
+    public int cracks() { return digging == null ? -1 : (int) (done * 10) - 1; }
+    private void drop() { if (digging != null) act(Action.ABORT_DESTROY_BLOCK, digging, Direction.DOWN); digging = null; done = 0; }
+    private void act(Action a, BlockPos p, Direction f) { pl().gameMode.handleBlockBreakAction(p, a, f, pl().serverLevel().getMaxBuildHeight(), ++seq); }
+    private void begin(BlockPos p, Direction f) {
+        drop();
+        float one = eyes.speed(p);
+        act(Action.START_DESTROY_BLOCK, p, f);
+        if (one >= 1) { digging = null; return; }
+        digging = p; done = 0; with = pl().getMainHandItem();
+    }
+    private void dig(BlockPos p, Direction f) {
+        if (rest > 0) { rest--; return; }
+        if (!p.equals(digging) || !ItemStack.isSameItem(with, pl().getMainHandItem())) { if (eyes.air(p)) return; begin(p, f); return; }
+        if (eyes.air(p)) { digging = null; done = 0; return; }
+        done += eyes.speed(p);
+        if (done >= 1) { act(Action.STOP_DESTROY_BLOCK, p, f); digging = null; done = 0; rest = 5; }
+    }
+
+    // --- using
+    private void use() {
+        if (digging != null) return;
+        useWait = 4;
+        for (InteractionHand h : InteractionHand.values()) {
+            ItemStack s = pl().getItemInHand(h);
+            if (hit instanceof EntityHitResult e) {
+                Entity t = e.getEntity();
+                InteractionResult r = t.interactAt(pl(), e.getLocation().subtract(t.position()), h);
+                if (!r.consumesAction()) r = pl().interactOn(t, h);
+                if (r.consumesAction()) { if (r.shouldSwing()) pl().swing(h); newTick(); return; }
+            } else if (hit instanceof BlockHitResult b) {
+                InteractionResult r = pl().gameMode.useItemOn(pl(), pl().serverLevel(), s, h, b);
+                newTick();
+                if (r.consumesAction()) { if (r.shouldSwing()) pl().swing(h); return; }
+                if (r == InteractionResult.FAIL) return;
+            }
+            if (!s.isEmpty() && pl().gameMode.useItem(pl(), pl().serverLevel(), s, h).consumesAction()) { newTick(); return; }
+        }
+    }
+
+    /** One tick of keys, in the order the client looks at them. */
+    void apply(Out o) {
+        Me.Fake p = pl();
+        pick();
+        if (useWait > 0) useWait--;
+        if (miss > 0) miss--;
+        if (containerOpen()) { still(); return; }
+        if (p.isUsingItem()) { if (!o.useHold) p.releaseUsingItem(); }
+        else {
+            if (o.attackTap && miss <= 0) {
+                if (hit instanceof EntityHitResult e) { p.attack(e.getEntity()); p.swing(InteractionHand.MAIN_HAND); }
+                else if (hit instanceof BlockHitResult b) { begin(b.getBlockPos(), b.getDirection()); p.swing(InteractionHand.MAIN_HAND); }
+                else { miss = 10; p.resetAttackStrengthTicker(); p.swing(InteractionHand.MAIN_HAND); }
+            }
+            if (o.useTap || o.useHold && useWait == 0) use();
+        }
+        if (!o.attackHold) { miss = 0; drop(); rest = 0; }
+        else if (miss <= 0 && !p.isUsingItem() && !containerOpen()) { if (hit instanceof BlockHitResult b) { dig(b.getBlockPos(), b.getDirection()); p.swing(InteractionHand.MAIN_HAND); } else drop(); }
+        // legs: what LocalPlayer makes of the keys
+        float f = (o.fwd ? 1 : 0) - (o.back ? 1 : 0), s = (o.left ? 1 : 0) - (o.right ? 1 : 0);
+        p.setShiftKeyDown(o.sneak);
+        if (p.isCrouching() || p.isVisuallyCrawling()) { double k = p.getAttributeValue(Attributes.SNEAKING_SPEED); f *= k; s *= k; }
+        if (p.isUsingItem() && !p.isPassenger()) { f *= 0.2f; s *= 0.2f; }
+        boolean fed = p.getFoodData().getFoodLevel() > 6, ahead = f > (p.isUnderWater() ? 1e-5 : 0.8f);
+        if (o.sprint && !p.isSprinting() && ahead && fed && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS) && !(p.isInWater() && !p.isUnderWater())) p.setSprinting(true);
+        if (p.isSprinting()) { boolean stop = f <= 1e-5 || !fed; if (p.isSwimming()) { if (!p.onGround() && !o.sneak && stop || !p.isInWater()) p.setSprinting(false); } else if (stop || p.horizontalCollision && !p.minorHorizontalCollision || p.isInWater() && !p.isUnderWater()) p.setSprinting(false); }
+        if (p.isInWater() && o.sneak) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0));
+        p.keys(s, f, o.jump);
+    }
+    private void still() { pl().keys(0, 0, false); pl().setSprinting(false); drop(); }
+    void release() { if (pl() != null) { still(); if (pl().isUsingItem()) pl().releaseUsingItem(); } }
+    void forget() { bagOpen = false; digging = null; done = 0; rest = 0; }

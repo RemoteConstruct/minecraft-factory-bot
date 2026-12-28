@@ -1,0 +1,91 @@
+package factorybot.game;
+
+import java.nio.file.*;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.*;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Lets the tester on this computer open and leave test worlds without the mouse. It reads control.txt in the link folder,
+ * one word per line: "new ClaudeSomething", "open ClaudeSomething", "leave", "unpause", "speed 3", "quit". Works only for singleplayer worlds
+ * whose folder name starts with "Claude", and does nothing on servers.
+ */
+final class Control {
+    private final Speed speed;
+    private int tick;
+    private boolean hold, was, quit;
+    java.util.function.UnaryOperator<String> record = s -> "";
+    private int calm;
+    /** One of my own test worlds that runs by itself: nobody may be there to press resume. */
+    boolean holding() { return hold; }
+    Control(Speed speed) { this.speed = speed; }
+
+    private static boolean testWorld(Minecraft mc) {
+        var s = mc.getSingleplayerServer();
+        return s != null && s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).normalize().getFileName().toString().startsWith("Claude");
+    }
+    /** Phantoms come to whoever does not sleep. On or off in the world that is open here, your own only. */
+    static String phantoms(Minecraft mc, boolean on) {
+        var s = mc.getSingleplayerServer();
+        if (s == null) return "Only in your own world.";
+        s.execute(() -> s.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOINSOMNIA).set(on, s));
+        return "Phantoms are " + (on ? "on" : "off") + " in this world.";
+    }
+    /** Puts the player's own setting back. */
+    void release(Minecraft mc) { if (hold) { hold = false; mc.options.pauseOnLostFocus = was; } }
+    private void leave(Minecraft mc) {
+        release(mc);
+        mc.level.disconnect();
+        mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
+        mc.setScreen(new TitleScreen());
+    }
+    private boolean opening;
+    private Screen told;
+    /** A mod may ask whether to bring the world up to date before it opens. For my own test worlds the answer is yes, with the backup it offers. */
+    private void proceed(Minecraft mc) {
+        if (mc.level != null) { opening = false; return; }
+        Screen s = mc.screen;
+        if (s == null || s instanceof TitleScreen || s instanceof GenericMessageScreen || s instanceof LevelLoadingScreen) return;
+        for (var c : s.children()) if (c instanceof net.minecraft.client.gui.components.AbstractButton q && q.active && q.getMessage().getString().equals("Proceed")) { FactoryBot.LOG.info("Factory Bot control: proceed"); q.onPress(); return; }
+        if (told != s) { told = s; StringBuilder l = new StringBuilder(); for (var c : s.children()) l.append(' ').append(c.getClass().getName()); FactoryBot.LOG.info("Factory Bot control: waiting at {} with{}", s.getClass().getName(), l); }
+    }
+    void tick(Minecraft mc, String linkDir) {
+        if (hold) {
+            if (!testWorld(mc)) release(mc);
+            else { mc.options.pauseOnLostFocus = false; if (mc.screen instanceof PauseScreen && !mc.isWindowActive()) mc.setScreen(null); }
+        }
+        // leave and save first, and only close the game when the world is really gone
+        if (quit) { if (mc.level == null && mc.getSingleplayerServer() == null) { if (++calm > 60) { quit = false; mc.stop(); } } else calm = 0; return; }
+        if (++tick % 20 != 0 || linkDir == null || linkDir.isBlank() || mc.getOverlay() != null) return;
+        if (opening) proceed(mc);
+        Path f = Path.of(linkDir, "control.txt");
+        if (!Files.isRegularFile(f)) return;
+        List<String> lines;
+        try { lines = Files.size(f) > 2000 ? List.of() : Files.readAllLines(f); Files.delete(f); } catch (java.io.IOException | RuntimeException e) { return; }
+        for (String l : lines) {
+            String[] w = l.trim().split("\\s+", 2);
+            String a = w.length > 1 ? w[1] : "";
+            boolean mine = testWorld(mc), out = mc.level == null;
+            FactoryBot.LOG.info("Factory Bot control: {}", l.trim());
+            switch (w[0]) {
+                case "open" -> { if (out && !opening && a.matches("Claude[A-Za-z0-9_ -]{0,40}") && mc.getLevelSource().levelExists(a)) { opening = true; mc.createWorldOpenFlows().openWorld(a, () -> { opening = false; mc.setScreen(new TitleScreen()); }); return; } }
+                case "new" -> {
+                    // a fresh survival world like the menu makes it. Never over one that exists
+                    if (out && a.matches("Claude[A-Za-z0-9_]{0,40}") && !mc.getLevelSource().levelExists(a)) {
+                        var set = new net.minecraft.world.level.LevelSettings(a, net.minecraft.world.level.GameType.SURVIVAL, false, net.minecraft.world.Difficulty.NORMAL, true, new net.minecraft.world.level.GameRules(), net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
+                        mc.createWorldOpenFlows().createFreshLevel(a, set, net.minecraft.world.level.levelgen.WorldOptions.defaultWithRandomSeed(), net.minecraft.world.level.levelgen.presets.WorldPresets::createNormalWorldDimensions, new TitleScreen());
+                        return;
+                    }
+                }
+                case "unpause" -> { if (mine) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } if (mc.screen != null) mc.setScreen(null); } }
+                case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
+                case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
+                case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }
+                case "leave" -> { if (mine) { leave(mc); return; } }
+                case "quit" -> { if (out || mine) { quit = true; calm = 0; if (mine) leave(mc); return; } }
+                default -> { }
+            }
+        }
+    }
+}

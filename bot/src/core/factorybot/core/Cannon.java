@@ -1,0 +1,50 @@
+package factorybot.core;
+
+import java.io.IOException;
+import java.util.*;
+
+/** Everything Create-specific the build job needs. The game layer implements it only when Create is installed. */
+public interface Cannon {
+    /** What the cannon's own screen shows. */
+    record Status(String state, String message, int placed, int total, String missing, int missingCount, int shotsLeft) {
+        public int percent() { return total <= 0 ? 0 : Math.min(100, (int) (placed * 100L / total)); }
+    }
+    /** Schematic names without .nbt, lower or mixed case as on disk. */
+    List<String> names();
+    byte[] read(String name) throws IOException;
+    /** Null when a file of this size can be uploaded here, otherwise why not. */
+    String tooBig(long bytes);
+    /** Items for one block state, null when unknown. */
+    Map<String, Integer> cost(String state);
+    /** With the table screen open: pick the file and press the confirm button. False when that is not possible. */
+    boolean upload(String name);
+    /** With the schematic in hand: move it into place with Create's own tool. 0 = not yet, 1 = confirmed on the item, -1 = failed. */
+    int position(String name, int x, int y, int z, int turns);
+    /** Null unless the cannon screen is open. */
+    Status status();
+    /** Press one of the cannon's buttons: REPLACE_SOLID, SKIP_MISSING, SKIP_BLOCK_ENTITIES, PLAY, PAUSE, STOP. */
+    void press(String option, boolean on);
+
+    enum Do { WAIT, PLAY, FEED, POWDER, CLOSER, DONE, BROKEN }
+    /** What a status calls for. */
+    static Do react(Status s, boolean started) {
+        String m = s.message;
+        if (m.equals("finished")) return Do.DONE;
+        if (m.equals("schematicInvalid") || m.equals("schematicErrored") || m.equals("schematicExpired") || m.equals("schematicNotPlaced") || m.equals("targetOutsideRange")) return Do.BROKEN;
+        if (m.equals("targetNotLoaded")) return Do.CLOSER;
+        if (m.equals("noGunpowder") || s.shotsLeft <= 0 && s.state.equals("PAUSED") && started) return Do.POWDER;
+        if (m.equals("missingBlock") || !s.missing.isEmpty()) return Do.FEED;
+        if (!s.state.equals("RUNNING")) return Do.PLAY;
+        return Do.WAIT;
+    }
+    static String explain(String message) {
+        return switch (message) {
+            case "schematicInvalid" -> "the cannon says the schematic is not valid";
+            case "schematicErrored" -> "the cannon could not read the schematic";
+            case "schematicExpired" -> "the schematic file is gone from the server or has no blocks";
+            case "schematicNotPlaced" -> "the schematic was not positioned";
+            case "targetOutsideRange" -> "the site is more than " + Site.RANGE + " blocks from the cannon";
+            default -> "the cannon says " + message;
+        };
+    }
+}

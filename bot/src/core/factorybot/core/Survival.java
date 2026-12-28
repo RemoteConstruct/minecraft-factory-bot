@@ -1,0 +1,1231 @@
+package factorybot.core;
+
+import java.util.*;
+
+/** Staying alive comes before any job. Returns true when it has taken over the hands this tick. */
+public final class Survival {
+    private final Brain b;
+    private final Nav flight;
+    public String doing = "", did = "";
+    private Goal escape;
+    private long escapeAt, lastNoFood, lastHome, lastTorch, lastNight, eatUntil, corneredSince, lastBagFull;
+    private boolean eating;
+    private float lastHealth = -1;
+
+    Survival(Brain b) { this.b = b; flight = new Nav(b, b.pool, b.rnd); }
+
+    private String logged = "";
+    private long loggedAt = -999;
+    void reset() { flight.stop(); escape = null; eating = false; doing = ""; lastHealth = -1; }
+
+    boolean tick(Out out) {
+        Avatar a = b.me;
+        if (lastHealth >= 0 && a.health() < lastHealth - 0.4f) {
+            b.event("damage", "lost " + Math.round((lastHealth - a.health()) * 10) / 10.0 + " health, now " + Math.round(a.health()),
+                    "attacker", b.vision.sightings.containsKey(a.attacker()) ? b.vision.sightings.get(a.attacker()).type : "");
+            if (a.attacker() >= 0) b.threats.hit(a.attacker());
+            if (a.attacker() < 0 && !a.inLava() && a.air() > 5 && a.food() > 0 && !a.buried() && !a.freezing() && !a.dead()) {
+                if (b.tick - oddAt > 160) odd = 0;
+                odd++; oddAt = b.tick;
+                if (odd == 3 || odd > 3 && odd % 6 == 0 && b.tick - ouch > 60) {
+                    ouch = b.tick; ox = a.x(); oy = a.y(); oz = a.z();
+                    StringJoiner j = new StringJoiner(" ");
+                    Set<String> ids = new LinkedHashSet<>();
+                    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { Cells.Info i = b.mem.info(P.floor(a.x()) + x, P.floor(a.y() + 0.2) + y, P.floor(a.z()) + z); if (!i.is(Cells.AIR)) ids.add(Names.path(i.id)); }
+                    for (Sighting s : b.vision.sightings.values()) if (b.tick - s.seenTick < 100 && s.dist(a.x(), a.y(), a.z()) < 16) j.add(s.type + "@" + Math.round(s.dist(a.x(), a.y(), a.z())));
+                    b.log("something hurts me and I do not see what: effects [" + a.effects() + "]" + (a.onFire() ? " on fire" : "") + ", in me " + b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.1), P.floor(a.z())).id + " " + b.mem.info(P.floor(a.x()), P.floor(a.y() + 1.1), P.floor(a.z())).id + ", under me " + b.mem.info(P.floor(a.x()), P.floor(a.y() - 0.2), P.floor(a.z())).id + ", round me " + ids + ", in sight " + j);
+                }
+            }
+        }
+        lastHealth = a.health();
+        String was = doing;
+        did = doing;
+        doing = "";
+        boolean r = act(out);
+        if (!r) { flight.stop(); escape = null; eating = false; }
+        if (r && !doing.equals(was) && !doing.isEmpty() && !doing.startsWith("eat")) {
+            // once per kind of trouble, not once per tick of dithering
+            String kind = doing.replaceAll("\\(.*", "");
+            if (!kind.equals(logged) || b.tick - loggedAt > 400) b.log("survival: " + doing);
+            logged = kind; loggedAt = b.tick;
+        }
+        return r;
+    }
+
+    private int odd;
+    private long oddAt = -999, ouch = -999, fled = -9999;
+    private double ox, oy, oz;
+    /** Hurt again and again without anybody about: away from this spot, and out of the Nether when it goes on. */
+    private boolean unwell(Out out) {
+        Avatar a = b.me;
+        if (b.tick - ouch > 200) return false;
+        if (a.dimension().equals("minecraft:the_nether") && a.health() < 11 && b.tick - fled > 3000 && !b.hasTask("travel") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40) { fled = b.tick; b.event("note", "this place makes me ill, back through the portal"); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "out of here"); return false; }
+        if (b.hasTask("travel") || Math.hypot(a.x() - ox, a.z() - oz) > 6 || a.menu() != null) return false;
+        doing = "something here hurts me, away from it";
+        flight.go(new Goal.Away(new double[][] {{ox, oz}}, 7), new Nav.Style().dig(true));
+        if (flight.tick(out) != Nav.State.FAILED) return true;
+        ouch = -999;
+        return false;
+    }
+    private boolean act(Out out) {
+        Avatar a = b.me;
+        if (a.inLava()) return hazard(out, "getting out of lava", true);
+        if (!b.tasks().isEmpty() && b.tasks().get(0) instanceof Rise r && r.opening() && a.air() > 0) return false; // the way to air is the block over my head
+        if (breathless()) return air(out); // before anything else
+        if (leak(out)) return true;
+        if (a.eyesInWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy()) out.jump = true; // nobody stands about on the sea floor
+        // hanging in vines and getting nowhere: cut them
+        if (a.menu() == null && b.nav.state == Nav.State.MOVING && b.threats.nearest() > 3) {
+            int vx = P.floor(a.x()), vy = P.floor(a.y() + 0.2), vz = P.floor(a.z());
+            if (Math.abs(a.x() - hangX) + Math.abs(a.z() - hangZ) > 0.6 || Math.abs(a.y() - hangY) > 1.1) { hangX = a.x(); hangY = a.y(); hangZ = a.z(); hangAt = b.tick; }
+            if (b.tick - hangAt > 50 && b.tick - hangAt < 260) for (int h = 0; h <= 2; h++) if (Hands.vine(b.mem.info(vx, vy + h, vz))) { doing = "cutting my way out of the vines"; b.hands.cut(out, vx, vy + h, vz); return true; }
+            if (b.tick - hangAt > 600) hangAt = b.tick;
+        } else hangAt = b.tick;
+        // a web holds whoever walks into it: cut it, the one I am in and the one right in front
+        if (a.menu() == null && !a.inWater() && b.threats.nearest() > 2.5) {
+            int wx = 0, wy = 0, wz = 0; boolean web = false;
+            double[] v = b.nav.state == Nav.State.MOVING && b.nav.at < b.nav.path.size() ? new double[] {b.nav.path.get(b.nav.at).x + 0.5 - a.x(), b.nav.path.get(b.nav.at).z + 0.5 - a.z()} : new double[] {0, 0};
+            double l = Math.max(0.01, Math.hypot(v[0], v[1]));
+            for (double r = 0; r <= (l > 0.05 ? 1.3 : 0) && !web; r += 0.65) for (int h = 1; h >= 0 && !web; h--) {
+                int x = P.floor(a.x() + v[0] / l * r), y = P.floor(a.y() + 0.2) + h, z = P.floor(a.z() + v[1] / l * r);
+                if (b.mem.info(x, y, z).id.endsWith("cobweb") && b.avoid.getOrDefault(P.pack(x, y, z), 0L) <= b.tick) { web = true; wx = x; wy = y; wz = z; }
+            }
+            if (web) {
+                if (webAt != P.pack(wx, wy, wz)) { webAt = P.pack(wx, wy, wz); webSince = b.tick; }
+                if (b.tick - webSince > 260) b.avoid.put(webAt, b.tick + 400);
+                else { doing = "cutting a cobweb"; b.hands.mine(out, wx, wy, wz); return true; }
+            }
+        }
+        Cells.Info feet = b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        if (a.buried()) {
+            // every second counts: hit what the head is in, more of it may come down after
+            doing = "digging my head free";
+            if (a.menu() != null) { a.closeMenu(); return true; }
+            int hx = P.floor(a.x()), hy = P.floor(a.eyeY()), hz = P.floor(a.z());
+            int tool = b.bag.toolFor(b.mem.cell(hx, hy, hz));
+            if (tool >= 0 && tool < 9 && a.selected() != tool) a.select(tool);
+            out.look = true; out.pitch = b.tick / 30 % 2 == 0 ? -60 : 0; out.yaw = a.yaw(); out.urgent = true;
+            out.attackHold = true;
+            // and away from under it, wherever there is room for a head: gravel comes down faster than it can be dug
+            double bd = 9; double[] to = null;
+            for (int[] d : Avatar.FACE) {
+                if (d[1] != 0) continue;
+                Cells.Info h = b.mem.info(hx + d[0], hy, hz + d[2]), l = b.mem.info(hx + d[0], hy - 1, hz + d[2]);
+                if (h.height > 0 || h.is(Cells.LAVA) || l.is(Cells.LAVA)) continue;
+                double q = Math.hypot(hx + d[0] + 0.5 - a.x(), hz + d[2] + 0.5 - a.z()) + (l.height > 0 ? 0.6 : 0);
+                if (q < bd) { bd = q; to = new double[] {hx + d[0] + 0.5 - a.x(), hz + d[2] + 0.5 - a.z(), l.height > 0 ? 1 : 0}; }
+            }
+            if (to != null) { out.move(a, to[0], to[1]); if (to[2] > 0 || a.bumped()) out.jump = true; }
+            return true;
+        }
+        if (a.freezing() || feet.id.equals("minecraft:powder_snow")) {
+            // nobody can climb in it without leather boots, but bare hands clear it in a moment: dig towards solid ground
+            hazard(out, "digging out of powder snow", false);
+            out.attackHold = true;
+            out.look = true; out.pitch = b.tick / 14 % 3 == 0 ? 65 : b.tick / 14 % 3 == 1 ? 25 : -5;
+            return true;
+        }
+        if (feet.is(Cells.HURT)) return hazard(out, "getting off " + feet.id, false);
+        Cells.Info chest = b.mem.info(P.floor(a.x()), P.floor(a.y() + 1.2), P.floor(a.z()));
+        if (chest.is(Cells.HURT)) return hazard(out, "getting out of " + chest.id, false);
+        // a flame in the next cell burns as well when my elbow is in it
+        for (int c = 0; c < 4; c++) {
+            Cells.Info i = b.mem.info(P.floor(a.x() + (c < 2 ? 0.31 : -0.31)), P.floor(a.y() + 0.2), P.floor(a.z() + (c % 2 == 0 ? 0.31 : -0.31)));
+            if (i.is(Cells.HURT) && i.id.contains("fire") && a.menu() == null) return hazard(out, "getting away from " + i.id, false);
+        }
+        if (a.onFire() && a.health() < 16 && !a.inWater() && b.threats.nearest() > 5) { // whoever stands there and hits me comes first
+            long w = nearestWater(12);
+            if (w != Long.MIN_VALUE) {
+                doing = "putting out the fire";
+                flight.go(new Goal.Near(P.x(w), P.y(w), P.z(w), 1), new Nav.Style());
+                if (flight.tick(out) != Nav.State.FAILED) return true;
+            }
+        }
+        if (unwell(out)) return true;
+        b.threats.update();
+        if (b.tick % 40 == 0) cage();
+        if (b.threats.nearest() < 14) b.foeTick = b.tick;
+        // hit by something I have not seen: turn round and look, on dry land if there is any near
+        int by = a.attacker();
+        Sighting who = by >= 0 ? b.vision.sightings.get(by) : null;
+        if (by >= 0 && !b.threats.busy() && (who == null || b.tick - who.seenTick > 40)) {
+            if (blindSince == 0 || b.tick - blindSince > 200) { blindSince = b.tick; blindYaw = a.yaw(); }
+            long t = b.tick - blindSince;
+            if (t < 42 && a.menu() == null) {
+                doing = "something hit me";
+                out.look = true; out.yaw = blindYaw + (t < 15 ? 120 : t < 32 ? 190 : 250); out.pitch = 25; // over one shoulder and on to the other side, no spinning out.urgent = true;
+                double[] land = a.inWater() ? shore() : null;
+                if (land != null) { out.move(a, land[0] - a.x(), land[1] - a.z()); out.jump = true; }
+                return true;
+            }
+        }
+        if (b.threats.mode != Threats.Mode.NONE && !lit(5) && (!b.threats.struck(100) || boxed()) && !b.tasks().isEmpty() && b.tasks().get(0) instanceof Tasks.Shelter q && q.dugIn()) {
+            Sighting t = b.threats.target;
+            if (boxed()) return false;
+            if (t == null || Math.abs(t.y - a.y()) > 1.4 || t.dist(a.x(), a.y(), a.z()) > 2.5) return false;
+        }
+        if (b.threats.mode != Threats.Mode.NONE && !b.tasks().isEmpty() && b.tasks().get(0) instanceof Perch q && q.up()) {
+            Sighting t = b.threats.target;
+            if (t == null || a.y() - t.y > 1.4 || t.dist(a.x(), a.y(), a.z()) > 2.5) return false;
+        }
+        if (b.threats.busy() && b.threats.target != null && !lit(8) && !b.threats.reason.contains("fuse") && !b.threats.reason.contains("blow") && !b.tasks().isEmpty() && b.tasks().get(0) instanceof Tasks.Shelter q && q.digging()) {
+            // the hole is the way out: go on with it, and hit whoever comes too near meanwhile
+            Sighting t = b.threats.target;
+            double d = t.dist(a.x(), a.y(), a.z());
+            if (d > 3 || Threats.kind(t).explodes()) return false;
+            doing = "keeping " + t.type + " off";
+            return strike(out, t, d);
+        }
+        // the stairs down are the cover from what flies and shoots: no running about in the open now
+        if (b.hasTask("cover") && b.threats.mode == Threats.Mode.FLEE && b.threats.target != null && b.threats.target.type.endsWith("ghast")) return false;
+        // behind my own walls: they can knock, I have better things to do
+        boolean walls = b.threats.busy() && !a.openSky() && !a.inWater() && boxed();
+        if (walls && !b.hasTask("shelter") && b.tick > boxRest && b.hasWork()) {
+            boxRest = b.tick + 400; boxSince = -999;
+            b.push(new Tasks.Shelter(b).walled(), "walled in: getting better in here");
+            return false;
+        }
+        if (!walls && (blast(out) || guard(out) || ambush(out) || rim(out))) return true;
+        switch (walls ? Threats.Mode.WATCH : b.threats.mode) {
+            case FLEE -> { return flee(out); }
+            case FIGHT -> { return fight(out); }
+            default -> { corneredSince = 0; fleeSince = 0; }
+        }
+        if (eat(out)) return true;
+        // badly hurt with monsters about, or in the dark: out of sight first, then heal, then on with the job
+        boolean dusk = a.hasSky() && a.dayTime() > 12700 && a.dayTime() < 23000;
+        if (a.health() <= (dusk ? 11 : 9) && b.tick > hideAt && b.hasWork() && !b.hasTask("shelter") && !b.hasTask("sleep") && !a.inWater() && a.onGround() && a.menu() == null && (dusk && a.openSky() || b.threats.nearest() < 24) && b.threats.nearest() > 8 && !creeper(20) && b.bag.countBuilding() > 0 && (b.hands.canHeal() || dusk && a.openSky() && !b.nearHome(P.floor(a.x()), P.floor(a.z())))) {
+            hideAt = b.tick + 2400;
+            resting = 0;
+            b.push(new Tasks.Shelter(b).heal(), "badly hurt: hide and get better");
+            return false;
+        }
+        // no standing about to get better: it heals just as fast on the way, once I have eaten
+        if (a.sleeping()) return false;
+        upkeep();
+        return false;
+    }
+
+    private long hole = Long.MIN_VALUE, holeAt;
+    private int plugged;
+    /** Water or lava comes in where I just dug: shut that hole at once, before anything else. */
+    private boolean leak(Out out) {
+        Avatar a = b.me;
+        if (b.tasks().stream().anyMatch(t -> t instanceof Tasks.Kelp || t instanceof Rise && a.inWater())) { hole = Long.MIN_VALUE; b.opened.clear(); return false; } // nobody dries out the sea
+        if (hole == Long.MIN_VALUE) {
+            for (var it = b.opened.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                if (b.tick - e.getValue() > 60) { it.remove(); continue; }
+                long p = e.getKey();
+                Cells.Info i = b.mem.info(P.x(p), P.y(p), P.z(p));
+                if (!i.is(Cells.WATER | Cells.LAVA) || i.height > 0) continue;
+                it.remove();
+                if (a.openSky() || b.hasTask("obsidian") || b.hasTask("pour") || b.hasTask("fill")) continue; // a pond outside is no danger
+                hole = p; holeAt = b.tick; plugged = 0;
+                b.leaks.add(p); b.leakTick = b.tick;
+                break;
+            }
+            if (hole == Long.MIN_VALUE) return false;
+        }
+        int x = P.x(hole), y = P.y(hole), z = P.z(hole);
+        Cells.Info i = b.mem.info(x, y, z);
+        boolean shut = b.mem.known(x, y, z) && i.height > 0;
+        if (shut || b.tick - holeAt > 70 || b.bag.countBuilding() == 0 || P.dist(hole, a.x(), a.eyeY(), a.z()) > 5 || a.menu() != null && b.tick - holeAt > 20) {
+            if (shut) b.log("shut a leak at " + P.str(hole));
+            hole = Long.MIN_VALUE;
+            b.nav.stop();
+            return false;
+        }
+        if (a.menu() != null) { a.closeMenu(); return true; }
+        doing = i.is(Cells.LAVA) ? "shutting the lava out" : "shutting the water out";
+        // not while I stand in the hole myself: a step back the way I came
+        if (Math.abs(a.x() - x - 0.5) < 0.8 && Math.abs(a.z() - z - 0.5) < 0.8 && y - a.y() > -0.9 && y - a.y() < 1.8) {
+            double dx = a.x() - x - 0.5, dz = a.z() - z - 0.5;
+            for (int k = b.crumbs.size() - 1; k >= 0; k--) { long c = b.crumbs.get(k); double l = Math.hypot(P.x(c) - x, P.z(c) - z); if (l >= 1.5 && l < 6) { dx = P.x(c) + 0.5 - a.x(); dz = P.z(c) + 0.5 - a.z(); break; } }
+            out.move(a, dx, dz);
+            out.lookAt(a, x + 0.5, y + 0.5, z + 0.5);
+            out.urgent = true;
+            return true;
+        }
+        b.hands.place(out, x, y, z, q -> q.building, false);
+        if (!out.look) out.lookAt(a, x + 0.5, y + 0.5, z + 0.5);
+        out.urgent = true;
+        return true;
+    }
+
+    private boolean hazard(Out out, String what, boolean lava) {
+        Avatar a = b.me;
+        doing = what;
+        if (lava) out.jump = true;
+        double bd = 1e9;
+        int[] best = null;
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        for (int dy = -1; dy <= 3; dy++) for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+            if (Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz))) continue;
+            if (b.mem.info(x + dx, y + dy, z + dz).is(Cells.HURT | Cells.LAVA)) continue;
+            double d = dx * dx + dz * dz + Math.abs(dy) * 2;
+            for (int[] n : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) if (b.mem.info(x + dx + n[0], y + dy, z + dz + n[1]).is(Cells.HURT | Cells.LAVA)) d += 3;
+            if (d < bd) { bd = d; best = new int[] {x + dx, y + dy, z + dz}; }
+        }
+        if (best == null) { out.fwd = true; return true; }
+        out.move(a, best[0] + 0.5 - a.x(), best[2] + 0.5 - a.z());
+        if (best[1] > a.y() + 0.3 || a.bumped()) out.jump = true;
+        out.lookAt(a, best[0] + 0.5, best[1] + 1, best[2] + 0.5);
+        out.urgent = true;
+        return true;
+    }
+    private long dressAt, pickAt, shieldAt, lastSpare = -6000, lastToss = -1000, resting, blindSince;
+    private double blindYaw;
+    // --- breath
+    private boolean gasping;
+    private long[] way = {};
+    private int wayAt;
+    private long wayWhen = -100;
+    /** Under water: is it time to go up? Stays true until the lungs are full again, whatever the job wants. */
+    /** The cells I swam through since I last had my head in the air: the one way back that is certain. */
+    private final ArrayList<Long> dive = new ArrayList<>();
+    private boolean homeward;
+    private void trail() {
+        Avatar a = b.me;
+        if (!a.eyesInWater()) { dive.clear(); homeward = false; dive.add(P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()))); return; }
+        long c = P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        int k = dive.indexOf(c);
+        if (k >= 0) { while (dive.size() > k + 1) dive.remove(dive.size() - 1); } else { dive.add(c); if (dive.size() > 400) dive.remove(0); }
+    }
+    /** Back the way I came, when that is no longer than what I hope for in water I have not seen. */
+    private long[] back(long[] w) {
+        if (dive.size() < 2) return w;
+        boolean sure = w.length > 0 && b.mem.known(P.x(w[w.length - 1]), P.y(w[w.length - 1]) + 1, P.z(w[w.length - 1])) && !b.mem.info(P.x(w[w.length - 1]), P.y(w[w.length - 1]) + 1, P.z(w[w.length - 1])).is(Cells.WATER);
+        if (!homeward && sure && w.length <= dive.size() + 6) return w;
+        // where I last breathed may be under water by now
+        long first = dive.get(0);
+        if (b.mem.info(P.x(first), P.y(first) + 1, P.z(first)).is(Cells.WATER) && b.seenNow(first)) { homeward = false; return w; }
+        homeward = true;
+        long[] q = new long[dive.size()];
+        for (int i = 0; i < q.length; i++) q[i] = dive.get(q.length - 1 - i);
+        return q;
+    }
+    private boolean breathless() {
+        Avatar a = b.me;
+        trail();
+        if (!a.eyesInWater()) { if (gasping && (a.air() > a.maxAir() * 0.93 || !a.inWater())) gasping = false; return gasping; }
+        if (gasping) return true;
+        if (b.tick - wayWhen >= 10) { way = back(breath()); wayAt = 0; wayWhen = b.tick; }
+        boolean kelp = b.tasks().stream().anyMatch(t -> t instanceof Tasks.Kelp) || !b.tasks().isEmpty() && b.tasks().get(0).name.equals("mine"); // a job that is under water itself
+        // no job but kelp keeps the head down there: up after a few seconds, whatever the air says
+        if (!kelp && b.under > 70 && !b.hands.busy()) { gasping = true; wayWhen = -100; return true; }
+        // well over half the air is the latest moment, earlier when the way is long or not known
+        int need = way.length == 0 ? 200 : 60 + 11 * way.length;
+        if (a.air() < Math.max(!b.tasks().isEmpty() && b.tasks().get(0).name.equals("mine") ? a.maxAir() / 2 : b.tasks().stream().anyMatch(t -> t instanceof Tasks.Kelp k && k.diving()) ? a.maxAir() * 45 / 100 : kelp ? a.maxAir() * 7 / 10 : a.maxAir() * 3 / 5, Math.min(need, a.maxAir() - 20))) { gasping = true; wayWhen = -100; }
+        return gasping;
+    }
+    /** Shortest swim to a place where the head is in the open: through water I know, else through what I have not seen. */
+    private double diveX, diveZ;
+    private long diveAt = -9999;
+    private long[] breath() {
+        Avatar a = b.me;
+        long from = P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        long[] hope = null;
+        double hopeFar = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            var came = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+            came.defaultReturnValue(Long.MIN_VALUE);
+            ArrayDeque<Long> q = new ArrayDeque<>();
+            q.add(from); came.put(from, from);
+            while (!q.isEmpty() && came.size() < 4000) {
+                long c = q.poll();
+                int x = P.x(c), y = P.y(c), z = P.z(c);
+                Cells.Info head = b.mem.info(x, y + 1, z);
+                if (b.mem.known(x, y + 1, z) && head.height <= 0 && !head.is(Cells.WATER | Cells.LAVA) && c != from) {
+                    ArrayDeque<Long> l = new ArrayDeque<>();
+                    for (long k = c; k != from; k = came.get(k)) l.addFirst(k);
+                    return l.stream().mapToLong(Long::longValue).toArray();
+                }
+                // up first: of two ways of the same length that is the one to take
+                for (int f : new int[] {1, 2, 3, 4, 5, 0}) {
+                    int[] d = Avatar.FACE[f];
+                    int nx = x + d[0], ny = y + d[1], nz = z + d[2];
+                    long n = P.pack(nx, ny, nz);
+                    if (came.containsKey(n)) continue;
+                    boolean known = b.mem.known(nx, ny, nz) && b.mem.known(nx, ny + 1, nz);
+                    if (pass == 0 && !known) {
+                        // the water goes on where I cannot see yet: the furthest such place is the best guess
+                        if (c != from && b.mem.info(x, y, z).is(Cells.WATER)) { ArrayDeque<Long> l = new ArrayDeque<>(); for (long k = c; k != from; k = came.get(k)) l.addFirst(k); double far = P.dist(c, diveX, a.y(), diveZ); if (hope == null || far > hopeFar) { hopeFar = far; hope = l.stream().mapToLong(Long::longValue).toArray(); } }
+                        continue;
+                    }
+                    Cells.Info u = b.mem.info(nx, ny, nz), v = b.mem.info(nx, ny + 1, nz);
+                    if (u.height > 0 || v.height > 0 || u.is(Cells.LAVA) || v.is(Cells.LAVA)) continue;
+                    came.put(n, c);
+                    q.add(n);
+                }
+            }
+        }
+        if (hope != null) {
+            int hy = P.floor(a.eyeY()), roof = 0;
+            for (int k = 1; k <= 2 && roof == 0; k++) if (b.mem.info(P.floor(a.x()), hy + k, P.floor(a.z())).height > 0) roof = b.mem.cell(P.floor(a.x()), hy + k, P.floor(a.z()));
+            if (roof == 0 || a.digTicks(roof, b.bag.toolFor(roof)) * 5 > 100) return hope;
+        }
+        return new long[0];
+    }
+    private boolean air(Out out) {
+        Avatar a = b.me;
+        doing = "coming up for air";
+        if (b.tick - b.gaspTick > 200) b.gasps.merge(P.pack(P.floor(a.x()) >> 2, P.floor(a.y()) >> 2, P.floor(a.z()) >> 2), 1, Integer::sum);
+        b.gaspTick = b.tick;
+        if (a.menu() != null) { a.closeMenu(); return true; }
+        if (!a.eyesInWater()) { // at the top: stay there until the lungs are full
+            out.jump = true;
+            return true;
+        }
+        if (b.tick - diveAt > 100) { diveX = a.x(); diveZ = a.z(); }
+        diveAt = b.tick;
+        if (b.tick - wayWhen >= 12) { way = back(breath()); wayAt = 0; wayWhen = b.tick; }
+        int fx = P.floor(a.x()), fy = P.floor(a.y() + 0.2), fz = P.floor(a.z());
+        while (wayAt < way.length && P.x(way[wayAt]) == fx && P.y(way[wayAt]) <= fy && P.z(way[wayAt]) == fz) wayAt++;
+        if (wayAt >= way.length) {
+            // the way I dug myself was full of air: back along it, it may be so still
+            long back = Long.MIN_VALUE;
+            for (int k = b.crumbs.size() - 1; k >= 0 && k > b.crumbs.size() - 14; k--) { long c = b.crumbs.get(k); if (!b.mem.info(P.x(c), P.y(c) + 1, P.z(c)).is(Cells.WATER) && P.dist(c, a.x(), a.y(), a.z()) < 26) { back = c; break; } }
+            if (pocket(out, fx, fy, fz)) return true;
+            if (back != Long.MIN_VALUE && b.tick - diveAt < 200) { out.move(a, P.x(back) + 0.5 - a.x(), P.z(back) + 0.5 - a.z()); out.sprint = true; if (P.y(back) > a.y()) out.jump = true; out.lookAt(a, P.x(back) + 0.5, P.y(back) + 1.5, P.z(back) + 0.5); out.urgent = true; return true; }
+            // no opening known: through the ceiling, but with both feet on the ground, or it takes for ever
+            if (!a.onGround() && a.air() > 60 && b.mem.info(fx, P.floor(a.eyeY()) + 1, fz).height > 0) for (int d = 1; d <= 2; d++) if (b.mem.info(fx, fy - d, fz).height > 0) { out.sneak = true; out.jump = false; b.hands.mine(out, fx, P.floor(a.eyeY()) + 1, fz); return true; }
+            out.jump = true;
+            int hy = P.floor(a.eyeY());
+            for (int k = 1; k <= 2; k++) if (b.mem.info(fx, hy + k, fz).height > 0) { b.hands.mine(out, fx, hy + k, fz); return true; }
+            out.look = true; out.yaw = a.yaw(); out.pitch = -80; out.urgent = true;
+            return true;
+        }
+        long w = way[wayAt];
+        double dx = P.x(w) + 0.5 - a.x(), dz = P.z(w) + 0.5 - a.z();
+        double flat = Math.hypot(dx, dz);
+        if (flat > 0.25) { out.move(a, dx, dz); out.sprint = flat > 0.6; }
+        if (P.y(w) > a.y() - 0.1) out.jump = true;
+        else if (P.y(w) < fy) out.sneak = true;
+        // look where it goes: that also shows more of the way
+        long far = way[Math.min(way.length - 1, wayAt + 5)];
+        out.lookAt(a, P.x(far) + 0.5, P.y(far) + 1.6, P.z(far) + 0.5);
+        out.urgent = true;
+        return true;
+    }
+    /**
+     * Narrow and full of running water: blocks round the head keep it out, and what is left runs off. Only worth trying
+     * while there is still some air, and only where a source cannot be right here.
+     */
+    private boolean pocket(Out out, int x, int y, int z) {
+        Avatar a = b.me;
+        if (a.air() < 40 || b.bag.countBuilding() < 2) return false;
+        int hy = P.floor(a.eyeY());
+        Cells.Info me = b.mem.info(x, hy, z);
+        if (!me.is(Cells.WATER) || me.prop("level").isEmpty() || me.prop("level").equals("0")) return false;
+        List<int[]> l = new ArrayList<>();
+        int walls = 0;
+        for (int f = 1; f < 6; f++) { int[] d = Avatar.FACE[f]; Cells.Info i = b.mem.info(x + d[0], hy + d[1], z + d[2]); if (i.height > 0) walls++; else if (i.is(Cells.WATER)) l.add(new int[] {x + d[0], hy + d[1], z + d[2]}); }
+        if (l.isEmpty() || walls < 2) return false;
+        // where it comes from first: the higher water
+        l.sort(Comparator.comparingInt(q -> { String s = b.mem.info(q[0], q[1], q[2]).prop("level"); return s.isEmpty() || s.equals("8") ? 0 : Integer.parseInt(s); }));
+        for (int[] q : l) if (b.hands.support(q[0], q[1], q[2], false) != null) { doing = "keeping the water out"; b.hands.place(out, q[0], q[1], q[2], i -> i.building, false); out.urgent = true; return true; }
+        return false;
+    }
+    private long nearestWater(int r) {
+        Avatar a = b.me;
+        long best = Long.MIN_VALUE;
+        double bd = r + 1;
+        int x = P.floor(a.x()), y = P.floor(a.y()), z = P.floor(a.z());
+        for (int dy = -3; dy <= 2; dy++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (!PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) continue;
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d < bd) { bd = d; best = P.pack(x + dx, y + dy, z + dz); }
+        }
+        return best;
+    }
+
+    private boolean flee(Out out) {
+        Avatar a = b.me;
+        Sighting t = b.threats.target;
+        doing = "backing off from " + (t == null ? "danger" : t.type) + (b.threats.reason.isEmpty() ? "" : " (" + b.threats.reason + ")");
+        if (a.menu() != null) { a.closeMenu(); return true; }
+        if (t != null && Threats.kind(t).explodes() && (t.swelling || b.tick - t.seenTick < 5 && t.dist(b.me.x(), b.me.y(), b.me.z()) > 3.2) && screen(out, t)) return true;
+        boolean fuse = b.threats.reason.contains("fuse") || b.threats.reason.contains("blow");
+        if (box(out)) return true;
+        if (fleeSince == 0 || b.tick - fledAt > 60) fleeSince = b.tick;
+        fledAt = b.tick;
+        // far enough for the moment: into the ground, before they are here again
+        boolean archers = DIGIN && b.threats.archersOnly();
+        if (b.threats.hide && !fuse && (archers || b.tick - fleeSince > 30) && (archers || b.threats.nearest() > GAP || b.tick - fleeSince > 140 && b.threats.nearest() > 8) && a.onGround() && !a.inWater() && b.tick > digAt && !b.hasTask("shelter") && !b.hasTask("sleep") && b.hasWork() && b.bag.countBuilding() > 0) {
+            digAt = b.tick + 300; hideAt = b.tick + 1200;
+            b.push(new Tasks.Shelter(b).heal(), "too many of them: out of sight until I am well");
+            return false;
+        }
+        if (escape == null || flight.goal() != escape || b.tick - escapeAt > (t != null && Threats.kind(t).explodes() ? 30 : 100) || flight.state == Nav.State.FAILED || flight.state == Nav.State.ARRIVED) {
+            List<double[]> from = new ArrayList<>();
+            double mx = 0, mz = 0, mw = 0;
+            for (Sighting s : b.threats.hostile) {
+                double q = s.dist(a.x(), a.y(), a.z());
+                if (q > 24 || b.tick - s.seenTick > 100) continue;
+                double v = 1 / Math.max(2, q);
+                mx += (s.x + s.vx * 10) * v; mz += (s.z + s.vz * 10) * v; mw += v;
+            }
+            if (mw == 0) return false;
+            // not further and further out: in a curve back to where the trouble began
+            if (b.tick - anchorAt > 1200 || anchor == null) anchor = new double[] {a.x(), a.y(), a.z()};
+            anchorAt = b.tick;
+            boolean home = Math.hypot(a.x() - anchor[0], a.z() - anchor[2]) > 32 && b.threats.nearest() > 5;
+            // one direction: away from the middle of them all, the near ones weigh more
+            from.add(new double[] {mx / mw, mz / mw});
+            boolean stuck = flight.state == Nav.State.FAILED;
+            double r = t != null && Threats.kind(t).explodes() ? 12 : t != null && Threats.kind(t).range() > 10 ? 26 : 20;
+            escape = new Goal.Away(from.toArray(new double[0][]), r);
+            if (home) escape = new Goal.Column(P.floor(anchor[0]), P.floor(anchor[2]), 8);
+            // from arrows: behind something, when there is anything near
+            int[] c = COVER && !fuse ? cover() : null;
+            if (c != null) escape = new Goal.At(c[0], c[1], c[2]);
+            // swimming away from anything is hopeless: ashore first
+            double[] land = a.inWater() ? shore() : null;
+            if (land != null) escape = new Goal.Near(P.floor(land[0]), P.floor(land[2]), P.floor(land[1]), 0.5);
+            escapeAt = b.tick;
+            if (stuck) { if (corneredSince == 0) corneredSince = b.tick; }
+            flight.stop();
+            Nav.Style run = new Nav.Style();
+            run.flee = true;
+            flight.go(escape, run);
+        }
+        Nav.State s = flight.tick(out);
+        double d = t == null ? 99 : t.dist(a.x(), a.y(), a.z());
+        double[] dry = a.inWater() && t != null && t.type.endsWith(":drowned") ? shore() : null;
+        if (dry != null) {
+            // it swims better than I do: up and to the nearest dry ground, whatever the path says
+            flight.stop();
+            out.still(); out.sneak = false;
+            out.move(a, dry[0] - a.x(), dry[1] - a.z());
+            out.jump = true; out.sprint = out.fwd;
+            out.lookAt(a, dry[0], a.eyeY() + 0.5, dry[1]);
+            out.urgent = true;
+            return true;
+        }
+        if (corneredSince > 0 && b.tick - corneredSince < 200 && d < 6) return lastStand(out, t, d);
+        if (s == Nav.State.MOVING && flight.path.isEmpty() && t != null) {
+            // path not ready yet: move away at once, but not over an edge; out of the water first
+            double[] land = a.inWater() ? shore() : null;
+            if (land != null) { out.move(a, land[0] - a.x(), land[1] - a.z()); out.jump = true; } else
+            out.move(a, a.x() - t.x, a.z() - t.z);
+            out.sprint = out.fwd;
+            out.sneak = edgeAhead(a.x() - t.x, a.z() - t.z);
+        }
+        out.urgent = true;
+        // eat on the run once there is a gap
+        if (d > 9 && a.food() < 18 && a.health() < 12 && b.hands.hasFood(false)) b.hands.eat(out, false);
+        return true;
+    }
+    private double[] anchor;
+    private long anchorAt = -9999, fleeSince, fledAt, digAt;
+    private long boxSince = -999, boxNot = -999, boxRest = -999;
+    /** The cells round my body somebody could come or shoot through. */
+    private List<int[]> gaps() {
+        int x = P.floor(b.me.x()), y = P.floor(b.me.y() + 0.2), z = P.floor(b.me.z());
+        List<int[]> l = new ArrayList<>();
+        for (int f = 0; f < 6; f++) { int[] d = Avatar.FACE[f]; if (d[1] != 0) continue; for (int h = 0; h < 2; h++) if (b.mem.info(x + d[0], y + h, z + d[2]).height < 0.9) l.add(new int[] {x + d[0], y + h, z + d[2]}); }
+        if (b.mem.info(x, y + 2, z).height <= 0) l.add(new int[] {x, y + 2, z});
+        return l;
+    }
+    private long sealedAt = -99;
+    private boolean sealed;
+    /** In a hole of my own with rock or blocks all round it and nobody in it but me. */
+    boolean boxed() {
+        boolean leaky = b.threats.struck(60); // something reached me in here
+        if (b.tick - sealedAt < 6 && b.tick >= sealedAt) return sealed;
+        sealedAt = b.tick; sealed = false;
+        int[] f = Nav.feet(b.me, b.mem);
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (int h = 0; h < 2; h++) { long p = P.pack(f[0], f[1] + h, f[2]); seen.add(p); q.add(p); }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            if (seen.size() > 400) return false;
+            for (int[] d : Avatar.FACE) {
+                int x = P.x(c) + d[0], y = P.y(c) + d[1], z = P.z(c) + d[2];
+                if (!b.mem.known(x, y, z)) { if (leaky || Math.abs(x - f[0]) + Math.abs(z - f[2]) <= 1) return false; continue; } // what I have not looked at is no wall
+                Cells.Info i = b.mem.info(x, y, z);
+                if (i.height >= 0.9 && !i.is(Cells.DOOR)) continue;
+                if (seen.add(P.pack(x, y, z))) q.add(P.pack(x, y, z));
+            }
+        }
+        for (Sighting s : b.threats.hostile) if (b.tick - s.seenTick < 10 && !s.heard && s.dist(b.me.x(), b.me.y(), b.me.z()) < 8 && Math.abs(s.y - b.me.y()) < 1.5 && s.dist(b.me.x(), b.me.y(), b.me.z()) > 1.2 && Goal.open(b.mem, b.me.x(), b.me.y() + 0.4, b.me.z(), s.x, s.y + 0.4, s.z, Integer.MIN_VALUE, 0, 0) && Goal.open(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), s.x, s.y + Math.min(1.6, s.height * 0.8), s.z, Integer.MIN_VALUE, 0, 0)) return false;
+        for (Sighting s : b.threats.hostile) if (b.tick - s.seenTick < 40) for (int h = 0; h < 2; h++) if (seen.contains(P.pack(P.floor(s.x), P.floor(s.y + 0.1) + h, P.floor(s.z)))) return false;
+        return sealed = true;
+    }
+    /** Down in a tunnel with a pack coming: nobody outruns them there, but two blocks shut it. */
+    static final boolean OPENBOX = !Boolean.getBoolean("NOOPENBOX");
+    private boolean boxOpen;
+    private boolean box(Out out) {
+        Avatar a = b.me;
+        // out in the open only when it is that or dying: archers hit whoever runs in the back
+        boolean open = a.openSky() || boxOpen && b.tick - boxSince < 90;
+        if (open && !OPENBOX || open && a.health() > 9 && !(boxOpen && b.tick - boxSince < 90)) return false;
+        if (!a.onGround() || a.inWater() || b.tick < boxNot || b.foreign(P.floor(a.x()), P.floor(a.z())) || b.hasTask("shelter") && !b.tasks().get(0).name.equals("shelter")) return false;
+        double mx = 0, mz = 0, nd = 99; int n = 0, bows = 0;
+        for (Sighting s : b.threats.hostile) {
+            double q = s.dist(a.x(), a.y(), a.z());
+            if (q > 16 || b.tick - s.seenTick > 60 || Math.abs(s.y - a.y()) > 5) continue;
+            if (s.swelling && q < 4 || open && Threats.kind(s).explodes() && q < 7) return false;
+            if (Threats.kind(s).range() > 5) bows++;
+            if (!b.threats.veiled(s)) nd = Math.min(nd, q);
+            double v = 1 / Math.max(1, q);
+            mx += (s.x - a.x()) * v; mz += (s.z - a.z()) * v; n++;
+        }
+        if (n == 0 || open && bows == 0) return false;
+        List<int[]> l = gaps();
+        boolean on = b.tick - boxSince < 90;
+        if (l.isEmpty()) {
+            if (!on) return false;
+            boxSince = -999; boxNot = b.tick + 200;
+            if (b.tasks().isEmpty() || !b.tasks().get(0).name.equals("shelter")) b.push(new Tasks.Shelter(b).walled(), "walled in: getting better in here");
+            return true;
+        }
+        // a head start first: with one of them at arm's length nothing can be placed any more
+        if (!on && nd < 3.4) return false;
+        if (on && nd < 1.6 && l.size() > 2) { boxNot = b.tick + 20; boxSince = -999; return false; }
+        if (!on && (l.size() > (open ? 9 : 5) || b.bag.countBuilding() < l.size())) return false;
+        if (!on) { boxSince = b.tick; boxOpen = open; }
+        if (b.tick - boxSince > 80) { boxNot = b.tick + 300; boxSince = -999; return false; }
+        final double fx = mx, fz = mz;
+        int px = P.floor(a.x()), py = P.floor(a.y() + 0.2), pz = P.floor(a.z());
+        l.sort(Comparator.comparingDouble(q -> -((q[0] - px) * fx + (q[2] - pz) * fz) * 4 + (q[1] - py)));
+        for (int[] q : l) {
+            boolean taken = false;
+            for (Sighting s : b.threats.hostile) if (Math.abs(s.x - q[0] - 0.5) < 0.5 + s.width / 2 && Math.abs(s.z - q[2] - 0.5) < 0.5 + s.width / 2 && s.y < q[1] + 1 && s.y + s.height > q[1]) taken = true;
+            if (taken || b.hands.support(q[0], q[1], q[2], false) == null) continue;
+            doing = "shutting the tunnel";
+            flight.stop();
+            double cx = px + 0.5 - a.x(), cz = pz + 0.5 - a.z();
+            b.hands.place(out, q[0], q[1], q[2], i -> i.building, false);
+            if (Math.hypot(cx, cz) > 0.22) { out.move(a, cx, cz); out.sneak = true; } // out of the way of my own blocks
+            out.urgent = true;
+            return true;
+        }
+        return false;
+    }
+    private long screenSince = -999, screenAt = Long.MIN_VALUE;
+    /** In a tunnel a block at head height between us does more than running: it goes off only while it sees me. */
+    private boolean screen(Out out, Sighting t) {
+        Avatar a = b.me;
+        double dx = t.x - a.x(), dz = t.z - a.z(), l = Math.hypot(dx, dz);
+        if (l < 1.7 || l > (t.swelling ? 6 : 8) || !a.onGround() || a.inWater() || b.bag.countBuilding() == 0) return false;
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2) + 1, z = P.floor(a.z());
+        if (b.mem.info(x, y + 1, z).height <= 0 && b.mem.info(x, y + 2, z).height <= 0) return false; // room to run
+        int[][] c = Math.abs(dx) > Math.abs(dz) ? new int[][] {{(int) Math.signum(dx), 0}} : new int[][] {{0, (int) Math.signum(dz)}};
+        int px = x + c[0][0], pz = z + c[0][1];
+        if (!b.mem.info(px, y, pz).is(Cells.AIR | Cells.REPLACEABLE) || b.hands.support(px, y, pz, false) == null || b.foreign(px, pz)) return false;
+        if (b.tick - screenSince > 100) screenSince = b.tick;
+        if (b.tick - screenSince > (t.swelling ? 16 : 34)) return false; // that does not work here
+        doing = "a block between me and the creeper";
+        screenAt = P.pack(px, y, pz);
+        b.hands.place(out, px, y, pz, i -> i.building, false);
+        out.urgent = true;
+        return true;
+    }
+    /** The nearest place none of the archers can see, and not next to anything that bites. */
+    private int[] cover() {
+        Avatar a = b.me;
+        List<Sighting> l = new ArrayList<>();
+        for (Sighting s : b.threats.hostile) if (Threats.kind(s).range() >= 12 && b.tick - s.seenTick < 60 && s.dist(a.x(), a.y(), a.z()) < 18) l.add(s);
+        if (l.isEmpty()) return null;
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int[] best = null; double bd = 14;
+        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 1; dy >= -2; dy--) {
+            double d = Math.hypot(dx, dz) + Math.abs(dy);
+            if (d >= bd || !b.mem.known(x + dx, y + dy - 1, z + dz) || Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz)) || PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) continue;
+            boolean ok = true;
+            for (Sighting s : b.threats.hostile) if (Math.hypot(s.x - x - dx - 0.5, s.z - z - dz - 0.5) < 5) ok = false;
+            for (Sighting s : l) for (double h : new double[] {0.4, 1.5}) if (ok && Goal.open(b.mem, s.x, s.y + 1.6, s.z, x + dx + 0.5, y + dy + h, z + dz + 0.5, Integer.MIN_VALUE, 0, 0)) ok = false;
+            if (ok) { bd = d; best = new int[] {x + dx, y + dy, z + dz}; }
+        }
+        return best;
+    }
+    /** Nearest dry place to stand on, or null. */
+    private double[] shore() {
+        Avatar a = b.me;
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        for (int r = 1; r <= 14; r++) { double bd = 1e9; double[] best = null; for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; for (int dy = -1; dy <= 2; dy++) if (!Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz)) && !PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) { double d = dx * dx + dz * dz; for (Sighting s : b.threats.hostile) if (Math.hypot(s.x - x - dx, s.z - z - dz) < 3) d += 60; if (d < bd) { bd = d; best = new double[] {x + dx + 0.5, z + dz + 0.5, y + dy}; } } } if (best != null) return best; }
+        return null;
+    }
+    private boolean edgeAhead(double dx, double dz) {
+        double l = Math.hypot(dx, dz);
+        if (l < 1e-3) return true;
+        int x = P.floor(b.me.x() + dx / l), y = P.floor(b.me.y() + 0.2), z = P.floor(b.me.z() + dz / l);
+        for (int d = 1; d <= 3; d++) if (b.mem.info(x, y - d, z).height > 0) return false;
+        return true;
+    }
+
+    /** No way out: go up if there are blocks and it cannot shoot, otherwise fight. */
+    private boolean lastStand(Out out, Sighting t, double d) {
+        Avatar a = b.me;
+        Threats.Kind k = Threats.kind(t);
+        out.still();
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        if (k.range() < 5 && !k.explodes() && b.bag.countBuilding() >= 3 && a.y() - t.y < 3 && b.mem.info(x, y + 2, z).height <= 0) {
+            doing = "cornered: going up out of reach";
+            out.look = true; out.yaw = a.yaw(); out.pitch = 88; out.urgent = true;
+            if (!b.bag.holdBuilding()) return true;
+            if (a.onGround() && a.pitch() > 75) out.jump = true;
+            Avatar.Cross c = a.cross();
+            if (!a.onGround() && c != null && c.block() && c.face() == 1 && a.y() > c.y() + 2.0) out.useTap = true;
+            return true;
+        }
+        doing = "cornered: fighting " + t.type;
+        return strike(out, t, d);
+    }
+
+    private boolean fight(Out out) {
+        Sighting t = b.threats.target;
+        Avatar a = b.me;
+        doing = "fighting " + t.type;
+        if (a.menu() != null) { a.closeMenu(); return true; }
+        double d = t.dist(a.x(), a.y(), a.z());
+        // top up first when there is time for it
+        if (d > 9 && a.food() < 18 && a.health() < a.maxHealth() - 5 && b.hands.hasFood(false)) { b.hands.eat(out, false); return true; }
+        return strike(out, t, d);
+    }
+
+    /** That way, or a little to the side of it when there is a wall or an edge. */
+    private double[] side(double dx, double dz) {
+        Avatar a = b.me;
+        for (double t : new double[] {0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6}) {
+            double c = Math.cos(t), s = Math.sin(t), x = dx * c - dz * s, z = dx * s + dz * c;
+            boolean open = !edgeAhead(x, z);
+            for (double r = 0.7; r < 1.6 && open; r += 0.7) { int px = P.floor(a.x() + x * r), pz = P.floor(a.z() + z * r), py = P.floor(a.y() + 0.2); open = b.mem.info(px, py, pz).height <= 0.6 && b.mem.info(px, py + 1, pz).height <= 0 && !b.mem.info(px, py, pz).is(Cells.WATER | Cells.LAVA | Cells.HURT); }
+            if (open) return new double[] {x, z};
+        }
+        return null;
+    }
+    /** A creeper near me is hissing, or was a moment ago: that comes before any digging. */
+    private boolean lit(double r) { for (Sighting s : b.threats.hostile) if (Threats.kind(s).explodes() && b.tick - s.seenTick < 40 && (s.swelling || b.threats.burnt(s) > 0) && s.dist(b.me.x(), b.me.y(), b.me.z()) < r) return true; return false; }
+    /** Something keeps making them: with thin armour that place is left alone for a few days. */
+    private void cage() {
+        if (b.hasTask("catch") || !b.me.dimension().equals("minecraft:overworld")) return;
+        // they never stop coming until it is broken: a second with an iron pickaxe, two with a stone one
+        if (b.armed() && b.me.health() >= 14 && !b.hasTask("mine") && b.tasks().size() < 14 && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 3) > 0) for (var q : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(q.getIntValue()).is(Cells.SPAWNER)) {
+            long p = q.getLongKey(); double d = P.dist(p, b.me.x(), b.me.eyeY(), b.me.z());
+            int near = 0; for (Sighting s : b.threats.hostile) if (b.tick - s.seenTick < 60 && s.dist(b.me.x(), b.me.y(), b.me.z()) < 10) near++;
+            if (d > (b.me.armor() >= 8 ? 18 : near <= 1 ? 7 : 4.5) || near > (b.me.armor() >= 12 ? 6 : 3) || smashed.getOrDefault(p, 0) >= 3 || b.nearHome(P.x(p), P.z(p))) continue;
+            smashed.merge(p, 1, Integer::sum);
+            b.event("note", "breaking the spawner at " + P.str(p));
+            b.zones.removeIf(z -> !z.water() && Math.hypot(z.x() - P.x(p), z.z() - P.z(p)) < 9 && Math.abs(z.y() - P.y(p)) < 2);
+            b.push(new Tasks.Mine(b, P.x(p), P.y(p), P.z(p)).within(45), "the cage they come out of");
+            return;
+        }
+        if (b.me.armor() >= 14 || b.threats.hostile.size() < 3) return;
+        for (var q : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(q.getIntValue()).is(Cells.SPAWNER)) {
+            int x = P.x(q.getLongKey()), y = P.y(q.getLongKey()), z = P.z(q.getLongKey());
+            if (P.dist(q.getLongKey(), b.me.x(), b.me.y(), b.me.z()) > 16 || b.zoned(x, y, z) || b.nearHome(x, z)) continue;
+            for (int[] o : new int[][] {{0, 0}, {8, 0}, {-8, 0}, {0, 8}, {0, -8}}) b.zones.add(new Brain.Zone(x + o[0], y, z + o[1], b.me.dimension(), false, b.me.gameTime() + 1200000));
+            b.event("note", "a spawner at " + x + " " + y + " " + z + ", I keep away from there until I wear more");
+        }
+    }
+    private double spotX, spotZ;
+    private long spotAt, spotLast, roundUntil, deaf;
+    private int blocks;
+    private final Map<Long, Integer> smashed = new HashMap<>();
+    private long bushAt;
+    private long blastAt = -999;
+    /** A creeper that will not be outrun any more: face it with the shield up, that takes the whole bang. */
+    private boolean blast(Out out) {
+        Avatar a = b.me;
+        if (!b.threats.shielded() || a.menu() != null || a.eyesInWater()) return false;
+        Sighting t = null; double bd = 5.4; int late = 0;
+        for (Sighting s : b.threats.hostile) {
+            if (!Threats.kind(s).explodes() || b.tick - s.seenTick > 10) continue;
+            int f = b.threats.burnt(s);
+            double d = s.dist(a.x(), a.y(), a.z());
+            if (f < 13 || !s.swelling && b.tick - blastAt > 6 || d >= bd || b.threats.veiled(s)) continue;
+            t = s; bd = d; late = f;
+        }
+        if (t == null) return false;
+        // with open ground behind me and time left, running is as good
+        if (late < 17 && bd > 4.2 && b.tick - blastAt > 6) return false;
+        blastAt = b.tick;
+        ItemView w = b.bag.weapon();
+        if (w.slot >= 0 && w.slot < 9 && a.selected() != w.slot) a.select(w.slot);
+        doing = "shield up against the blast";
+        out.still();
+        out.lookAt(a, t.x, t.y + t.height * 0.6, t.z);
+        out.useHold = true; out.urgent = true;
+        double[] q = side((a.x() - t.x) / Math.max(0.1, bd), (a.z() - t.z) / Math.max(0.1, bd));
+        if (q != null) out.move(a, q[0], q[1]);
+        return true;
+    }
+    /** The shield is up while an arrow is drawn or in the air, and down the rest of the time: with it up I hardly get anywhere. */
+    private boolean guard(Out out) {
+        Avatar a = b.me;
+        if (!b.tasks().isEmpty() && b.tasks().get(0) instanceof Tasks.Shelter q0 && q0.digging() && b.threats.nearest() > 3) return false; // the hole is better cover than the shield
+        if (!b.threats.shielded() || a.menu() != null || a.inWater() && a.eyesInWater()) return false;
+        if (b.threats.mode == Threats.Mode.FLEE && b.threats.hide) return false;
+        Sighting s = b.threats.archer();
+        if (s == null) return false;
+        double d = s.dist(a.x(), a.y(), a.z());
+        Sighting t = b.threats.target;
+        // a charged blow within reach comes first
+        if (b.threats.mode == Threats.Mode.FIGHT && t != null && t.dist(a.x(), a.y(), a.z()) < 3.1 && a.charge() > 0.93f) return false;
+        ItemView w = b.bag.weapon();
+        if (w.slot >= 0 && w.slot < 9 && a.selected() != w.slot) a.select(w.slot); // with food or a bow in the hand the shield would stay down
+        doing = "shield up against " + s.type;
+        out.lookAt(a, s.x, s.y + s.height * 0.8, s.z);
+        out.useHold = true; out.urgent = true;
+        if (b.threats.mode == Threats.Mode.FIGHT && d > 2.4 && !edgeAhead(s.x - a.x(), s.z - a.z())) out.move(a, s.x - a.x(), s.z - a.z());
+        else if (b.threats.mode == Threats.Mode.FLEE) { double[] q = side((a.x() - s.x) / d, (a.z() - s.z) / d); if (q != null) out.move(a, q[0], q[1]); }
+        return true;
+    }
+    private long rimSince = -999, rimAt = -999, belowAt;
+    private int belowId = -1;
+    /** It stands at the edge above my hole: from down here I reach its legs and it does not reach me. Jumping up at it only costs health. */
+    private boolean rim(Out out) {
+        Avatar a = b.me;
+        if (b.threats.mode == Threats.Mode.FLEE || !a.onGround() || a.inWater() || a.menu() != null || a.health() <= 6) return false;
+        ItemView w = b.bag.weapon();
+        if (w.empty() || w.attack < 4) return false;
+        for (Sighting s : b.threats.hostile) if (Threats.kind(s).explodes() && b.tick - s.seenTick < 200 && s.dist(a.x(), a.y(), a.z()) < 10) return false; // no standing still under a creeper
+        Sighting t = null; double bd = 2.4, high = 0;
+        for (Sighting s : b.threats.hostile) {
+            Threats.Kind k = Threats.kind(s);
+            double up = s.y - a.y(), flat = Math.hypot(s.x - a.x(), s.z - a.z());
+            if (k.explodes() || k.range() >= 5 || k.never() || s.heard || b.tick - s.seenTick > 15 || up < 1.85 || up > 3.7 || flat >= bd) continue;
+            // the part of it that shows over the edge
+            for (double h = 0.2; h < s.height - 0.1; h += 0.2) if (Math.sqrt(flat * flat + Math.pow(s.y + h - a.eyeY(), 2)) < 3.1 && Goal.open(b.mem, a.x(), a.eyeY(), a.z(), s.x, s.y + h, s.z, Integer.MIN_VALUE, 0, 0)) { t = s; bd = flat; high = h; break; }
+        }
+        if (t == null) return false;
+        if (b.tick - rimAt > 100) rimSince = b.tick;
+        if (b.tick - rimSince > 400) { if (b.tick - rimSince > 700) rimAt = -999; return false; } // that does not work here
+        rimAt = b.tick;
+        doing = "hitting the " + Names.path(t.type) + " above me";
+        if (w.slot >= 0 && a.selected() != w.slot) b.bag.holdSlot(w.slot);
+        b.nav.stop();
+        out.lookAt(a, t.x, t.y + high, t.z);
+        out.urgent = true;
+        Avatar.Cross c = a.cross();
+        if (a.charge() > 0.93f && c != null && !c.block() && c.entity() == t.id) out.attackTap = true;
+        return true;
+    }
+    private long wallSince = -999, waitUntil = -999, wallNext;
+    private int[] wall;
+    /** No shield and an archer some way off: two blocks between us, and hit it when it comes round the corner. */
+    private boolean ambush(Out out) {
+        Avatar a = b.me;
+        if (!AMBUSH || b.threats.shielded()) return false;
+        if (b.tick < waitUntil) {
+            Sighting n = null; double nd = 99;
+            for (Sighting s : b.threats.hostile) { double d = s.dist(a.x(), a.y(), a.z()); if (d < nd && b.tick - s.seenTick < 20) { nd = d; n = s; } }
+            if (n != null && (nd < 6.5 || !b.threats.veiled(n) || !Threats.shoots(n))) { waitUntil = -999; return false; }
+            doing = "waiting for it behind a block";
+            if (wall != null) out.lookAt(a, wall[0] + 0.5, a.eyeY(), wall[2] + 0.5);
+            out.urgent = true;
+            return true;
+        }
+        Sighting t = b.threats.target;
+        if (wall == null) {
+            if (b.threats.mode != Threats.Mode.FIGHT || t == null || !Threats.shoots(t) || t.heard || b.tick < wallNext || !a.onGround() || a.inWater() || b.bag.countBuilding() < 2) return false;
+            double dx = t.x - a.x(), dz = t.z - a.z();
+            if (Math.hypot(dx, dz) < 8 || b.threats.veiled(t)) return false;
+            int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+            int[] c = Math.abs(dx) > Math.abs(dz) ? new int[] {x + (int) Math.signum(dx), y, z} : new int[] {x, y, z + (int) Math.signum(dz)};
+            if (b.foreign(c[0], c[2]) || !b.mem.info(c[0], y - 1, c[2]).is(Cells.FULL)) return false;
+            wall = c; wallSince = b.tick;
+        }
+        boolean low = b.mem.info(wall[0], wall[1], wall[2]).height > 0.9, high = b.mem.info(wall[0], wall[1] + 1, wall[2]).height > 0.9;
+        if (low && high) { waitUntil = b.tick + 160; wallNext = b.tick + 400; return true; }
+        if (b.tick - wallSince > 45 || Math.hypot(wall[0] + 0.5 - a.x(), wall[2] + 0.5 - a.z()) > 2.5) { wall = null; wallNext = b.tick + 300; return false; }
+        doing = "a wall against the arrows";
+        b.hands.place(out, wall[0], wall[1] + (low ? 1 : 0), wall[2], i -> i.building, false);
+        out.urgent = true;
+        return true;
+    }
+    static boolean AMBUSH = Boolean.getBoolean("AMBUSH");
+    static boolean FLANK = !Boolean.getBoolean("NOFLANK");
+    static double ZAG = Double.parseDouble(System.getProperty("ZAG", "5.5"));
+    static boolean ZIG = !Boolean.getBoolean("NOZIG"), COVER = Boolean.getBoolean("COVER"), DIGIN = !Boolean.getBoolean("NODIG");
+    static double GAP = Double.parseDouble(System.getProperty("GAP", "13"));
+    static double BACK = Double.parseDouble(System.getProperty("BACK", "1.9"));
+    private boolean strike(Out out, Sighting t, double d) {
+        Avatar a = b.me;
+        Threats.Kind k = Threats.kind(t);
+        ItemView w = b.bag.weapon();
+        if (w.slot >= 0 && a.selected() != w.slot) b.bag.holdSlot(w.slot);
+        out.lookAt(a, t.x + t.vx * 2, t.y + t.height * 0.7, t.z + t.vz * 2);
+        out.urgent = true;
+        double flat = Math.hypot(t.x - a.x(), t.z - a.z());
+        boolean ready = a.charge() > 0.93f;
+        // it stands below me: to the edge, crouched so that I do not go over it, and down on its head
+        if (!k.explodes() && a.onGround() && a.y() - t.y > 1.2 && a.y() - t.y < 3.6 && flat < 3.4) {
+            doing = "hitting " + t.type + " from above";
+            out.lookAt(a, t.x, t.y + t.height * 0.92, t.z);
+            out.sneak = true;
+            if (flat > 1.1) out.move(a, t.x - a.x(), t.z - a.z());
+            Avatar.Cross q = a.cross();
+            if (ready && q != null && !q.block() && q.entity() == t.id) out.attackTap = true;
+            if (belowId != t.id) { belowId = t.id; belowAt = b.tick; }
+            if (b.tick - belowAt < 160) return true;
+        }
+        // a creeper lights its fuse within three blocks; my arm reaches a little further than that
+        double hit = k.explodes() ? 3.25 : 2.9;
+        if (k.explodes() && d < 5 && b.threats.veiled(t)) {
+            // it cannot see me and stays calm: hit its legs under the block
+            doing = "hitting the creeper under the block";
+            out.lookAt(a, t.x, t.y + 0.2, t.z);
+            double sx = screenAt == Long.MIN_VALUE ? 99 : P.x(screenAt) + 0.5 - a.x(), sz = screenAt == Long.MIN_VALUE ? 99 : P.z(screenAt) + 0.5 - a.z(), sl = Math.hypot(sx, sz);
+            if (sl < 5) {
+                // a step and a half from the block is where its legs can be seen and reached
+                if (b.tick - t.seenTick > 5) out.lookAt(a, a.x() + sx / sl * (sl + 1), a.y() + 0.2, a.z() + sz / sl * (sl + 1));
+                if (sl > 1.75) out.move(a, sx, sz); else if (sl < 1.35) out.move(a, -sx, -sz);
+                out.sneak = Math.abs(sl - 1.55) < 0.5;
+            } else if (flat > 2.25 && !edgeAhead(t.x - a.x(), t.z - a.z())) out.move(a, t.x - a.x(), t.z - a.z());
+            Avatar.Cross q = a.cross();
+            if (ready && q != null && !q.block() && q.entity() == t.id) out.attackTap = true;
+            return true;
+        }
+        if (FLANK && k.range() >= 12 && d > 3.4 && b.threats.hostile.stream().filter(Threats::shoots).count() == 2) {
+            // archers on two sides: round to where I have them all in front of me
+            for (Sighting s : b.threats.hostile) {
+                double q = s.dist(a.x(), a.y(), a.z());
+                if (s.id == t.id || !Threats.shoots(s) || q > 18 || b.tick - s.seenTick > 100) continue;
+                double dot = ((t.x - a.x()) * (s.x - a.x()) + (t.z - a.z()) * (s.z - a.z())) / Math.max(0.1, d * q);
+                if (dot > 0.2) continue;
+                double mx = a.x() - (t.x + s.x) / 2, mz = a.z() - (t.z + s.z) / 2, l = Math.hypot(mx, mz), ux = (t.x - s.x), uz = (t.z - s.z), ul = Math.max(0.1, Math.hypot(ux, uz));
+                // out sideways of the line between them
+                double nx = -uz / ul, nz = ux / ul;
+                if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
+                double[] w0 = side(nx + ux / ul * 0.6, nz + uz / ul * 0.6);
+                if (w0 != null) { out.move(a, w0[0], w0[1]); out.sprint = out.fwd && a.food() > 6; return true; }
+            }
+        }
+        // several, or one: slow ones are fought walking backwards, so that they come into my reach one by one and I not into theirs
+        if (!k.explodes() && k.range() < 5 && k.speed() <= 3.5) {
+            double mx = 0, mz = 0; int n = 0;
+            for (Sighting s : b.threats.hostile) { double q = s.dist(a.x(), a.y(), a.z()); if (q < 7 && b.tick - s.seenTick < 40) { double v = 1 / Math.max(0.6, q * q); mx += (a.x() - s.x) * v; mz += (a.z() - s.z) * v; n++; } }
+            double l = Math.hypot(mx, mz);
+            if (l > 1e-3 && (!ready && d < 3.7 || d < 2.2 || n > 1 && d < 2.8)) {
+                double[] q = side(mx / l, mz / l);
+                if (q != null) out.move(a, q[0], q[1]);
+            } else if (d > hit && (n < 2 || d > 5) && !edgeAhead(t.x - a.x(), t.z - a.z())) out.move(a, t.x - a.x(), t.z - a.z());
+        } else if (ZIG && k.range() >= 12 && d > ZAG && b.threats.busy()) {
+            // at the archer, but never in a straight line: the arrow goes where I was going to be
+            double dx = (t.x - a.x()) / d, dz = (t.z - a.z()) / d, zig = (b.tick / 9 & 1) == 0 ? 0.9 : -0.9;
+            double[] q = side(dx - dz * zig, dz + dx * zig);
+            if (q == null) q = side(dx, dz);
+            if (q != null) { out.move(a, q[0], q[1]); out.sprint = out.fwd && a.food() > 6; }
+            else { flight.go(new Goal.Near(P.floor(t.x), P.floor(t.y + 0.2), P.floor(t.z), 2.2), new Nav.Style()); Out n = new Out(); flight.tick(n); copyMove(n, out, a); }
+        } else if (d > hit) {
+            // close in, but let slow walkers come to us
+            if (d > 4.5 || k.range() > 5 || ready) {
+                if (d > 5) {
+                    Nav.Style quick = new Nav.Style(); quick.now = true;
+                    flight.go(new Goal.Near(P.floor(t.x), P.floor(t.y + 0.2), P.floor(t.z), 2.2), quick);
+                    Out n = new Out();
+                    Nav.State s = flight.tick(n);
+                    if (s == Nav.State.ARRIVED || b.tick % 20 == 0) flight.stop();
+                    copyMove(n, out, a);
+                    if (flight.path.isEmpty() && !edgeAhead(t.x - a.x(), t.z - a.z())) out.move(a, t.x - a.x(), t.z - a.z());
+                } else if (!edgeAhead(t.x - a.x(), t.z - a.z())) out.move(a, t.x - a.x(), t.z - a.z());
+            }
+        } else if ((k.explodes() || !ready && flat < BACK) && !edgeAhead(a.x() - t.x, a.z() - t.z) && (!ready || flat < (k.explodes() ? 3.02 : 1.0))) {
+            out.move(a, a.x() - t.x, a.z() - t.z);
+        }
+        // I want to get at it and stay on the spot: there is a corner in the way, round it by a proper path
+        if (Math.hypot(a.x() - spotX, a.z() - spotZ) > 0.8 || d <= hit || b.tick - spotLast > 20) { spotX = a.x(); spotZ = a.z(); spotAt = b.tick; }
+        spotLast = b.tick;
+        if (d > hit && b.tick - spotAt > 40) roundUntil = b.tick + 50;
+        if (b.tick < roundUntil && d > 2.2) {
+            Nav.Style quick = new Nav.Style(); quick.now = true;
+            flight.go(new Goal.Near(P.floor(t.x), P.floor(t.y + 0.2), P.floor(t.z), 1.2), quick);
+            Out n = new Out();
+            Nav.State s = flight.tick(n);
+            if (s == Nav.State.FAILED) { flight.stop(); roundUntil = 0; spotAt = b.tick; if (b.tick - deaf > 400) { blocks = 0; } deaf = b.tick; if (++blocks >= 3) { blocks = 0; b.threats.hopeless(t); } }
+            else { copyMove(n, out, a); if (d > 3.5) { out.look = n.look; out.yaw = n.yaw; out.pitch = n.pitch; } out.useHold = false; return true; }
+        }
+        if (a.bumped() && a.onGround()) out.jump = true;
+        Avatar.Cross c = a.cross();
+        if (ready && c != null && !c.block() && c.entity() == t.id) { out.attackTap = true; bushAt = 0; }
+        // a torch, a vine or tall grass between us catches every blow: aim past it, and take it away
+        else if (ready && c != null && c.block() && d < 3.4 && Math.hypot(c.x() + 0.5 - a.x(), c.z() + 0.5 - a.z()) < d + 0.3) {
+            if (bushAt == 0) bushAt = b.tick;
+            long n = b.tick - bushAt;
+            if (n > 1) out.lookAt(a, t.x, t.y + t.height * new double[] {0.95, 0.45, 0.15, 0.7}[(int) (n / 3 % 4)], t.z);
+            if (b.mem.info(c.x(), c.y(), c.z()).height <= 0 && !b.foreign(c.x(), c.z())) out.attackHold = true;
+        } else if (c == null || !c.block()) bushAt = 0;
+        boolean shield = a.bag().size() > 40 && a.bag().get(40).kind.equals("shield");
+        if (shield && !out.attackTap && a.charge() < 0.8f && d < Math.max(4, Math.min(16, k.range()))) out.useHold = true;
+        return true;
+    }
+    /** Take the walking from a path but keep our own eyes on the target. */
+    private static void copyMove(Out from, Out to, Avatar a) {
+        to.fwd = from.fwd; to.back = from.back; to.left = from.left; to.right = from.right;
+        to.jump = from.jump; to.sneak = from.sneak; to.sprint = from.sprint && from.fwd;
+    }
+
+    private long kitSince;
+    /** Is there enough at home to make or take a weapon? */
+    private boolean kit() {
+        Map<String, Integer> m = b.atHand();
+        return m.getOrDefault("minecraft:iron_ingot", 0) + m.getOrDefault("minecraft:raw_iron", 0) > 3 || m.getOrDefault("minecraft:diamond", 0) > 2 || m.getOrDefault("minecraft:cobblestone", 0) > 8 || m.keySet().stream().anyMatch(k -> k.endsWith("_sword"));
+    }
+    private boolean eat(Out out) {
+        Avatar a = b.me;
+        if (a.food() >= 20) { eating = false; return false; }
+        if (a.food() > 6 && !b.tasks().isEmpty() && b.tasks().get(0) instanceof Rise && (a.inWater() || PathSearch.wet(b.mem.info(P.floor(a.x()), P.floor(a.y() - 0.4), P.floor(a.z()))))) { eating = false; return false; } // up and down in the water neither the meal nor the digging gets done
+        boolean safe = b.threats.nearest() > (a.food() <= 6 ? 7 : 9) && a.attacker() < 0;
+        boolean hurt = a.health() < a.maxHealth() - 4;
+        // hurt: right up to a full bar, for with that and some saturation it heals in seconds, and while I walk
+        boolean want = a.food() <= b.cfg.eatAt || hurt && a.food() < (a.health() <= 14 ? 20 : 18) || a.health() < a.maxHealth() - 1 && a.food() < 18 && a.saturation() <= 0;
+        if (eating && a.usingItem()) want = true;
+        if (!want || !safe || a.inWater()) { eating = false; return false; }
+        boolean risky = a.food() <= 4;
+        if (!b.hands.hasFood(risky)) {
+            eating = false;
+            if (a.food() <= 3 && lastNoFood > 0 && b.tick - lastNoFood > 1200 && !b.hasTask("forage") && !b.hasTask("hunt") && !b.hasTask("start_afresh") && b.tick > afreshAt && Farm.Afresh.may(b)) {
+                afreshAt = b.tick + 6000;
+                b.push(new Farm.Afresh(b), "starving and nothing to eat anywhere");
+                return false;
+            }
+            boolean dark = !b.nightWork() && a.hasSky() && a.dayTime() > 11500 && a.dayTime() < 23000;
+            if (dark || b.hasTask("cook") || b.hasTask("recover_items")) return false;
+            // empty hands and a home with iron in the chests: a sword and something to wear first, then the animals
+            if (a.food() > 3 && b.plan.on && !b.armed() && b.home != null && b.home.dim().equals(a.dimension()) && Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) < 260 && kit() && b.tick - kitSince < 9000) return false;
+            if (b.armed()) kitSince = b.tick;
+            if ((a.food() <= (Tasks.Surface.deep(b) ? 10 : 8) || a.health() <= 9 && a.food() < 18 /* it does not heal by itself like this */) && (lastNoFood == 0 || b.tick - lastNoFood > 2400)) {
+                lastNoFood = b.tick;
+                b.event("low_food", "I am hungry (" + a.food() + "/20) and have nothing to eat");
+                if (!b.hasTask("hunt") && !b.hasTask("forage") && b.hasWork()) b.push(new Work.Forage(b), "nothing else matters until I have eaten");
+            }
+            return false;
+        }
+        if (a.menu() != null) return false; // finish at the chest first
+        if (!eating) { eating = true; eatUntil = b.tick + 120; }
+        if (b.tick > eatUntil) { if (b.tick > eatUntil + 60) eating = false; return false; }
+        doing = "eating";
+        b.hands.eat(out, risky);
+        return true;
+    }
+
+    /** Slower worries: home, night, light. Handled by putting a small job on top of the stack. */
+    private void upkeep() {
+        Avatar a = b.me;
+        // in running water deep down for a while and still not out of it: no more swimming against it
+        Cells.Info run = b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        if (a.inWater() && a.hasSky() && !a.openSky() && Tasks.Surface.deep(b) && !run.prop("level").isEmpty() && !run.prop("level").equals("0")) soak += 1; else if (soak > 0 && b.tick % 3 == 0) soak--;
+        if (soak > 45 && soak % 30 == 16 && plugsSet < 4 && b.bag.countBuilding() > 2 && !b.hasTask("rise") && !b.hasTask("place") && b.tasks().stream().noneMatch(t -> t instanceof Tasks.Kelp)) {
+            // where does it come from? A block into the spring, and the rest runs dry
+            long at = Long.MIN_VALUE; double bd = 7;
+            for (int x = -6; x <= 6; x++) for (int y = -2; y <= 6; y++) for (int z = -6; z <= 6; z++) {
+                int px = P.floor(a.x()) + x, py = P.floor(a.y()) + y, pz = P.floor(a.z()) + z;
+                Cells.Info w = b.mem.info(px, py, pz);
+                if (!w.is(Cells.WATER) || !b.mem.known(px, py, pz) || !(w.prop("level").isEmpty() || w.prop("level").equals("0"))) continue;
+                boolean feeds = false;
+                for (int[] d : Avatar.FACE) { Cells.Info q = b.mem.info(px + d[0], py + d[1], pz + d[2]); feeds |= q.is(Cells.WATER) && !q.prop("level").isEmpty() && !q.prop("level").equals("0"); }
+                double d = P.dist(P.pack(px, py, pz), a.x(), a.eyeY(), a.z());
+                if (feeds && d < bd && b.avoid.getOrDefault(P.pack(px, py, pz), 0L) <= b.tick) { bd = d; at = P.pack(px, py, pz); }
+            }
+            if (at != Long.MIN_VALUE) {
+                String brick = ""; for (int s = 0; s < 36; s++) if (a.bag().get(s).building && a.bag().get(s).count > 2) brick = a.bag().get(s).id;
+                if (!brick.isEmpty()) {
+                    plugsSet++; b.avoid.put(at, b.tick + 2400); soak++;
+                    b.log("the water comes from " + P.str(at) + ", plugging it");
+                    b.push(new Tasks.Place(b, brick, P.x(at), P.y(at), P.z(at), false).within(12), "plugging the spring");
+                    return;
+                }
+            }
+        }
+        if (soak == 0) plugsSet = 0;
+        if (soak > 130 && b.tick > riseAt && !b.hasTask("rise") && b.tasks().stream().noneMatch(t -> t instanceof Tasks.Kelp) && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 5) > 0) {
+            soak = 0; riseAt = b.tick + 300;
+            b.log("this water is stronger than me: dry stairs up beside it");
+            b.nav.stop();
+            b.push(new Rise(b).within(240), "out of the current");
+            return;
+        }
+        if (a.menu() != null || b.threats.near()) return;
+        if (b.tick > shieldAt && b.bag.count(i -> i.kind.equals("shield")) > 0 && !b.threats.shielded() && a.bag().size() > 40 && a.bag().get(40).empty() && !b.hasTask("wear") && !b.hands.busy() && a.onGround()) {
+            shieldAt = b.tick + 1200;
+            Task w = Work.wear(b, false);
+            if (w != null) { b.push(w, "a shield belongs on the arm"); return; }
+        }
+        // armour in the bag protects nobody: each piece goes on as soon as it is there
+        if (b.tick % 40 == 0 && b.tick > dressAt && a.onGround() && !a.inWater() && !b.hands.busy() && !b.hasTask("wear") && !b.hasTask("craft_step") && !b.hasTask("visit") && !b.hasTask("place") && !b.hasTask("shelter")) {
+            Task w = Work.wear(b, a.dimension().equals("minecraft:the_nether"));
+            if (w != null) { dressAt = b.tick + 600; b.push(w, "armour belongs on me, not in the bag"); return; }
+        }
+        if (night()) return;
+        if (b.tick % 20 == 0 && Radiation.harmful(b) && !b.hasTask("throw_away") && !b.hasTask("wear")) {
+            boolean all = true;
+            for (int k = 0; k < 4; k++) all &= a.bag().get(39 - k).id.contains("anti_radiation_") || b.bag.count(Radiation.SUIT.get(k)) > 0;
+            b.event("radiation", "something in my bag is radioactive");
+            b.push(all ? new Radiation.SuitUp(b) : new Tasks.Toss(b), "this harms me");
+            return;
+        }
+        if (!b.hasWork()) return;
+        boolean homeHere = b.home != null && b.home.dim().equals(a.dimension());
+        double away = homeHere ? P.dist(b.home.pos(), a.x(), a.y(), a.z()) : 0;
+        if (b.cfg.autoHome && homeHere && away > 24 && !b.hasTask("go_home") && (lastHome == 0 || b.tick - lastHome > 6000)) {
+            long clock = a.dayTime();
+            // a hole in the ground at night is safer than any walk home
+            boolean stay = b.hasTask("shelter") || b.hasTask("sleep") || b.hasTask("perch") || a.hasSky() && clock > 12000 && clock < 23200 && away > 40;
+            boolean weak = !stay && a.health() < 7 && !b.hands.hasFood(false) || !stay && a.food() < 5 && !b.hands.hasFood(true) && homeFood();
+            if (weak) {
+                lastHome = b.tick;
+                b.event("going_home", "low health or food, heading home");
+                b.push(new Tasks.GoHome(b), "too weak to go on");
+                return;
+            }
+        }
+        // no pickaxe with any life left but the stuff for one in the bag: never dig on by hand
+        if (b.tick % 20 == 0 && b.tick > pickAt && a.onGround() && !a.inWater() && b.recipes != null && !b.threats.near() && !b.hasTask("craft_step") && !b.hasTask("smelt_many") && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 5) == 0 && b.bag.count(i -> i.kind.equals("pickaxe")) > 0) {
+            int sticks = b.bag.count("minecraft:stick") + 2 * b.bag.count(i -> i.id.endsWith("_planks")) + 8 * b.bag.count(i -> Names.isLog(i.id));
+            boolean iron = b.bag.count("minecraft:iron_ingot") >= 3;
+            if (sticks >= 2 && (iron || b.bag.count("minecraft:cobblestone") >= 3) && (b.bag.count("minecraft:crafting_table") > 0 || Tasks.station(b, Cells.WORKBENCH, 10) != Long.MIN_VALUE)) {
+                pickAt = b.tick + 400;
+                b.event("note", "my pickaxes are worn out, making a new one");
+                b.push(new Tasks.Collect(b, i -> i.endsWith("crafting_table"), 6, 5), "my table");
+                b.push(new Tasks.Craft(b, iron ? "minecraft:iron_pickaxe" : "minecraft:stone_pickaxe", 1, 0).within(60), "the old one is worn out");
+                return;
+            }
+        }
+        if (b.tick - lastTidy > 1200 && a.onGround() && !a.inWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy() && !b.hasTask("tidy") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("place") && !b.hasTask("craft_step") && !b.hasTask("visit")) {
+            lastTidy = b.tick;
+            if (Work.untidy(b) != null) { b.push(new Work.Tidy(b), "a tidy hotbar"); return; }
+        }
+        if (homeHere && away < 60 && b.tick - lastSpare > 6000 && (b.hasTask("gather") || b.hasTask("explore")) && !b.hasTask("deposit") && !b.hasTask("withdraw") && !b.hasTask("way_back") && !b.hasTask("shelter") && !b.hasTask("craft_step") && a.openSky() && b.nav.state != Nav.State.MOVING && !b.hands.busy() && b.bag.count("minecraft:iron_pickaxe") + b.bag.count("minecraft:diamond_pickaxe") > 0 && b.chests.hasSpaceNear(b.home.pos(), b.cfg.homeRadius, a.dimension()) && Tasks.Deposit.spare(b).size() > 0) {
+            lastSpare = b.tick;
+            b.push(new Tasks.Deposit(b, "spare", 0, null).within(120), "one accident must not cost everything");
+            return;
+        }
+        if (b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && b.tick - lastToss > 600 && !b.outdoors() && Tasks.Toss.rubble(b).size() >= (b.me.openSky() ? 3 : 1)) { lastToss = b.tick; b.push(new Tasks.Toss(b), "bag is full of rubble"); return; }
+        boolean below = a.hasSky() && !a.openSky() && a.dayTime() > 12000 && a.dayTime() < 23000 && !b.nightWork(); // no walk home through the night for that
+        if (!below && b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && (lastBagFull == 0 || b.tick - lastBagFull > 6000)) {
+            lastBagFull = b.tick;
+            b.event("bag_full", "my bag is full");
+            if (Tasks.Surface.deep(b) && b.hasTask("gather") && !b.hasTask("stow") && (b.bag.count("minecraft:chest") > 0 || b.bag.count(i -> Names.isLog(i.id)) >= 2 || b.bag.count(i -> i.id.endsWith("_planks")) >= 8)) { b.push(new Work.Stow(b).here(), "a chest down here saves the way up"); return; }
+            if (b.cfg.autoHome && homeHere && b.chests.hasSpaceNear(b.home.pos(), b.cfg.homeRadius, a.dimension())) { b.push(new Tasks.Deposit(b, "junk", 0, null), "bag is full"); return; }
+        }
+        if ((Work.Cook.raw(b) > 3 || Work.Cook.raw(b) > 0 && a.food() < 15) && (lastCook == 0 || b.tick - lastCook > 1200) && !b.hasTask("hunt") && !b.hasTask("cook") && !b.hasTask("forage") && !b.hasTask("food") && !b.hasTask("get") && !b.hasTask("shelter") && !b.hasTask("sleep")
+                && (!a.hasSky() || a.dayTime() < 12000 || !a.openSky()) && Work.Cook.can(b)) { lastCook = b.tick; b.push(new Work.Cook(b), "raw meat in the bag"); return; }
+        // an animal right here and little to eat in the bag: that saves a long search later
+        // what I died with lies out there: that comes before wheat, ore or any machine, as soon as it is light
+        if (b.cfg.recoverAfterDeath && b.tick > bodyAt && !b.graves.isEmpty() && a.health() > 7 && a.food() > 3 && a.onGround() && a.menu() == null && b.bag.free() > 6 && !PlanRun.stranded(b) && (a.dayTime() < 10800 || a.dayTime() > 23200) && b.threats.nearest() > 10
+                && Set.of("recover_items", "shelter", "sleep", "build", "craft_step", "visit", "withdraw", "deposit", "start_afresh", "hunt", "cook", "pour", "home_bed", "collect", "place").stream().noneMatch(b::hasTask)) {
+            bodyAt = b.tick + 100;
+            for (int k = b.graves.size() - 1; k >= 0; k--) {
+                Brain.Grave g = b.graves.get(k);
+                double d = P.dist(g.at, a.x(), a.y(), a.z());
+                if (!g.worth || !g.dim.equals(a.dimension()) || d > 700 || !b.match(g.at) || !b.dares(g) && b.zoned(P.x(g.at), P.y(g.at), P.z(g.at))) continue;
+                bodyAt = b.tick + 3000;
+                b.later = false;
+                b.event("note", "my things lie " + Math.round(d) + " blocks from here, fetching them now");
+                b.grant(6000);
+                b.push(new Tasks.Recover(b, g).within(400), "my things");
+                return;
+            }
+        }
+        // a village or a ruin on the way: what is in the chests and urns, and hay for bread
+        if (b.tick > lootAt && !b.hasTask("loot") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && !b.hasTask("visit") && !b.hasTask("withdraw") && a.onGround() && a.health() > 11 && b.nightWork()) {
+            lootAt = b.tick + 60;
+            if (Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
+        }
+        // iron, coal or a diamond within arm's reach of the way I am going: a person takes that along
+        if (b.tick > orePass && a.onGround() && !a.inWater() && !b.hands.busy() && b.bag.free() > 2 && b.threats.nearest() > 9 && a.health() > 8 && !b.tasks().isEmpty()
+                && Set.of("goto", "way_back", "way_down", "withdraw", "deposit", "surface", "explore", "go_home", "hunt", "forage", "fetch", "stow").contains(b.tasks().get(0).name) && !b.hasTask("recover_items") && !b.hasTask("shelter")) {
+            orePass = b.tick + 8;
+            double[] bd = {4.2}; long[] at = {Long.MIN_VALUE};
+            b.scanNear(i -> i.is(Cells.ORE) && (i.id.contains("iron_ore") || i.id.contains("diamond") || i.id.contains("coal_ore")), 5, (p, d) -> {
+                double e = P.dist(p, a.x(), a.eyeY() - 0.5, a.z());
+                int x = P.x(p), y = P.y(p), z = P.z(p);
+                if (e >= bd[0] || b.avoid.getOrDefault(p, 0L) > b.tick || b.shut(p) || y == P.floor(a.y() + 0.2) - 1 && x == P.floor(a.x()) && z == P.floor(a.z()) || !b.bag.canHarvest(b.mem.cell(x, y, z)) || !b.worthTaking(b.mem.info(x, y, z).id)) return;
+                boolean open = false;
+                for (int[] f : Avatar.FACE) { Cells.Info q = b.mem.info(x + f[0], y + f[1], z + f[2]); if (q.is(Cells.WATER | Cells.LAVA)) return; open |= b.mem.known(x + f[0], y + f[1], z + f[2]) && q.height <= 0; }
+                if (!open) return;
+                bd[0] = e; at[0] = p;
+            });
+            if (at[0] != Long.MIN_VALUE && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 10) > 0) {
+                long p = at[0];
+                b.avoid.put(p, b.tick + 6000); // one try
+                b.push(new Tasks.Collect(b, Names::fromOre, 4, 4).at_(p), "ore on the way");
+                b.push(new Tasks.Mine(b, P.x(p), P.y(p), P.z(p)).within(12), "ore on the way");
+                return;
+            }
+        }
+        if (b.tick > passing && !b.hasTask("hunt") && !b.hasTask("forage") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && a.openSky() && (!a.hasSky() || a.dayTime() < 11000) && a.health() > 8) {
+            passing = b.tick + 100;
+            // sheep right here and no bed yet: three wool are a bed
+            if (!b.bedHere() && b.home != null && b.tick > woolAt && Farm.HomeBed.item(b).isEmpty() && b.owned(true).entrySet().stream().noneMatch(e -> e.getKey().endsWith("_bed") || e.getKey().endsWith("_wool") && e.getValue() >= 3)) {
+                int sheep = 0;
+                for (Sighting s : b.vision.sightings.values()) if (s.type.equals("minecraft:sheep") && !s.baby && !s.named && !s.tame && !s.heard && s.dist(a.x(), a.y(), a.z()) < 24 && !b.foreign(P.floor(s.x), P.floor(s.z))) sheep++;
+                if (sheep >= 2) { woolAt = b.tick + 6000; b.grant(1200); b.push(new Tasks.Hunt(b, 3).only(Set.of("sheep"), "minecraft:white_wool", 3).passing().within(40), "wool for a bed"); return; }
+            }
+            int meals = 0;
+            for (int s = 0; s < 36; s++) { ItemView i = a.bag().get(s); if (!i.empty() && i.nutrition > 1 && !i.riskyFood) meals += i.count; }
+            if (meals < 12) for (Sighting s : b.vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && s.dist(a.x(), a.y(), a.z()) < (meals < 5 ? 26 : 15) && Math.abs(s.y - a.y()) < 5 && !PathSearch.wet(b.mem.info(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z))) && !b.foreign(P.floor(s.x), P.floor(s.z)) && !(b.cfg.spareHomeAnimals && b.nearHome(P.floor(s.x), P.floor(s.z)))) {
+                passing = b.tick + 300;
+                b.grant(900);
+                b.push(new Tasks.Hunt(b, 1).passing().within(24), "food on the way");
+                return;
+            }
+        }
+        int l = b.mem.light(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        if (l >= 0 && l <= 2 && a.onGround() && !b.outdoors() && b.tick - lastTorch > 100 && lampless() && b.bag.count(i -> i.kind.equals("torch")) > 0 && !b.hasTask("torch") && !b.hasTask("shelter")) {
+            lastTorch = b.tick;
+            lamps.addLast(P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z())));
+            while (lamps.size() > 200) lamps.removeFirst();
+            b.push(new Tasks.Torch(b), "too dark");
+        }
+    }
+    private boolean homeFood() { for (String f : PlanRun.FOOD) if (b.chests.total(f, b.me.dimension()) > 0) return true; return false; }
+    private boolean creeper(double r) { for (Sighting s : b.vision.sightings.values()) if (s.hostile && Threats.kind(s).explodes() && s.dist(b.me.x(), b.me.y(), b.me.z()) < r) return true; return false; }
+    private long hideAt, afreshAt, woolAt;
+    private final ArrayDeque<Long> lamps = new ArrayDeque<>();
+    /** Under ground, and no torch of mine or anyone's near: one every eight blocks is plenty. */
+    private boolean lampless() {
+        Avatar a = b.me;
+        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        for (long p : lamps) if (P.dist(p, a.x(), a.y(), a.z()) < 8) return false;
+        for (int dx = -7; dx <= 7; dx++) for (int dy = -3; dy <= 3; dy++) for (int dz = -7; dz <= 7; dz++) if (b.mem.info(x + dx, y + dy, z + dz).id.endsWith("torch")) return false;
+        // a tree or a roof overhang is no cave
+        if (!a.hasSky()) return true;
+        for (int h = 2; h <= 12; h++) { Cells.Info i = b.mem.info(x, y + h, z); if (i.is(Cells.FULL)) return Names.natural(i.id) && !i.is(Cells.LEAVES | Cells.LOG) && (b.skyPos == Long.MIN_VALUE || P.y(b.skyPos) - y > 3); }
+        return false;
+    }
+    private long lastTidy = -900;
+    private long lastCook, passing, lootAt, orePass, riseAt;
+    private long webAt = Long.MIN_VALUE, webSince;
+    private double hangX, hangY, hangZ;
+    private long hangAt;
+    private int soak, plugsSet;
+    private long bodyAt;
+    private long bedTime = -9999;
+    private boolean night() {
+        Avatar a = b.me;
+        long t = a.dayTime();
+        boolean night = a.hasSky() && t > 12700 && t < 22900;
+        if (a.hasSky() && t > 12600 && t < 22900 && !b.armed() && b.outdoors() && !a.inWater() && a.menu() == null && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("perch") && !b.hasTask("start_afresh") && b.tick - lastNight > 200) {
+            // out here with empty hands the night is only a way to die: under ground or up out of reach, at once
+            lastNight = b.tick;
+            b.push(new Tasks.Shelter(b), "it is night and I have no weapon");
+            return true;
+        }
+        // with a bed at hand the night is over in a moment
+        if (a.hasSky() && t > 12560 && t < 22000 && a.dimension().equals("minecraft:overworld") && a.onGround() && !a.inWater() && a.menu() == null && b.threats.nearest() > 9 && b.tick - bedTime > 400 && b.bedNear()
+                && Set.of("sleep", "home_bed", "start_afresh", "perch", "recover_items", "cannon", "collect", "craft_step", "place", "visit", "pour").stream().noneMatch(b::hasTask)) {
+            bedTime = b.tick;
+            boolean carried = b.bag.count(q -> q.id.endsWith("_bed")) > 0;
+            Tasks.Sleep s = new Tasks.Sleep(b);
+            b.push((carried && !a.openSky() ? s.here() : s).within(140), "it is night, to bed");
+            return true;
+        }
+        if (night && b.nightWork() && b.outdoors() && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("wait_for_dawn") && b.tick - lastNight > 900 && b.surfaceJob()) {
+            // trees, sand and animals are for the day: ore can be had all night, and nobody disturbs me down there
+            lastNight = b.tick;
+            if (Tasks.Shelter.canMine(b)) { b.push(new Tasks.Shelter(b), "at night I work under ground"); return true; }
+        }
+        if (night && !b.nightWork() && b.outdoors() && !b.hasTask("sleep") && !b.hasTask("shelter") && (lastNight == 0 || b.tick - lastNight > (a.armor() < 8 || b.bag.weapon().empty() ? 200 : 1200))) {
+            lastNight = b.tick;
+            b.push(b.cfg.night.equals("shelter") || b.tick < b.stayUp ? new Tasks.Shelter(b) : new Tasks.Sleep(b), "it is night");
+            return true;
+        }
+        return false;
+    }
+}
