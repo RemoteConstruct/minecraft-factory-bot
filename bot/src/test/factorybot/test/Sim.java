@@ -214,13 +214,28 @@ final class Sim implements WorldEye, Avatar {
     }
     int count(String id) { int n = 0; for (ItemView i : inv) if (i.id.equals(id)) n += i.count; return n; }
 
-    public Cross cross() {
-        double[] d = Vision.dir(yaw, pitch);
+    /** Kinds that are no full block: their boxes inside the cell. */
+    final Map<Integer, double[][]> shapes = new HashMap<>();
+    private double[] shapeBox(int cell, int a, int b, int c, double dx, double dy, double dz) {
+        double[] best = null;
+        for (double[] q : shapes.get(cell)) { double[] h = hitBox(a + q[0], b + q[1], c + q[2], a + q[3], b + q[4], c + q[5], x, eyeY(), z, dx, dy, dz); if (h != null && (best == null || h[0] < best[0])) best = h; }
+        return best;
+    }
+    @Override public double[][] boxes(int bx, int by, int bz) {
+        int cell = get(bx, by, bz); Cells.Info i = cells.info(cell);
+        if (shapes.containsKey(cell)) { double[][] r = shapes.get(cell).clone(); for (int k = 0; k < r.length; k++) r[k] = new double[] {bx + r[k][0], by + r[k][1], bz + r[k][2], bx + r[k][3], by + r[k][4], bz + r[k][5]}; return r; }
+        if (i.height <= 0 && !i.is(Cells.CROP | Cells.LIGHT)) return null;
+        return new double[][] {{bx, by, bz, bx + 1, by + (i.height > 0 ? Math.min(1, i.height) : 0.9), bz + 1}};
+    }
+    @Override public Cross trace(double px, double py, double pz) { double l = Math.sqrt((px - x) * (px - x) + (py - eyeY()) * (py - eyeY()) + (pz - z) * (pz - z)); return cross((px - x) / l, (py - eyeY()) / l, (pz - z) / l); }
+    public Cross cross() { double[] d = Vision.dir(yaw, pitch); return cross(d[0], d[1], d[2]); }
+    private Cross cross(double d0, double d1, double d2) {
+        double[] d = {d0, d1, d2};
         Cross[] r = {null}; double[] bt = {4.5};
         VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 4.5, (a, b, c, t) -> {
             Cells.Info i = in(a, b, c);
             if (i.height <= 0 && !i.is(Cells.CROP | Cells.LIGHT) && !i.id.contains("kelp") && !i.id.contains("peony") && !i.id.contains("sugar_cane") && !i.id.contains("short_grass") && !i.id.contains("snow") && !i.id.contains("berry") || i.is(Cells.LAVA)) return true;
-            double[] h = hitBox(a, b, c, a + 1, b + (i.id.endsWith(":snow") ? Integer.parseInt(i.state.replaceAll("\\D", "")) / 8.0 : i.height > 0 ? i.height : 0.9), c + 1, x, eyeY(), z, d[0], d[1], d[2]);
+            double[] h = shapes.containsKey(get(a, b, c)) ? shapeBox(get(a, b, c), a, b, c, d[0], d[1], d[2]) : hitBox(a, b, c, a + 1, b + (i.id.endsWith(":snow") ? Integer.parseInt(i.state.replaceAll("\\D", "")) / 8.0 : i.height > 0 ? i.height : 0.9), c + 1, x, eyeY(), z, d[0], d[1], d[2]);
             if (h == null || h[0] > 4.5) return true;
             r[0] = new Cross(true, a, b, c, (int) h[1], 0); bt[0] = h[0];
             return false;
@@ -233,6 +248,8 @@ final class Sim implements WorldEye, Avatar {
     }
     double speedOf(ItemView t, Cells.Info i) { return !t.empty() && (t.kind.equals(i.tool) || t.kind.equals("hammer") && i.tool.equals("pickaxe")) ? t.id.contains("diamond") ? 8 : t.id.contains("iron") ? 6 : t.id.contains("stone") ? 4 : 2 : 1; }
     int nined, spoilt;
+    final Map<Long, Integer> tapped = new HashMap<>();
+    int taps(int a, int b, int c) { return tapped.getOrDefault(P.pack(a, b, c), 0); }
     public double digTicks(int cell, int slot) {
         Cells.Info i = cells.info(cell);
         ItemView t = slot < 0 ? ItemView.EMPTY : inv[slot];
@@ -485,6 +502,7 @@ final class Sim implements WorldEye, Avatar {
         }
         if (out.useTap && inv[sel].id.equals("minecraft:lava_bucket") && c != null && c.block() && !drinks(c)) { int[] f = FACE[c.face()]; if (in(c.x() + f[0], c.y() + f[1], c.z() + f[2]).is(Cells.REPLACEABLE)) { set(c.x() + f[0], c.y() + f[1], c.z() + f[2], LAVA); inv[sel] = copy(item("minecraft:bucket", 1), sel); return; } }
         if (out.useTap && c != null && !c.block()) for (Mob m : mobs) if (m.id == c.entity() && m.type.equals("corpse:corpse")) { open = grave; openMenu("container", 54); return; }
+        if (out.useTap && c != null && c.block()) tapped.merge(P.pack(c.x(), c.y(), c.z()), 1, Integer::sum);
         if (out.useTap && c != null && c.block()) {
             if (in(c.x(), c.y(), c.z()).id.equals("minecraft:sweet_berry_bush") && in(c.x(), c.y(), c.z()).is(Cells.RIPE)) { set(c.x(), c.y(), c.z(), bush(false)); drop(c.x(), c.y(), c.z(), "minecraft:sweet_berries", 3); return; }
             if (inv[sel].id.equals("minecraft:flint_and_steel") && get(c.x(), c.y(), c.z()) == OBSIDIAN && c.face() == 1) { for (int ox = -1; ox <= 0; ox++) if (get(c.x() + ox, c.y(), c.z()) == OBSIDIAN && get(c.x() + ox + 1, c.y(), c.z()) == OBSIDIAN && get(c.x() + ox, c.y() + 4, c.z()) == OBSIDIAN && get(c.x() + ox + 1, c.y() + 4, c.z()) == OBSIDIAN && get(c.x() + ox - 1, c.y() + 2, c.z()) == OBSIDIAN && get(c.x() + ox + 2, c.y() + 2, c.z()) == OBSIDIAN) box(c.x() + ox, c.y() + 1, c.z(), c.x() + ox + 1, c.y() + 3, c.z(), PORTAL); return; }

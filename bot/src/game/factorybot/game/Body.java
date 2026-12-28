@@ -132,6 +132,8 @@ final class Body implements Avatar {
         return v;
     }
 
+    @Override public double[][] boxes(int x, int y, int z) { return Math.abs(x + 0.5 - x()) > 7 || Math.abs(z + 0.5 - z()) > 7 || Math.abs(y + 0.5 - eyeY()) > 7 ? null : eyes.outline(x, y, z); }
+    @Override public Cross trace(double px, double py, double pz) { return eyes.along(px, py, pz, reach()); }
     public Cross cross() {
         HitResult h = mc.hitResult;
         if (h instanceof EntityHitResult e) return new Cross(false, 0, 0, 0, 0, e.getEntity().getId());

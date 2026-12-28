@@ -31,6 +31,61 @@ public final class Hands {
     private static final java.util.regex.Pattern POST = java.util.regex.Pattern.compile("(bamboo|pointed_dripstone|.*_fence|.*chain|.*_rod|.*_bars|.*_pane|.*_wall|torch|soul_torch|scaffolding)");
     private static final java.util.regex.Pattern FLOWER = java.util.regex.Pattern.compile("(dandelion|poppy|blue_orchid|allium|azure_bluet|.*_tulip|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower)");
     /** Thin things do not fill their block, and bamboo and flowers stand a little off the middle: where the stem really is. Null for a whole block. */
+    private long pointAt = Long.MIN_VALUE, pointT; private int pointF; private double[] point; private double pex, pey, pez;
+    /** For how many ticks running nothing of the wanted block could be hit from here, whatever its shape. */
+    int hidden;
+    /**
+     * A point of this very block, whatever its size and shape, that the crosshair lands on from where I stand.
+     * @param face the side that has to be hit, or -1 for any
+     * @return null when nothing of it can be hit from here, or when the shape is not known (then hidden stays 0)
+     */
+    double[] point(int x, int y, int z, int face) {
+        Avatar a = b.me;
+        long p = P.pack(x, y, z);
+        boolean same = p == pointAt && face == pointF && b.tick - pointT <= 3;
+        if (same && pointT == b.tick) return point;
+        double ex = a.x(), ey = a.eyeY(), ez = a.z();
+        boolean stood = Math.abs(ex - pex) + Math.abs(ey - pey) + Math.abs(ez - pez) < 0.02;
+        if (!same) hidden = 0;
+        pointT = b.tick;
+        // the hand does not wander while the old point is still good
+        if (same && point != null && hits(a.trace(point[0], point[1], point[2]), x, y, z, face)) { hidden = 0; return point; }
+        if (same && point == null && stood && hidden > 0 && b.tick % 5 != 0) { hidden++; return null; }
+        pointAt = p; pointF = face; pex = ex; pey = ey; pez = ez; point = null;
+        double[][] bs = a.boxes(x, y, z);
+        if (bs == null || bs.length == 0) { hidden = 0; return null; }
+        java.util.List<double[]> l = new java.util.ArrayList<>();
+        double reach = a.reach() - 0.05;
+        int n = 0;
+        for (double[] q : bs) {
+            if (n++ > 23) break;
+            for (int f = 0; f < 6; f++) {
+                if (face >= 0 && f != face) continue;
+                int[] d = Avatar.FACE[f];
+                int ax = d[0] != 0 ? 0 : d[1] != 0 ? 1 : 2, u = ax == 0 ? 2 : 0, v = ax == 1 ? 2 : 1;
+                double at = d[ax] > 0 ? q[ax + 3] : q[ax], eye = ax == 0 ? ex : ax == 1 ? ey : ez;
+                if ((eye - at) * d[ax] <= 0.01) continue; // that side looks away from me
+                double su = q[u + 3] - q[u], sv = q[v + 3] - q[v];
+                if (su < 0.01 || sv < 0.01) continue;
+                for (double i : SPREAD) for (double k : SPREAD) {
+                    double[] c = new double[4];
+                    c[ax] = at; c[u] = q[u] + su * i; c[v] = q[v] + sv * k;
+                    double far = Math.sqrt((c[0] - ex) * (c[0] - ex) + (c[1] - ey) * (c[1] - ey) + (c[2] - ez) * (c[2] - ez));
+                    if (far > reach) continue;
+                    // well inside a big side rather than on the rim of a small one
+                    c[3] = far - Math.min(0.5, Math.min(su, sv)) + (Math.abs(i - 0.5) + Math.abs(k - 0.5)) * 0.8;
+                    l.add(c);
+                }
+            }
+        }
+        l.sort(java.util.Comparator.comparingDouble(c -> c[3]));
+        n = 0;
+        for (double[] c : l) { if (n++ > 90) break; if (hits(a.trace(c[0], c[1], c[2]), x, y, z, face)) { hidden = 0; return point = c; } }
+        hidden++;
+        return null;
+    }
+    private static final double[] SPREAD = {0.5, 0.25, 0.75, 0.08, 0.92};
+    private static boolean hits(Avatar.Cross c, int x, int y, int z, int face) { return c != null && c.block() && c.x() == x && c.y() == y && c.z() == z && (face < 0 || c.face() == face); }
     static double[] stem(Cells.Info i, int x, int y, int z) {
         String p = Names.path(i.id);
         boolean flower = FLOWER.matcher(p).matches();
@@ -78,6 +133,8 @@ public final class Hands {
             leaning &= q != null;
             double[] thin = stem(b.mem.info(x, y, z), x, y, z);
             spot = thin != null ? thin : q == null ? new double[] {x + 0.5, y + 0.5, z + 0.5} : q;
+            double[] real = point(x, y, z, -1);
+            if (real != null && (off > 5 || thin != null || q == null || !hits(a.trace(q[0], q[1], q[2]), x, y, z, -1))) spot = real;
             off = 0;
         }
         if (!leaning && stem(b.mem.info(x, y, z), x, y, z) == null && next != Long.MIN_VALUE && held > 0 && remaining() <= lead) { leaning = true; spot = lean(spot, x, y, z, next); }
@@ -235,7 +292,9 @@ public final class Hands {
         long me = P.pack(x, y, z);
         if (me != pastAt || b.tick - pastT > 20) { pastAt = me; past = 0; }
         pastT = b.tick;
-        if (past > 30) { double[] q = PAST[(past - 30) / 22 % PAST.length]; p = new double[] {x + q[0], y + q[1], z + q[2]}; }
+        double[] real = b.mem.info(x, y, z).id.equals("create:basin") ? null : point(x, y, z, -1);
+        if (real != null) p = real;
+        else if (past > 30) { double[] q = PAST[(past - 30) / 22 % PAST.length]; p = new double[] {x + q[0], y + q[1], z + q[2]}; }
         out.lookAt(a, p[0], p[1], p[2]);
         out.precise = true;
         b.attend(x + 0.5, y + 0.5, z + 0.5);
@@ -308,6 +367,8 @@ public final class Hands {
         int[] d = Avatar.FACE[s[3]];
         double mx = s[0] + 0.5 + d[0] * 0.5, my = s[1] + 0.5 + d[1] * 0.5 + (s[3] == 1 ? b.mem.info(s[0], s[1], s[2]).height - 1 : 0), mz = s[2] + 0.5 + d[2] * 0.5;
         if (Math.sqrt((mx - a.x()) * (mx - a.x()) + (my - a.eyeY()) * (my - a.eyeY()) + (mz - a.z()) * (mz - a.z())) > a.reach() - 0.1 || !Goal.open(b.mem, a.x(), a.eyeY(), a.z(), mx + d[0] * 0.01, my + d[1] * 0.01, mz + d[2] * 0.01, s[0], s[1], s[2])) { double[] q = new Goal.Face(s[0], s[1], s[2], s[3], a.reach(), b.mem, -999).spot(a.x(), a.eyeY(), a.z()); if (q != null) { mx = q[0]; my = q[1]; mz = q[2]; } }
+        double[] real = point(s[0], s[1], s[2], s[3]);
+        if (real != null) { mx = real[0]; my = real[1]; mz = real[2]; }
         out.lookAt(a, mx, my, mz);
         out.precise = true;
         b.attend(x + 0.5, y + 0.3, z + 0.5);

@@ -2332,7 +2332,7 @@ public final class Tasks {
                     }
                 }
                 if (b.hands.click(out, x, y, z)) { wait = b.tick + 30; if (++clicks > 3) { if (b.chests.get(b.me.dimension(), box) == null && b.mem.info(x, y, z).is(Cells.CONTAINER) && b.mem.info(x, y + 1, z).height <= 0 && !b.stations.inside(b.me.dimension(), x, y, z)) b.refused(x, z); unreachable("it will not open"); return true; } }
-                else if (b.tick - lastTry > 200) { lastTry = b.tick; there = false; back = true; if (++tries > 3) { unreachable("cannot get the crosshair on it"); return true; } }
+                else if (b.tick - lastTry > 200 || b.hands.hidden > 15) { b.hands.hidden = 0; lastTry = b.tick; there = false; back = true; if (++tries > 3) { unreachable("cannot get the crosshair on it"); return true; } }
                 return false;
             }
             lastTry = b.tick;

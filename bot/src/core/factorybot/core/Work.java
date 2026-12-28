@@ -1575,6 +1575,8 @@ public final class Work {
                 Goal.Face side = new Goal.Face(x, y, z, f, 4.45, b.mem, -999);
                 double[] q = top == 1 ? side.spot(b.me.x(), b.me.eyeY(), b.me.z(), (int) ((b.tick - work) / 30)) : null;
                 if (q == null && top == 1) q = side.spot(b.me.x(), b.me.eyeY(), b.me.z());
+                double[] real = b.hands.point(x, y, z, f);
+                if (real != null) q = real;
                 if (q != null) out.lookAt(b.me, q[0], q[1], q[2]); else out.lookAt(b.me, x + 0.5 + d[0] * 0.5, y + (f == 1 ? top : 0.5), z + 0.5 + d[2] * 0.5);
                 out.precise = true;
                 Avatar.Cross c = b.me.cross();
@@ -1583,7 +1585,7 @@ public final class Work {
             }
             if (b.bag.held().building || b.bag.held().isBlock) out.sneak = false;
             if (tapped) { done++; work = b.tick + 12; }
-            else if (b.tick - work > 120 && again < 4) { again++; int[] q = Nav.feet(b.me, b.mem); no.add(P.pack(q[0], q[1], q[2])); there = false; tries = Math.max(tries, again); b.nav.stop(); work = b.tick; }
+            else if ((b.tick - work > 120 || b.hands.hidden > 15) && again < 4) { again++; int[] q = Nav.feet(b.me, b.mem); no.add(P.pack(q[0], q[1], q[2])); there = false; tries = Math.max(tries, again); b.nav.stop(); work = b.tick; }
             else if (b.tick - work > 200) return fail("cannot get the crosshair on " + x + " " + y + " " + z);
             return R.RUN;
         }

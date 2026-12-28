@@ -129,6 +129,8 @@ final class Body implements Avatar {
         return v;
     }
 
+    @Override public double[][] boxes(int x, int y, int z) { return Math.abs(x + 0.5 - x()) > 7 || Math.abs(z + 0.5 - z()) > 7 || Math.abs(y + 0.5 - eyeY()) > 7 ? null : eyes.outline(x, y, z); }
+    @Override public Cross trace(double px, double py, double pz) { return eyes.along(px, py, pz, reach()); }
     private ItemStack stack(int slot) { return slot < 0 ? ItemStack.EMPTY : pl().getInventory().getItem(slot); }
     public double digTicks(int cell, int slot) {
         Cells.Info i = cells.info(cell);

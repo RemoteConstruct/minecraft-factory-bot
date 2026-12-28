@@ -28,6 +28,10 @@ public interface Avatar {
     /** Slots 0..8 hotbar, 9..35 bag, 40 off hand. Index equals slot; 41 entries. */
     List<ItemView> bag();
     Cross cross();
+    /** The outline of a block as it is drawn when one looks at it, in boxes {x0, y0, z0, x1, y1, z1} in the world; null when that cannot be told. */
+    default double[][] boxes(int x, int y, int z) { return null; }
+    /** What the crosshair would be on if I looked from where my eyes are now to that point. */
+    default Cross trace(double px, double py, double pz) { return null; }
     /** Ticks to break a block with the item in a slot (slot -1 = bare hand). */
     double digTicks(int cell, int slot);
     /** How much of this block is already broken through, 0 to 1: the cracks everybody sees, only finer. Below 0 when that cannot be told. */

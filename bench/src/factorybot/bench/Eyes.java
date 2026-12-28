@@ -122,6 +122,31 @@ final class Eyes implements WorldEye {
         } catch (RuntimeException e) { return true; }
     }
 
+    /** The frame the game draws round a block one looks at, for something within arm's reach. */
+    double[][] outline(int x, int y, int z) {
+        try {
+            BlockPos p = new BlockPos(x, y, z);
+            LevelChunk c = chunk(x >> 4, z >> 4);
+            if (c == null) return null;
+            VoxelShape s = c.getBlockState(p).getShape(mc.level(), p, CollisionContext.of(mc.player()));
+            if (s.isEmpty()) return null;
+            var l = s.toAabbs();
+            double[][] r = new double[l.size()][];
+            for (int i = 0; i < r.length; i++) { var q = l.get(i); r[i] = new double[] {x + q.minX, y + q.minY, z + q.minZ, x + q.maxX, y + q.maxY, z + q.maxZ}; }
+            return r;
+        } catch (RuntimeException e) { return null; }
+    }
+    /** What the crosshair would land on if I turned that way: the very ray the game itself uses, no further than the arm. */
+    factorybot.core.Avatar.Cross along(double px, double py, double pz, double reach) {
+        try {
+            Vec3 eye = mc.player().getEyePosition(), d = new Vec3(px - eye.x, py - eye.y, pz - eye.z).normalize().scale(Math.min(reach, 6));
+            var h = mc.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(d), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player()));
+            if (h.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+            BlockPos p = h.getBlockPos();
+            return new factorybot.core.Avatar.Cross(true, p.getX(), p.getY(), p.getZ(), h.getDirection().get3DDataValue(), 0);
+        } catch (RuntimeException e) { return null; }
+    }
+
     private final boolean create = net.neoforged.fml.ModList.get().isLoaded("create");
     private int kineticErrors;
     /** Asked only about blocks that were just looked at: see Brain.seenNow. */
