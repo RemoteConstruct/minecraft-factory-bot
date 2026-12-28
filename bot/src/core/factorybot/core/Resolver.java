@@ -116,6 +116,12 @@ public final class Resolver {
     }
     /** Nobody digs up a beach to make tools of sandstone. */
     private static Recipes.Grid sane(Recipes.Grid g) {
+        // planks from the Nether make another table and another chest in this pack
+        if (g.out().matches("minecraft:(crafting_table|chest|barrel|ladder|bookshelf|composter|bowl)")) {
+            List<List<String>> s = new ArrayList<>();
+            for (List<String> o : g.slots()) { List<String> k = o.stream().filter(i -> !i.contains("crimson") && !i.contains("warped") && !i.startsWith("betternether:")).toList(); s.add(k.isEmpty() ? o : k); }
+            return new Recipes.Grid(g.recipe(), g.w(), g.h(), s, g.out(), g.count());
+        }
         if (!g.out().matches("minecraft:stone_(pickaxe|axe|sword|shovel|hoe)")) return g;
         List<List<String>> s = new ArrayList<>();
         for (List<String> o : g.slots()) { List<String> k = o.stream().filter(i -> !i.contains("sandstone")).toList(); s.add(k.isEmpty() ? o : k); }

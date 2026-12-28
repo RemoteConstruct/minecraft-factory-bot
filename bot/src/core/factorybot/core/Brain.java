@@ -1148,6 +1148,7 @@ public final class Brain {
             out.still(); out.sneak = true; out.lookAt(me, peek[0] + 0.5, peek[1] + 0.9, peek[2] + 0.5); out.precise = true; out.attackHold = false;
             attend(peek[0] + 0.5, peek[1] + 0.9, peek[2] + 0.5);
         } else if (run == Run.RUNNING && !leap && deadlyAhead(out)) { out.still(); out.sneak = true; nav.danger(); }
+        if (run == Run.RUNNING && !leap) undermine(out);
         if (run == Run.RUNNING && !leap) brake(out);
         wasX = me.x(); wasY = me.y(); wasZ = me.z(); wasTick = tick;
         goes = out.fwd || out.back || out.left || out.right; runs = out.sprint;
@@ -1225,6 +1226,31 @@ public final class Brain {
         }
         if (to == null) return;
         out.still(); out.sneak = true; out.move(me, to[0] - x, to[1] - z);
+    }
+    /** The block I stand on is the last one to dig when there is nothing below it: that is how one falls to death with a pickaxe in hand. */
+    private void undermine(Out out) {
+        if (!out.attackHold && !out.attackTap || !me.onGround() || me.inWater()) return;
+        Avatar.Cross c = me.cross();
+        int y = P.floor(me.y() - 0.05);
+        if (c == null || !c.block() || c.y() != y) return;
+        boolean mine = false, other = false;
+        for (int k = 0; k < 4; k++) {
+            int x = P.floor(me.x() + (k < 2 ? -0.29 : 0.29)), z = P.floor(me.z() + (k % 2 == 0 ? -0.29 : 0.29));
+            if (x == c.x() && z == c.z()) mine = true; else if (mem.info(x, y, z).height > 0) other = true;
+        }
+        if (!mine || other) return;
+        boolean hole = false;
+        for (int d = 1; d <= 4; d++) {
+            Cells.Info i = mem.info(c.x(), y - d, c.z());
+            if (i.is(Cells.LAVA)) { hole = true; break; }
+            if (!mem.known(c.x(), y - d, c.z())) { hole = d > 1 || !me.hasSky(); break; }
+            if (i.height > 0 || i.is(Cells.WATER)) return;
+            hole = d >= 3;
+        }
+        if (!hole) return;
+        out.attackHold = out.attackTap = false;
+        long p = P.pack(c.x(), c.y(), c.z());
+        if (avoid.getOrDefault(p, 0L) < tick) { avoid.put(p, tick + 12000); log("not that one: I stand on it and there is nothing below"); if (!stack.isEmpty() && stack.peek().name.equals("mine")) stack.peek().deadline = 0; nav.stop(); }
     }
     private boolean deadlyAhead(Out out) {
         double f = (out.fwd ? 1 : 0) - (out.back ? 1 : 0), s = (out.left ? 1 : 0) - (out.right ? 1 : 0), l = Math.hypot(f, s);

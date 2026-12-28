@@ -326,7 +326,8 @@ public final class Tasks {
         /** Only into caves, for ore. Gives up at once when none is known. */
         Explore caves() { caves = true; return this; }
         private boolean caves, peered, mapped, toMap;
-        public void childDone(Task c, boolean ok) { if (toMap && c.name.equals("goto")) { toMap = false; if (ok) { leg++; looks = 2; b.nav.stop(); } } }
+        private boolean tunnel;
+        public void childDone(Task c, boolean ok) { if (tunnel && c.name.equals("goto")) { tunnel = false; if (!ok) heading += 90; b.heading = heading; } if (toMap && c.name.equals("goto")) { toMap = false; if (ok) { leg++; looks = 2; b.nav.stop(); } } }
         /** x, z, radius, or null. */
         double[] leash;
         Explore within(double[] l) { leash = l; return this; }
@@ -407,6 +408,13 @@ public final class Tasks {
                     if (++misses > 3) {
                         // at the end of a tunnel there is nothing new: back up into the open and on from there
                         if (!up && Surface.deep(b)) { up = true; misses = 0; looks = 4; b.push(new Surface(b), "nothing more to see down here"); return R.RUN; }
+                        if (!b.me.hasSky() && walled < 6) {
+                            // solid rock all round, as in the Nether as often as not: one long straight tunnel, for a cave or the open is never far. Short ones in all directions lead nowhere
+                            walled++; misses = 0; looks = 3; tunnel = true;
+                            double an = Math.toRadians(heading); int far = 40;
+                            b.push(new Goto(b, P.floor(b.me.x() - Math.sin(an) * far), null, P.floor(b.me.z() + Math.cos(an) * far), 3).within(150), "a long tunnel straight on");
+                            return R.RUN;
+                        }
                         if (walled < 2) {
                             // shut in somewhere, by our own blocks perhaps: dig through to another place
                             walled++; misses = 0; looks = 3;

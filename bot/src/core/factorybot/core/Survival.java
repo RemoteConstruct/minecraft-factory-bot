@@ -186,6 +186,7 @@ public final class Survival {
             return false;
         }
         if (!walls && (blast(out) || guard(out) || ambush(out) || rim(out))) return true;
+        if (brink(out)) return true;
         switch (walls ? Threats.Mode.WATCH : b.threats.mode) {
             case FLEE -> { return den(out) || flee(out); }
             case FIGHT -> { return den(out) || fight(out); }
@@ -266,6 +267,23 @@ public final class Survival {
             double d = dx * dx + dz * dz + Math.abs(dy) * 2;
             for (int[] n : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) if (b.mem.info(x + dx + n[0], y + dy, z + dz + n[1]).is(Cells.HURT | Cells.LAVA)) d += 3;
             if (d < bd) { bd = d; best = new int[] {x + dx, y + dy, z + dz}; }
+        }
+        // pushing against a wall gets nobody out: after a second of that the wall goes. A portal that came up inside the rock is the usual case
+        if (Math.hypot(a.x() - hazX, a.z() - hazZ) > 0.6 || b.tick - hazSeen > 10) { hazX = a.x(); hazZ = a.z(); hazAt = b.tick; }
+        hazSeen = b.tick;
+        if (b.tick - hazAt > 24 && !lava) {
+            double tx = best == null ? 0 : best[0] - x, tz = best == null ? 0 : best[2] - z;
+            long cut = Long.MIN_VALUE; double cd = 1e9;
+            for (int k = 0; k < 4; k++) {
+                int ex = k == 0 ? 1 : k == 1 ? -1 : 0, ez = k == 2 ? 1 : k == 3 ? -1 : 0;
+                Cells.Info up = b.mem.info(x + ex, y + 1, z + ez), low = b.mem.info(x + ex, y, z + ez);
+                if (up.is(Cells.HURT | Cells.LAVA) || low.is(Cells.HURT | Cells.LAVA) || b.mem.info(x + ex * 2, y, z + ez * 2).is(Cells.LAVA) || b.mem.info(x + ex * 2, y + 1, z + ez * 2).is(Cells.LAVA)) continue;
+                Cells.Info c = up.height > 0 ? up : low;
+                if (c.height <= 0 || !c.breakable() || c.hardness > 20 || !Names.natural(c.id) && !Names.path(c.id).contains("netherrack")) continue;
+                double d = 2 - (tx * ex + tz * ez) / Math.max(1, Math.hypot(tx, tz));
+                if (d < cd) { cd = d; cut = P.pack(x + ex, up.height > 0 ? y + 1 : y, z + ez); }
+            }
+            if (cut != Long.MIN_VALUE) { doing = what + ", cutting a way out"; out.sneak = false; b.hands.mine(out, P.x(cut), P.y(cut), P.z(cut)); if (b.tick - hazAt > 400) hazAt = b.tick; return true; }
         }
         if (best == null) { out.fwd = true; return true; }
         out.move(a, best[0] + 0.5 - a.x(), best[2] + 0.5 - a.z());
@@ -648,6 +666,34 @@ public final class Survival {
         int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         for (int r = 1; r <= 14; r++) { double bd = 1e9; double[] best = null; for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; for (int dy = -1; dy <= 2; dy++) if (!Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz)) && !PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) { double d = dx * dx + dz * dz; for (Sighting s : b.threats.hostile) if (Math.hypot(s.x - x - dx, s.z - z - dz) < 3) d += 60; if (d < bd) { bd = d; best = new double[] {x + dx + 0.5, z + dz + 0.5, y + dy}; } } } if (best != null) return best; }
         return null;
+    }
+    private long brinkAt, brinkOff;
+    /** Nothing under this spot for five blocks or more, or lava. */
+    private boolean chasm(double px, double pz) {
+        int x = P.floor(px), y = b.me.footY(), z = P.floor(pz);
+        if (b.mem.info(x, y, z).height > 0 || b.mem.info(x, y + 1, z).height > 0.6) return false;
+        for (int d = 1; d <= 5; d++) { if (!b.mem.known(x, y - d, z)) return d > 2; Cells.Info i = b.mem.info(x, y - d, z); if (i.is(Cells.LAVA)) return true; if (i.height > 0 || i.is(Cells.WATER)) return false; }
+        return true;
+    }
+    /** One hit is enough to throw me over an edge, and that kills more surely than the hit. With anybody about who can do that: two steps back from it first, whatever the fight is like. */
+    private boolean brink(Out out) {
+        Avatar a = b.me;
+        if (!a.onGround() || a.inWater() || a.menu() != null || b.tick < brinkOff) return false;
+        boolean foe = a.attacker() >= 0 || b.threats.struck(60);
+        if (!foe) for (Sighting s : b.vision.sightings.values()) if (s.hostile && !s.heard && b.tick - s.seenTick < 60 && s.dist(a.x(), a.y(), a.z()) < (Threats.shoots(s) ? 26 : 7)) { foe = true; break; }
+        if (!foe) return false;
+        double ox = 0, oz = 0; int n = 0;
+        for (int k = 0; k < 8; k++) { double c = Math.cos(k * Math.PI / 4), s = Math.sin(k * Math.PI / 4); for (double r : new double[] {1, 2}) if (chasm(a.x() + c * r, a.z() + s * r)) { ox -= c / r; oz -= s / r; n++; break; } }
+        if (n == 0) { brinkAt = 0; return false; }
+        double l = Math.hypot(ox, oz);
+        // a narrow bridge has an edge on both sides: no way back from it, so on with the fight or the way
+        if (l < 0.5 || chasm(a.x() + ox / l, a.z() + oz / l) || chasm(a.x() + ox / l * 2, a.z() + oz / l * 2) || b.mem.info(P.floor(a.x() + ox / l), a.footY() + 1, P.floor(a.z() + oz / l)).height > 0) return false;
+        if (brinkAt == 0) brinkAt = b.tick;
+        if (b.tick - brinkAt > 50) { brinkAt = 0; brinkOff = b.tick + 120; return false; }
+        doing = "away from the edge";
+        out.move(a, ox / l, oz / l);
+        if (a.bumped()) out.jump = true;
+        return true;
     }
     private boolean edgeAhead(double dx, double dz) {
         double l = Math.hypot(dx, dz);
@@ -1315,7 +1361,8 @@ public final class Survival {
     }
     private long lastTidy = -900;
     private final Set<Integer> passed = new HashSet<>();
-    private long emptyAt, passAt, ripeAt, lastCook, passing, lootAt, orePass, riseAt;
+    private double hazX, hazZ;
+    private long hazAt, hazSeen = -100, emptyAt, passAt, ripeAt, lastCook, passing, lootAt, orePass, riseAt;
     private long webAt = Long.MIN_VALUE, webSince;
     private double hangX, hangY, hangZ;
     private long hangAt;

@@ -18,7 +18,7 @@ public final class Gate {
         private int[] at;
         private int i, tries, looks;
         private long lit;
-        private boolean tidy;
+        private boolean tidy, levelled;
         private int climbs;
         private int[] from;
         Make(Brain b) { super(b, "portal"); }
@@ -40,6 +40,12 @@ public final class Gate {
                 int[] f = b.home != null && b.home.dim().equals(b.me.dimension()) ? new int[] {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())} : Nav.feet(b.me, b.mem);
                 at = Site.find(b.mem, 4, 5, 3, f, b.stations);
                 if (at != null) { b.portals.put("site " + b.me.dimension(), P.pack(at[0], at[1], at[2])); b.save(); }
+                if (at == null && looks >= 2 && !levelled) {
+                    // hills all round: then a place is made for it
+                    levelled = true;
+                    int[] q = Site.leastWork(b, 4, 5, 3, f, 160, Set.of());
+                    if (q != null) { b.event("note", "no flat place for the portal, making one at " + q[0] + " " + q[1] + " " + q[2]); b.push(new Flatten(b, new int[] {q[0], q[2], q[0] + 3, q[2] + 2, q[1]}).wide(5).within(600), "a place for the portal"); return R.RUN; }
+                }
                 if (at == null) { if (++looks > 4) return fail("no flat clear place for a portal near home"); b.push(new Tasks.Survey(b, null, 4), "a place for the portal"); return R.RUN; }
                 return R.RUN;
             }
