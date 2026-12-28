@@ -2557,9 +2557,9 @@ public final class Work {
         private boolean ok = true, moved;
         private String childNote = "";
         public MakeModule(Brain b, Stations.Module m, Integer x, Integer y, Integer z, int turns) { super(b, "build_module"); this.m = m; fx = x; fy = y; fz = z; this.turns = turns; note = m.id; }
-        public void childDone(Task c, boolean good) { ok = good; childNote = c.note; }
+        public void childDone(Task c, boolean good) { ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
         private int dug;
-        private int[] made;
+        private int[] made; private boolean flatOk;
         private final Set<Long> notHere = new HashSet<>();
         private boolean checked;
         private int again;
@@ -2607,7 +2607,7 @@ public final class Work {
                     int[] near = b.home != null && b.home.dim().equals(s.dim) ? new int[] {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())} : Nav.feet(b.me, b.mem);
                     // no home: all of them round the first one, wherever I happen to stand
                     if (b.home == null || !b.home.dim().equals(s.dim)) for (Stations.Built q : b.stations.built) if (q.dim.equals(s.dim) && b.stations.modules.containsKey(q.id)) { int[] w = b.stations.box(q); near = new int[] {(w[0] + w[3]) / 2, q.y, (w[2] + w[5]) / 2}; break; }
-                    int[] p = made != null && Site.fits(b.mem, made, m.sx, m.sy, m.sz) ? made : Site.find(b.mem, m.sx, m.sy, m.sz, near, b.stations);
+                    int[] p = made != null && (flatOk /* levelled by my own hands: that will do */ || Site.fits(b.mem, made, m.sx, m.sy, m.sz)) ? made : Site.find(b.mem, m.sx, m.sy, m.sz, near, b.stations);
                     if (p == null) {
                         if (tries == 1 && !moved && b.stations.built.stream().noneMatch(q -> q.dim.equals(b.me.dimension()) && b.stations.modules.containsKey(q.id))) {
                             // not one machine stands yet: better to move the base than to look at the same slope again
@@ -2620,7 +2620,7 @@ public final class Work {
                         if (tries >= 2 && dug < 3) {
                             int[] q = Site.leastWork(b, m.sx, m.sy, m.sz, near, 420, notHere);
                             if (q != null) {
-                                dug++; made = q;
+                                dug++; made = q; flatOk = false;
                                 notHere.add(P.pack(q[0], q[1], q[2]));
                                 b.event("note", "no level place for " + m.id + ", making one at " + q[0] + " " + q[1] + " " + q[2] + ", about " + q[3] + " blocks of work");
                                 b.grant(24000);

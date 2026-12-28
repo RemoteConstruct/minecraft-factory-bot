@@ -63,7 +63,7 @@ final class Farm {
                     if (place != null) b.farmEarth = Math.max(b.farmEarth, bad);
                     if (p == Long.MIN_VALUE && spots > 1 && !made && b.home != null) {
                         made = true;
-                        int[] h = {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())}, q = Site.leastWork(b, 7, 4, 7, h, 200, Set.of());
+                        int[] h = {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())}, q = Site.leastWork(b, 7, 4, 7, h, 420, Set.of());
                         place = q;
                         if (q != null) { b.event("note", "no level earth, making a place for the field at " + q[0] + " " + q[1] + " " + q[2]); b.push(new Flatten(b, new int[] {q[0] - 1, q[2] - 1, q[0] + 7, q[2] + 7, q[1]}).wide(4).within(600), "a place for the field"); return R.RUN; }
                     }
