@@ -59,6 +59,40 @@ final class Control {
         if (told != s) { told = s; StringBuilder l = new StringBuilder(); for (var c : s.children()) l.append(' ').append(c.getClass().getName()); FactoryBot.LOG.info("Factory Bot control: waiting at {} with{}", s.getClass().getName(), l); }
     }
     /** The window back on the main monitor, wherever it has got to: hidden, minimised or parked far outside. */
+    private String keptAs = "";
+    /** Where the person last left the window and how big: written down when it has been moved, so that the next start looks the same. */
+    private void keep(Minecraft mc, Path dir) {
+        long w = mc.getWindow().getWindow();
+        if (mc.getWindow().isFullscreen() || org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) != 0) return;
+        int[] x = new int[1], y = new int[1], a = new int[1], b = new int[1];
+        org.lwjgl.glfw.GLFW.glfwGetWindowPos(w, x, y); org.lwjgl.glfw.GLFW.glfwGetWindowSize(w, a, b);
+        if (x[0] < -20000 || a[0] < 300 || b[0] < 200) return; // parked out of sight
+        String s = x[0] + " " + y[0] + " " + a[0] + " " + b[0] + " " + org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w, org.lwjgl.glfw.GLFW.GLFW_MAXIMIZED);
+        // the same twice in a row and not what is on file: it has been put there and stays there
+        if (s.equals(keptAs) && !s.equals(filed)) { filed = s; try { Files.writeString(dir.resolve("window.txt"), s); } catch (java.io.IOException e) { FactoryBot.LOG.warn("Factory Bot", e); } }
+        keptAs = s;
+    }
+    private String filed = "";
+    private boolean placed;
+    private String show(Minecraft mc, Path dir) {
+        try {
+            String[] q = Files.readString(dir.resolve("window.txt")).trim().split(" ");
+            int x = Integer.parseInt(q[0]), y = Integer.parseInt(q[1]), a = Integer.parseInt(q[2]), b = Integer.parseInt(q[3]);
+            // only where there is a monitor now
+            var m = org.lwjgl.glfw.GLFW.glfwGetMonitors(); boolean on = false;
+            for (int i = 0; m != null && i < m.limit(); i++) { int[] mx = new int[1], my = new int[1], mw = new int[1], mh = new int[1]; org.lwjgl.glfw.GLFW.glfwGetMonitorWorkarea(m.get(i), mx, my, mw, mh); if (x + a / 2 >= mx[0] && x + a / 2 < mx[0] + mw[0] && y + 20 >= my[0] - 40 && y + 20 < my[0] + mh[0]) on = true; }
+            if (on && a >= 300 && b >= 200) {
+                long w = mc.getWindow().getWindow();
+                if (mc.getWindow().isFullscreen()) { mc.getWindow().toggleFullScreen(); mc.options.fullscreen().set(false); }
+                org.lwjgl.glfw.GLFW.glfwShowWindow(w); org.lwjgl.glfw.GLFW.glfwRestoreWindow(w);
+                org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, a, b); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x, y);
+                if (q.length > 4 && q[4].equals("1")) org.lwjgl.glfw.GLFW.glfwMaximizeWindow(w);
+                filed = String.join(" ", q);
+                return where(w) + " (as it was left)";
+            }
+        } catch (java.io.IOException | RuntimeException e) { /* none on file yet */ }
+        return show(mc);
+    }
     private static String show(Minecraft mc) {
         long w = mc.getWindow().getWindow();
         if (mc.getWindow().isFullscreen()) { mc.getWindow().toggleFullScreen(); mc.options.fullscreen().set(false); }
@@ -82,6 +116,10 @@ final class Control {
         // leave and save first, and only close the game when the world is really gone
         if (quit) { if (mc.level == null && mc.getSingleplayerServer() == null) { if (++calm > 60) { quit = false; mc.stop(); } } else calm = 0; return; }
         if (++tick % 20 != 0 || linkDir == null || linkDir.isBlank() || mc.getOverlay() != null) return;
+        if (testWorld(mc)) {
+            if (!placed) { placed = true; if (Files.isRegularFile(Path.of(linkDir, "window.txt"))) FactoryBot.LOG.info("Factory Bot control: {}", show(mc, Path.of(linkDir))); }
+            else if (tick % 200 == 0) keep(mc, Path.of(linkDir));
+        }
         if (opening) proceed(mc);
         Path f = Path.of(linkDir, "control.txt");
         if (!Files.isRegularFile(f)) return;
@@ -104,7 +142,7 @@ final class Control {
                 }
                 case "unpause" -> { if (mine) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } if (mc.screen != null) mc.setScreen(null); } }
                 case "volume" -> { try { double v = Math.max(0, Math.min(100, Double.parseDouble(a.trim()))) / 100; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(v); mc.options.save(); FactoryBot.LOG.info("Factory Bot control: volume {}", v); } catch (NumberFormatException e) { FactoryBot.LOG.info("Factory Bot control: volume needs a number, 0 to 100"); } }
-                case "window" -> { String was = where(mc.getWindow().getWindow()); FactoryBot.LOG.info("Factory Bot control: {} -> {}", was, a.equals("where") ? "left alone" : show(mc)); }
+                case "window" -> { String was = where(mc.getWindow().getWindow()); FactoryBot.LOG.info("Factory Bot control: {} -> {}", was, a.equals("where") ? "left alone" : show(mc, Path.of(linkDir))); }
                 case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
                 case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
                 case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }

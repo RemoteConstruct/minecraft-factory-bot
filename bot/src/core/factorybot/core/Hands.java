@@ -367,7 +367,7 @@ public final class Hands {
         int[] d = Avatar.FACE[s[3]];
         double mx = s[0] + 0.5 + d[0] * 0.5, my = s[1] + 0.5 + d[1] * 0.5 + (s[3] == 1 ? b.mem.info(s[0], s[1], s[2]).height - 1 : 0), mz = s[2] + 0.5 + d[2] * 0.5;
         if (Math.sqrt((mx - a.x()) * (mx - a.x()) + (my - a.eyeY()) * (my - a.eyeY()) + (mz - a.z()) * (mz - a.z())) > a.reach() - 0.1 || !Goal.open(b.mem, a.x(), a.eyeY(), a.z(), mx + d[0] * 0.01, my + d[1] * 0.01, mz + d[2] * 0.01, s[0], s[1], s[2])) { double[] q = new Goal.Face(s[0], s[1], s[2], s[3], a.reach(), b.mem, -999).spot(a.x(), a.eyeY(), a.z()); if (q != null) { mx = q[0]; my = q[1]; mz = q[2]; } }
-        double[] real = point(s[0], s[1], s[2], s[3]);
+        double[] real = point(s[0], s[1], s[2], s[3]); // the middle, as long as that can be hit
         if (real != null) { mx = real[0]; my = real[1]; mz = real[2]; }
         out.lookAt(a, mx, my, mz);
         out.precise = true;

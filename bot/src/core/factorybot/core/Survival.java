@@ -444,6 +444,8 @@ public final class Survival {
         }
         return new long[0];
     }
+    /** Something solid right beside that cell. */
+    private boolean narrow(int x, int y, int z) { for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (b.mem.info(x + i, y, z + k).height > 0) return true; return false; }
     private boolean air(Out out) {
         Avatar a = b.me;
         doing = "coming up for air";
@@ -491,7 +493,8 @@ public final class Survival {
         long w = way[wayAt];
         double dx = P.x(w) + 0.5 - a.x(), dz = P.z(w) + 0.5 - a.z();
         double flat = Math.hypot(dx, dz);
-        if (flat > 0.25) { out.move(a, dx, dz); out.sprint = flat > 0.6; }
+        // through a gap one block wide only from its very middle: a fifth of a block off and a shoulder hangs under the edge
+        if (flat > (P.y(w) > fy && narrow(P.x(w), P.y(w) + 1, P.z(w)) ? 0.1 : 0.25)) { out.move(a, dx, dz); out.sprint = flat > 0.6; }
         if (P.y(w) > a.y() - 0.1) out.jump = true;
         else if (P.y(w) < fy) out.sneak = true;
         // look where it goes: that also shows more of the way
