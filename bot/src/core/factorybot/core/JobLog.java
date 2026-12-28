@@ -1,0 +1,96 @@
+package factorybot.core;
+
+import java.util.*;
+
+/**
+ * What the bot wants, what it does about it and what stops it. Every job is written down when it starts and when it is over, and from that
+ * comes the one thing it could not see before: that it has been at the same thing over and over.
+ */
+final class JobLog {
+    private static final int DAY = 24000;
+    static final class Entry {
+        final String key; int starts, done, fails, cuts; long ticks, lastFail = -999999; double gain;
+        /** The last few tries that came to nothing, by the clock. */
+        final Deque<Long> misses = new ArrayDeque<>();
+        final Map<String, Integer> why = new HashMap<>();
+        Entry(String key) { this.key = key; }
+    }
+    private record Open(Entry e, long at, double had) {}
+    private final Brain b;
+    private final Map<String, Entry> all = new HashMap<>();
+    private final Map<Task, Open> open = new IdentityHashMap<>();
+    private final Map<String, Integer> cut = new HashMap<>();
+    private final StringBuilder lines = new StringBuilder();
+    private long told;
+    JobLog(Brain b) { this.b = b; }
+
+    /** The same wish has the same name however far it has got: "gather: 5/24 raw_iron" and "gather: 1/24 raw_iron" are one. */
+    static String key(Task t) {
+        String n = t.note.replaceAll("-?[0-9]+(\\.[0-9]+)?", "#").replace("minecraft:", "");
+        int c = n.indexOf(','); if (c > 0) n = n.substring(0, c);
+        c = n.indexOf(": "); if (c > 0) n = n.substring(0, c);
+        if (n.length() > 60) n = n.substring(0, 60);
+        return t.name + (n.isEmpty() ? "" : " " + n) + (t.target != null && !t.name.equals("gather") ? " @" + (P.floor(t.target[0]) >> 3) + "," + (P.floor(t.target[1]) >> 3) + "," + (P.floor(t.target[2]) >> 3) : "");
+    }
+    private static String plain(String s) { String r = s.replaceAll("-?[0-9]+(\\.[0-9]+)?", "#"); return r.length() > 90 ? r.substring(0, 90) : r; }
+    private static String q(String s) { return "\"" + s.replace("\\", "/").replace("\"", "'").replace("\n", " ") + "\""; }
+    private void line(String what, Task t, String more) {
+        lines.append("{\"t\":").append(b.me.gameTime()).append(",\"what\":\"").append(what).append("\",\"job\":").append(q(t.describe())).append(more).append("}\n");
+        if (lines.length() > 6000) flush();
+    }
+    void flush() { if (lines.length() > 0) { b.link.jobs(lines.toString()); lines.setLength(0); } }
+
+    void began(Task t, Task under) {
+        Entry e = all.computeIfAbsent(key(t), Entry::new);
+        e.starts++;
+        open.put(t, new Open(e, b.tick, b.carried()));
+        if (under != null && t.side) cut.merge(under.name + " by " + t.name, 1, Integer::sum);
+        line(t.side ? "cuts_in" : "starts", t, ",\"for\":" + q(under == null ? "" : under.name) + ",\"because\":" + q(t.because));
+    }
+    /** @param how "done", "failed" or "dropped" */
+    void ended(Task t, String how) {
+        Open o = open.remove(t);
+        if (o == null) return;
+        Entry e = o.e;
+        long took = b.tick - o.at;
+        double gain = b.carried() - o.had;
+        e.ticks += took; e.gain += gain;
+        if (how.equals("done")) { e.done++; if (took > 100 || gain > 0) e.misses.clear(); }
+        else {
+            if (how.equals("failed")) e.fails++; else e.cuts++;
+            e.lastFail = b.tick; e.why.merge(how.equals("failed") ? plain(t.note) : "dropped", 1, Integer::sum);
+            if (gain <= 0 && !b.me.dead()) { e.misses.addLast(b.tick); while (e.misses.size() > 6) e.misses.removeFirst(); }
+        }
+        if (took > 40 || !how.equals("done")) line(how, t, ",\"s\":" + took / 20 + ",\"itself\":" + t.active / 20 + ",\"gain\":" + Math.round(gain * 10) / 10.0);
+        if (open.size() > 200) open.clear();
+    }
+    /** Trips that cost minutes. Three of them for nothing within half a day, and the fourth is not started: something else first, then see again. */
+    private static final Set<String> BIG = Set.of("gather", "recover_items", "descend", "explore", "hunt", "forage", "fish", "goto", "loot", "withdraw", "fetch", "into_cave", "farm", "kelp", "look_around");
+    String tired(Task t) {
+        if (!BIG.contains(t.name)) return null;
+        Entry e = all.get(key(t));
+        if (e == null) return null;
+        e.misses.removeIf(m -> b.tick - m > DAY / 2);
+        if (e.misses.size() < 3 || b.tick - e.lastFail > 6000) return null;
+        String most = ""; int n = 0; for (var w : e.why.entrySet()) if (w.getValue() > n) { n = w.getValue(); most = w.getKey(); }
+        return "that came to nothing " + e.misses.size() + " times already (" + most + ")";
+    }
+    void tick(Collection<Task> stack) {
+        if (b.tick % 20 == 0 && open.size() > stack.size()) for (Task t : new ArrayList<>(open.keySet())) if (!stack.contains(t)) ended(t, "dropped");
+        if (b.tick - told < 12000) return;
+        told = b.tick; flush();
+        List<Entry> l = new ArrayList<>(all.values());
+        l.sort((p, q) -> Long.compare(q.ticks, p.ticks));
+        StringBuilder s = new StringBuilder("jobs: ");
+        int n = 0; for (Entry e : l) { if (n++ == 7) break; s.append(e.key).append(' ').append(e.ticks / 20).append(" s in ").append(e.starts).append(" (").append(e.done).append(" ok, ").append(e.fails).append(" failed, ").append(e.cuts).append(" dropped); "); }
+        b.log(s.toString());
+        l.sort((p, q) -> Integer.compare(q.fails + q.cuts, p.fails + p.cuts));
+        s = new StringBuilder("jobs again and again: "); n = 0;
+        for (Entry e : l) { if (n++ == 6 || e.fails + e.cuts < 3) break; String most = ""; int k = 0; for (var w : e.why.entrySet()) if (w.getValue() > k) { k = w.getValue(); most = w.getKey(); } s.append(e.key).append(" x").append(e.starts).append(", ").append(e.fails + e.cuts).append(" for nothing, mostly: ").append(most).append("; "); }
+        b.log(s.toString());
+        List<Map.Entry<String, Integer>> c = new ArrayList<>(cut.entrySet()); c.sort((p, q) -> q.getValue() - p.getValue());
+        s = new StringBuilder("jobs cut short: "); n = 0; for (var e : c) { if (n++ == 8) break; s.append(e.getKey()).append(' ').append(e.getValue()).append("; "); }
+        b.log(s.toString());
+        if (all.size() > 1500) all.values().removeIf(e -> b.tick - e.lastFail > DAY && e.ticks < 2000);
+    }
+}

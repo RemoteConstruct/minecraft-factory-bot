@@ -1901,7 +1901,7 @@ public final class Tasks {
         private final Set<String> left = new HashSet<>();
         private long wait, dig = Long.MIN_VALUE;
         private boolean seen, sunk, counted;
-        public Recover(Brain b) { this(b, b.graves.isEmpty() ? null : b.graves.get(b.graves.size() - 1)); }
+        public Recover(Brain b) { this(b, b.graves.isEmpty() ? null : b.byWorth().get(0)); }
         Recover(Brain b, Brain.Grave g) { super(b, "recover_items"); grave = g; told = false; at = g == null ? Long.MIN_VALUE : g.at; dim = g == null ? "" : g.dim; if (g != null) at(at); }
         /** A place someone told us about. */
         Recover(Brain b, int x, int y, int z) { super(b, "recover_items"); grave = null; told = true; at = P.pack(x, y, z); dim = b.me.dimension(); at(at); }

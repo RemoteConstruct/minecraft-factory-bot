@@ -234,7 +234,7 @@ public final class Nav {
             return state = State.ARRIVED;
         }
         // to and fro over the same few blocks is no way to get anywhere
-        if (ways.add(P.pack(f[0], f[1], f[2])) || newAt == 0 || b.hands.gaining()) newAt = b.tick;
+        if (ways.add(P.pack(f[0] >> 2, f[1] >> 2, f[2] >> 2)) || newAt == 0 || b.hands.gaining()) newAt = b.tick;
         else if (b.tick - newAt > 500) return fail("I keep walking to and fro");
         // whatever else happens, a minute without getting anywhere means this is not working
         if (aliveAt == 0 || Math.abs(a.x() - ax) + Math.abs(a.y() - ay) + Math.abs(a.z() - az) > 1.5) { aliveAt = b.tick; ax = a.x(); ay = a.y(); az = a.z(); }

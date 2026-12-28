@@ -33,6 +33,8 @@ public final class FileLink implements Link, AutoCloseable {
     public void chests(JsonObject c) { files.put("chests.json", c); }
     public void question(JsonObject q) { files.put("question.json", q); }
     public void diary(String s) { if (diary.size() < 2000) diary.add(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "  " + s.replaceAll("[\\r\\n]+", " ")); }
+    private final java.util.Queue<String> jobs = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    public void jobs(String s) { if (jobs.size() < 500) jobs.add(s.stripTrailing()); }
     public void event(JsonObject e) { if (events.size() < 2000) events.add(e.toString()); }
     public void result(JsonObject r) { if (results.size() < 2000) results.add(r.toString()); }
     public List<String> orders() { List<String> l = new ArrayList<>(); String s; while ((s = in.poll()) != null) l.add(s); return l; }
@@ -45,6 +47,8 @@ public final class FileLink implements Link, AutoCloseable {
             append(dir.resolve("events.jsonl"), events);
             append(dir.resolve("results.jsonl"), results);
             append(dir.resolve("diary.txt"), diary);
+            Path j = dir.resolve("jobs.jsonl"); if (Files.exists(j) && Files.size(j) > 20_000_000) Files.move(j, dir.resolve("jobs-old.jsonl"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            append(j, jobs);
             readOrders(dir.resolve("commands.jsonl"));
             readAnswer(dir.resolve("answer.json"));
             problem = "";

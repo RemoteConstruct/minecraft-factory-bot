@@ -693,7 +693,7 @@ public final class Work {
                 return R.RUN;
             }
             // the water at the door before any walk through the country
-            if (fished < 2 && !dark && (a.health() > 3 || b.threats.nearest() > 12) && Fish.can(b)) { fished++; b.grant(8000); b.push(new Fish(b, 6).within(400), "fish for a meal"); return R.RUN; }
+            if (fished < 2 && !dark && (a.health() > 3 || b.threats.nearest() > 12) && Fish.can(b)) { fished++; b.grant(8000); b.push(new Fish(b, 12).within(560), "fish for now and for the way"); return R.RUN; }
             if (bush == Long.MIN_VALUE) {
                 double[] bd = {60};
                 b.scanNear(Forage::berries, 60, (p, d) -> { if (d < bd[0] && b.avoid.getOrDefault(p, 0L) <= b.tick) { bd[0] = d; bush = p; } });
@@ -780,7 +780,7 @@ public final class Work {
             b.scanNear(i -> i.is(Cells.RIPE) && Names.path(i.id).equals("wheat"), 60, (p, d) -> ripe[0] = true);
             if (ripe[0] && bread++ < 2) { b.push(new Get(b, Map.of("minecraft:bread", own.getOrDefault("minecraft:bread", 0) + Math.min(8, n - have)), false).within(300), "bread"); return R.RUN; }
             if (have >= n * 3 / 5 && have >= 4 && fished > 0) return done(have + " meals will do");
-            if (fished < 4 && Fish.can(b)) { fished++; b.grant(9000); b.push(new Fish(b, Math.max(3, n - have - raw)).within(450), "fish, there is water near by"); return R.RUN; }
+            if (fished < 4 && Fish.can(b)) { fished++; b.grant(9000); b.push(new Fish(b, Math.max(10, n - have - raw)).within(560), "fish, there is water near by"); return R.RUN; }
             if (hunts >= 4) return fail(have > 0 ? "only " + have + " meals, there are no animals about" : "there are no animals about");
             hunts++;
             b.push(new Tasks.Hunt(b, Math.max(2, (n - have - raw + 1) / 2)).within(420), "meat");

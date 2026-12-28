@@ -1070,7 +1070,7 @@ public final class Survival {
         boolean risky = a.food() <= 4;
         if (!b.hands.hasFood(risky)) {
             eating = false;
-            if (a.food() <= 3 && lastNoFood > 0 && b.tick - lastNoFood > 1200 && !b.hasTask("forage") && !b.hasTask("hunt") && !b.hasTask("start_afresh") && b.tick > afreshAt && Farm.Afresh.may(b)) {
+            if ((a.food() <= 3 && lastNoFood > 0 && b.tick - lastNoFood > 1200 || Farm.Afresh.lost(b)) && !b.hasTask("forage") && !b.hasTask("hunt") && !b.hasTask("start_afresh") && b.tick > afreshAt && Farm.Afresh.may(b)) {
                 afreshAt = b.tick + 6000;
                 b.push(new Farm.Afresh(b), "starving and nothing to eat anywhere");
                 return false;
@@ -1225,11 +1225,10 @@ public final class Survival {
             }
         }
         // what I died with lies out there: that comes before wheat, ore or any machine, as soon as it is light
-        if (b.cfg.recoverAfterDeath && b.tick > bodyAt && !b.graves.isEmpty() && a.health() > 7 && a.food() > 3 && a.onGround() && a.menu() == null && b.bag.free() > 6 && !PlanRun.stranded(b) && (a.dayTime() < 10800 || a.dayTime() > 23200) && b.threats.nearest() > 10
+        if (b.cfg.recoverAfterDeath && b.tick > bodyAt && !b.graves.isEmpty() && (b.recentDeaths() == 0 || b.armed() && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) && a.health() > 7 && a.food() > 3 && a.onGround() && a.menu() == null && b.bag.free() > 6 && !PlanRun.stranded(b) && (a.dayTime() < 10800 || a.dayTime() > 23200) && b.threats.nearest() > 10
                 && Set.of("recover_items", "shelter", "sleep", "build", "craft_step", "visit", "withdraw", "deposit", "start_afresh", "hunt", "cook", "pour", "home_bed", "collect", "place").stream().noneMatch(b::hasTask)) {
             bodyAt = b.tick + 100;
-            for (int k = b.graves.size() - 1; k >= 0; k--) {
-                Brain.Grave g = b.graves.get(k);
+            for (Brain.Grave g : b.byWorth()) {
                 double d = P.dist(g.at, a.x(), a.y(), a.z());
                 if (!g.worth || !g.dim.equals(a.dimension()) || d > 700 || !b.match(g.at) || !b.dares(g) && b.zoned(P.x(g.at), P.y(g.at), P.z(g.at))) continue;
                 bodyAt = b.tick + 3000;

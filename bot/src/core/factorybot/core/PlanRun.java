@@ -370,8 +370,7 @@ public final class PlanRun extends Task {
             return true;
         }
         if (stranded(b) && b.tick > outAt) { outAt = b.tick + 1500; b.grant(20000); b.push(new Tasks.Surface(b).within(900), "nothing to dig with: up first"); return true; }
-        if (b.cfg.recoverAfterDeath && !(b.tick > kitAt && b.me.armor() < 6 && !(b.armed() && b.threats.shielded()) && plan.finished.contains("armor") && b.nearHome(P.floor(b.me.x()), P.floor(b.me.z()))) && b.me.dayTime() < 10800 && !b.bag.weapon().empty() && b.me.health() > 9 && b.bag.free() > 6) for (int k = b.graves.size() - 1; k >= 0; k--) {
-            Brain.Grave g = b.graves.get(k);
+        if (b.cfg.recoverAfterDeath && !(b.tick > kitAt && b.me.armor() < 6 && !(b.armed() && b.threats.shielded()) && plan.finished.contains("armor") && b.nearHome(P.floor(b.me.x()), P.floor(b.me.z()))) && b.me.dayTime() < 10800 && !b.bag.weapon().empty() && b.me.health() > 9 && b.bag.free() > 6) for (Brain.Grave g : b.byWorth()) {
             double d = P.dist(g.at, b.me.x(), b.me.y(), b.me.z());
             if (!g.dim.equals(b.me.dimension()) || d > 600 || !g.worth && d > 60 || b.tick < graveAt || !b.match(g.at) || !b.dares(g) && b.zoned(g.at)) continue;
             graveAt = b.tick + 2400;

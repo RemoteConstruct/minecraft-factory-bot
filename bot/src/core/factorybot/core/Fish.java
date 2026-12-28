@@ -59,13 +59,18 @@ final class Fish extends Task {
         }
         return best;
     }
+    /** The rod belongs in the chest at home: there it still is after I have died with everything else. */
+    private R home(String w) {
+        if (b.home != null && b.home.dim().equals(b.me.dimension()) && P.dist(b.home.pos(), b.me.x(), b.me.y(), b.me.z()) < 70 && b.bag.count(ROD) > 0 && b.after == null && b.chests.hasSpaceNear(b.home.pos(), b.cfg.homeRadius, b.me.dimension())) b.after = new Tasks.Deposit(b, ROD, 1, null).within(90);
+        return done(w);
+    }
     private final Set<Long> bad = new HashSet<>();
     public R tick(Out out) {
         Avatar a = b.me;
         int got = count(b) - had;
         note = got + "/" + n + " fish";
-        if (got >= n && a.fishing() == 0) return done("caught " + got + " fish");
-        if (tries > 4) { b.noFish = b.tick + 24000; return got > 0 ? done("caught " + got + " fish") : fail("no luck with the fishing"); }
+        if (got >= n && a.fishing() == 0) return home("caught " + got + " fish");
+        if (tries > 4) { b.noFish = b.tick + 24000; return got > 0 ? home("caught " + got + " fish") : fail("no luck with the fishing"); }
         switch (phase) {
             case 0 -> {
                 if (b.bag.count(ROD) > 0) { phase = 1; return R.RUN; }
@@ -75,7 +80,7 @@ final class Fish extends Task {
             }
             case 1 -> {
                 stand = spot(b, bad);
-                if (stand == null) { b.noFish = b.tick + 12000; return got > 0 ? done("caught " + got + " fish") : fail("no water to fish in"); }
+                if (stand == null) { b.noFish = b.tick + 12000; return got > 0 ? home("caught " + got + " fish") : fail("no water to fish in"); }
                 at(P.pack(stand[0], stand[1], stand[2]));
                 phase = 2; casts = 0; misses = 0;
                 b.nav.stop();

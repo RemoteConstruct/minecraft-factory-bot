@@ -248,8 +248,13 @@ final class Farm {
         private int phase, tries, x, y, z;
         private long since;
         Afresh(Brain b) { super(b, "start_afresh"); note = "starving, everything goes into the chests first"; }
+        /** Nearly dead, nearly starved, nothing in the bag that is worth a walk: waking up in bed with a full bar is ten minutes quicker than crawling home. */
+        static boolean lost(Brain b) {
+            return b.cfg.deathReset && !b.multiplayer && !b.hardcore && b.bedAt != Long.MIN_VALUE && b.home != null && b.home.dim().equals(b.me.dimension()) && !b.bedStale && b.me.food() <= 4 && b.me.health() <= 8
+                    && !b.hands.hasFood(true) && b.carried() < 4 && b.me.armor() < 6 && b.me.openSky() && b.tick - b.freshStart > 12000;
+        }
         static boolean may(Brain b) {
-            return b.cfg.deathReset && !b.multiplayer && !b.hardcore && b.bedAt != Long.MIN_VALUE && b.home != null && b.home.dim().equals(b.me.dimension()) && b.mem.info(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)).is(Cells.BED)
+            return lost(b) || b.cfg.deathReset && !b.multiplayer && !b.hardcore && b.bedAt != Long.MIN_VALUE && b.home != null && b.home.dim().equals(b.me.dimension()) && b.mem.info(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)).is(Cells.BED)
                     && b.me.food() <= 3 && !b.hands.hasFood(true) && P.dist(b.home.pos(), b.me.x(), b.me.y(), b.me.z()) < 250 && b.tick - b.freshStart > 24000;
         }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
@@ -258,7 +263,7 @@ final class Farm {
             if (b.hands.hasFood(true) || a.food() > 6) return fail("I found something to eat after all");
             if (tries > 5) return fail("it did not work out");
             switch (phase) {
-                case 0 -> { phase = 1; if (Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) > 8) b.push(new Tasks.GoHome(b), "home first"); }
+                case 0 -> { phase = lost(b) ? 2 : 1; if (phase == 1) if (Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) > 8) b.push(new Tasks.GoHome(b), "home first"); }
                 case 1 -> {
                     int left = 0;
                     for (int s = 0; s < 36; s++) if (!a.bag().get(s).empty() && !a.bag().get(s).building) left++;
@@ -284,7 +289,7 @@ final class Farm {
                     note = "up to a high place";
                     if (!a.openSky() || b.tick - since > 1600) return fail("I cannot get up high here");
                     Nav.State s = Tasks.walk(b, out, new Goal.At(x, y, z), new Nav.Style().place(true));
-                    if (s == Nav.State.ARRIVED) { b.nav.stop(); phase = 4; since = b.tick; b.leap = true; b.freshStart = b.tick; b.diary("Starving and nothing to eat anywhere. My things are in the chests, I start afresh from my bed."); }
+                    if (s == Nav.State.ARRIVED) { b.nav.stop(); phase = 4; since = b.tick; b.leap = true; b.freshStart = b.tick; b.diary("Starving and nothing to eat anywhere, and nothing worth keeping on me. I start afresh from my bed."); }
                     if (s == Nav.State.FAILED) { b.nav.stop(); tries++; }
                 }
                 default -> {

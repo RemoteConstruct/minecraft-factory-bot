@@ -157,6 +157,7 @@ public final class Brain {
     /** Set when the claim mod is there. */
     public Claims claims;
     void diary(String s) { link.diary(s); }
+    final JobLog jobs = new JobLog(this);
     // --- land of others. Walking over it is fine, everything else is not ours to do
     /** Chunks the claim map shows as somebody else's, and those where the server took back what we did: chunk to name. */
     final Map<Long, String> foreign = new HashMap<>(), barred = new HashMap<>();
@@ -220,13 +221,24 @@ public final class Brain {
     long reapedAt = -100000;
     final LongOpenHashSet been = new LongOpenHashSet();
     /** Where we died and left our things, newest last. */
-    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
+    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
     public final List<Grave> graves = new ArrayList<>();
+    /** Where I died, the best trip first: what lies there against how far it is. The newest body is often the one with a stone pickaxe on it. */
+    List<Grave> byWorth() {
+        List<Grave> l = new ArrayList<>(graves); Collections.reverse(l);
+        Map<Grave, Double> s = new IdentityHashMap<>();
+        for (Grave g : l) s.put(g, (g.value >= 0 ? g.value + 0.5 : g.worth ? 30 : 0.5) / (60 + P.dist(g.at, me.x(), me.y(), me.z())) / (1 + g.goes));
+        l.sort((p, q) -> Double.compare(s.get(q), s.get(p)));
+        return l;
+    }
+    /** What dying now would cost me: a diamond pickaxe weighs as much as two iron ones, sticks and stones nothing. */
+    double carried() { double v = 0; for (ItemView i : me.bag()) if (!i.empty()) { double p = Haul.price(i) - 50; if (p > 0) v += p * p / 100; } return v; }
+    private double lastCarried;
     /** Into bad ground for my own things: well dressed always, and with sword and shield twice, for a whole set of iron is worth more than a morning in the mine. */
     boolean dares(Grave g) { return me.armor() >= 10 || g != null && g.worth && g.goes < 3 && armed() && threats.shielded() && me.health() >= 16; }
     /** Killed by something not long ago and still with nothing on: no caves now, only my own tunnels with the end shut behind me. */
     boolean bare() { return me.armor() < 2 && !threats.shielded() && recentDeaths() > 0; }
-    int recentDeaths() { int n = 0; long now = me.gameTime(); for (Zone q : deaths) if (q.until > now + 24000) n++; return n; }
+    int recentDeaths() { int n = 0; long now = me.gameTime(); for (Zone q : deaths) if (q.until > now) n++; return n; }
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
     public boolean match(long p) {
         long now = me.gameTime(); int n = 0;
@@ -603,7 +615,7 @@ public final class Brain {
                         readZones(o, "zones", zones); readZones(o, "deaths", deaths);
                         if (o.has("farm")) { JsonObject q = o.getAsJsonObject("farm"); farm = q.get("at").getAsLong(); farmDim = q.get("dimension").getAsString(); farmed = tick; if (q.has("when")) reapedAt = q.get("when").getAsLong(); }
                         if (o.has("bed")) bedAt = o.get("bed").getAsLong();
-                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (q.has("when")) g.when = q.get("when").getAsLong(); graves.add(g); }
+                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (q.has("when")) g.when = q.get("when").getAsLong(); if (q.has("value")) g.value = q.get("value").getAsDouble(); graves.add(g); }
                         if (o.has("protected")) for (var e : o.getAsJsonObject("protected").entrySet()) { Map<Long, String> q = new HashMap<>(); for (var x : e.getValue().getAsJsonObject().entrySet()) q.put(Long.parseLong(x.getKey()), x.getValue().getAsString()); barredIn.put(e.getKey(), q); }
                         if (o.has("stations")) try { stations.fromJson(o.getAsJsonArray("stations")); } catch (RuntimeException e) { log("saved stations were not readable: " + e); }
                         if (o.has("build")) try { job = Build.Job.fromJson(o.getAsJsonObject("build")); } catch (RuntimeException e) { log("saved build was not readable: " + e); }
@@ -653,7 +665,7 @@ public final class Brain {
         if (farm != Long.MIN_VALUE) { JsonObject q = new JsonObject(); q.addProperty("at", farm); q.addProperty("dimension", farmDim); q.addProperty("when", reapedAt); o.add("farm", q); }
         if (bedAt != Long.MIN_VALUE) o.addProperty("bed", bedAt);
         if (!caves.isEmpty()) { JsonArray w = new JsonArray(); caves.forEach((p, v) -> { if (v <= tick) w.add(p); }); JsonObject q = new JsonObject(); q.addProperty("dimension", dim); q.add("at", w); o.add("caves", q); }
-        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("when", g.when); w.add(q); } o.add("graves", w); }
+        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("when", g.when); q.addProperty("value", g.value); w.add(q); } o.add("graves", w); }
         barredIn.put(dim, new HashMap<>(barred));
         JsonObject pr = new JsonObject();
         barredIn.forEach((k, v) -> { if (v.isEmpty()) return; JsonObject q = new JsonObject(); v.forEach((x, y) -> q.addProperty("" + x, y)); pr.add(k, q); });
@@ -697,7 +709,9 @@ public final class Brain {
         }
         t.because = because;
         nav.stop();
+        if (top != null && t.orderId == null && !(top instanceof PlanRun)) t.refused = jobs.tired(t);
         stack.push(t);
+        if (t.refused == null) jobs.began(t, top); else log("not again: " + t.describe() + ": " + t.refused);
     }
     void replace(Task old, Task with, String because) {
         if (stack.peek() == old) stack.pop();
@@ -762,7 +776,8 @@ public final class Brain {
         keepMine();
         if (leap) fetching = false; // meant to: there is nothing to fetch
         // two bodies can lie side by side, so the older one stays on the list too
-        if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); graves.add(g); }
+        if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
+            graves.add(g); }
         boolean own = leap;
         leap = false;
         if (cause.contains("drown") && !cause.contains(" by ") || me.eyesInWater() && me.air() <= 0) {
@@ -997,7 +1012,7 @@ public final class Brain {
             usefulNow = 0;
             for (ItemView i : me.bag()) if (!i.empty()) usefulNow += i.maxDamage > 0 && !i.id.startsWith("minecraft:wooden_") ? 2 : i.nutrition > 3 && i.count > 2 || i.id.endsWith("_ingot") || i.id.startsWith("minecraft:raw_iron") || i.id.endsWith("torch") || Names.isLog(i.id) && i.count > 5 ? 1 : 0;
         }
-        if (tick % 40 == 0 && !me.dead()) { valuables = false; for (ItemView i : me.bag()) if (!i.empty() && i.maxDamage > 0 && i.id.matches(".*(iron|diamond|netherite)_.*")) valuables = true; }
+        if (tick % 40 == 0 && !me.dead()) { lastCarried = carried(); valuables = false; for (ItemView i : me.bag()) if (!i.empty() && i.maxDamage > 0 && i.id.matches(".*(iron|diamond|netherite)_.*")) valuables = true; }
         if (tick % 10 == 0 && me.onGround() && me.hasSky() && me.openSky() && !inPit()) skyPos = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()));
         if (tick % 4 == 0) crumb();
         if (tick % 40 == 0) borders();
@@ -1285,6 +1300,7 @@ public final class Brain {
             for (int i = 1; i < give && stack.size() > 2; i++) stack.pop().pause();
             stack.peek().deadline = 0;
         }
+        jobs.tick(stack);
         int lost = barren();
         if (lost > 0) {
             Task q = stack.peek();
@@ -1298,7 +1314,8 @@ public final class Brain {
         shutIn();
         Task t = stack.peek();
         Task.R r;
-        if (tick > t.deadline) { t.note = "it took too long: " + t.describe(); r = Task.R.FAIL; }
+        if (t.refused != null) { t.note = t.refused; r = Task.R.FAIL; }
+        else if (tick > t.deadline) { t.note = "it took too long: " + t.describe(); r = Task.R.FAIL; }
         else if (++t.active > 4800 && SMALL.contains(t.name)) { t.note = "it took too long: " + t.describe() + (nav.why.isEmpty() ? "" : " (" + nav.why + ")"); event("too_long", t.note + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z())); r = Task.R.FAIL; }
         else try { r = stuck(t) ? Task.R.FAIL : t.tick(out); }
         catch (RuntimeException | StackOverflowError | LinkageError e) { log("job " + t.name + " broke: " + e + " at " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?")); t.note = "internal error: " + e; r = Task.R.FAIL; }
@@ -1312,6 +1329,7 @@ public final class Brain {
         t.pause();
         nav.stop();
         boolean ok = r == Task.R.DONE;
+        jobs.ended(t, ok ? "done" : "failed");
         if (!ok && t.name.equals("way_back")) noClimb = Math.max(noClimb, tick + 2400);
         if (t.orderId != null) {
             result(t.orderId, ok ? "done" : "failed", t.note);
@@ -1376,12 +1394,12 @@ public final class Brain {
     /** How many jobs to give up because we only walk up and down. 0 when all is well. */
     private int pacing(Task t) {
         if (tick % 10 != 0) return 0;
-        Long last = trod.put(P.pack(P.floor(me.x()), me.footY(), P.floor(me.z())), tick);
+        Long last = trod.put(P.pack(P.floor(me.x()) >> 2, me.footY() >> 2, P.floor(me.z()) >> 2), tick); // one block further to the side is nothing new
         if (tick % 1200 == 0) trod.values().removeIf(v -> tick - v > 7200);
         long sum = 0;
         for (ItemView i : me.bag()) sum = sum * 31 + (i.empty() ? 0 : i.id.hashCode() + i.count * 7L);
         if (last == null || sum != pacedSum || t.patient() || t instanceof Rise || question != null || hands.gaining() || news == 0) { if (last == null && tick - news > 200) paced = 0; news = tick; pacedSum = sum; return 0; }
-        if (tick - news < 2400) return 0;
+        if (tick - news < 1200) return 0;
         news = tick;
         return ++paced;
     }

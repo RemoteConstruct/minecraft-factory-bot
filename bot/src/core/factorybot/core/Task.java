@@ -19,6 +19,8 @@ public abstract class Task {
     int active;
     /** Slipped in between by the survival part, not asked for by the job below it: that one must not take it for its own. */
     boolean side;
+    /** Not even started, and why: this has come to nothing too often. */
+    String refused;
     /** Seen by whatever this job has started, it takes over again. */
     java.util.function.LongPredicate watch;
     Task within(int seconds) { deadline = b.tick + seconds * 20L; return this; }
