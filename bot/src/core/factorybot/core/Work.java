@@ -455,11 +455,22 @@ public final class Work {
             }
             if (tries > 5) return fail("could not put things away: " + note);
             double[] at = b.home != null && b.home.dim().equals(b.me.dimension()) ? new double[] {P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())} : new double[] {b.me.x(), b.me.y(), b.me.z()};
-            if (!here && Tasks.Surface.deep(b) && at[1] - b.me.y() > 25) here = true; // the way home is longer than it looks
+            // everything lies at home, in one place. No chests left about in the land and in the mines: the cheap things go, and when that is not enough I walk home with the lot
+            boolean base = b.home != null && b.home.dim().equals(b.me.dimension());
+            if (base) {
+                here = false;
+                if (Math.hypot(at[0] - b.me.x(), at[2] - b.me.z()) > 24 || at[1] - b.me.y() > 12) {
+                    if (!light && b.worths.known()) { light = true; b.push(new Tasks.Toss(b).cheap(24), "only the good things come along"); return R.RUN; }
+                    if (light && f >= 5) return done("left the cheap things behind");
+                    if (homed && tries > 2) return fail("I do not get home with it: " + note);
+                    homed = true; b.grant(12000); b.push(new Tasks.GoHome(b).within(900), "home with a full bag"); return R.RUN;
+                }
+            }
+            if (!here && !base && Tasks.Surface.deep(b) && at[1] - b.me.y() > 25) here = true; // the way home is longer than it looks
             double far = here ? 999 : Math.hypot(at[0] - b.me.x(), at[2] - b.me.z());
             // out here for food or a look round: a chest in the wild means walking this way twice more
             if (!here && b.home != null && far > 120 && far < 900 && !Tasks.Surface.deep(b) && !light && b.worths.known()) { light = true; b.push(new Tasks.Toss(b).cheap(32), "only the good things come along"); return R.RUN; }
-            if (light && f >= 5 && stage == 0) return done("left the cheap things behind");
+            if (light && !base && f >= 5 && stage == 0) return done("left the cheap things behind");
             Set<String> ids = new HashSet<>();
             for (int s = 0; s < 36; s++) if (!b.me.bag().get(s).empty()) ids.add(b.me.bag().get(s).id);
             if (b.chests.room(ids, b.me.dimension(), b.me.x(), b.me.y(), b.me.z(), here ? 24 : far > 90 ? 70 : 200, Set.of()) != null && stage == 0) { stage = 1; before = f; b.push(new Tasks.Deposit(b, "junk", 0, null), "storage"); return R.RUN; }
@@ -468,6 +479,12 @@ public final class Work {
             if (placed != Long.MIN_VALUE && b.chests.get(b.me.dimension(), placed) != null) placed = Long.MIN_VALUE;
             if (placed != Long.MIN_VALUE) { long p = placed; placed = Long.MIN_VALUE; b.push(new Visit(b, "looking in the new chest", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, "minecraft:chest", m); return R.DONE; }), "storage"); return R.RUN; }
             if (b.bag.count("minecraft:chest") == 0) {
+                // planks need a place to lie in: with no room at all the cheapest stack goes first
+                if (f < 2 && !squeezed) {
+                    squeezed = true; String low = null; double lp = 1e9;
+                    for (int s = 0; s < 36; s++) { ItemView v = b.me.bag().get(s); if (v.empty() || v.maxDamage > 0 || v.nutrition > 0 || Names.isLog(v.id) || v.id.endsWith("_planks") || b.wanted(v.id)) continue; double p = b.worths.price(v); if (p < lp) { lp = p; low = v.id; } }
+                    if (low != null) { b.push(new Tasks.Toss(b).only(Set.of(low)), "room to make a chest"); return R.RUN; }
+                }
                 // wood for one in the bag: made right here, no walk for it
                 boolean own = b.bag.count(i -> i.id.endsWith("_planks")) >= 8 || b.bag.count(i -> Names.isLog(i.id)) >= 2;
                 // no wood down here: the cheap things go, and if that is not enough the bag goes home. Nobody climbs out for a tree to make a chest for the mine
@@ -488,7 +505,7 @@ public final class Work {
             return R.RUN;
         }
         private int stage, before;
-        private boolean tossed, light, through, homed;
+        private boolean tossed, light, through, homed, squeezed;
     }
 
     /** The chests at home fill up with things nobody will ever want: out with them, a bag at a time. */

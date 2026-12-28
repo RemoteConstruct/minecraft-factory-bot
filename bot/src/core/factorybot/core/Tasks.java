@@ -2826,7 +2826,7 @@ public final class Tasks {
             return R.RUN;
         }
         private int waits, moves, tops, lacks;
-        private boolean madeTable, toppedUp;
+        private boolean madeTable, toppedUp, searched;
         private int maxStack(String id) { for (ItemView i : b.me.bag()) if (i.id.equals(id)) return i.max; return 64; }
         void unreachable(String why) { b.avoid.put(box, b.tick + 1200); err = "table: " + why; }
         public void pause() { super.pause(); phase = 0; }
@@ -2860,6 +2860,7 @@ public final class Tasks {
             }
             long t = placed != Long.MIN_VALUE ? placed : station(b, Cells.WORKBENCH, 48);
             if (t != Long.MIN_VALUE) { begin(t); return R.RUN; }
+            if (!searched) { searched = true; if (!Tables.known(b).isEmpty()) return R.RUN; }
             if (b.bag.count("minecraft:crafting_table") == 0) {
                 if (depth > 2) return fail("no crafting table");
                 madeTable = true;

@@ -1296,8 +1296,9 @@ public final class Survival {
         if (!below && b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && (lastBagFull == 0 || b.tick - lastBagFull > 6000)) {
             lastBagFull = b.tick;
             b.event("bag_full", "my bag is full");
-            if (Tasks.Surface.deep(b) && b.hasTask("gather") && !b.hasTask("stow") && (b.bag.count("minecraft:chest") > 0 || b.bag.count(i -> Names.isLog(i.id)) >= 2 || b.bag.count(i -> i.id.endsWith("_planks")) >= 8)) { b.push(new Work.Stow(b).here(), "a chest down here saves the way up"); return; }
+            if (!homeHere && Tasks.Surface.deep(b) && b.hasTask("gather") && !b.hasTask("stow") && (b.bag.count("minecraft:chest") > 0 || b.bag.count(i -> Names.isLog(i.id)) >= 2 || b.bag.count(i -> i.id.endsWith("_planks")) >= 8)) { b.push(new Work.Stow(b).here(), "a chest down here saves the way up"); return; }
             if (b.cfg.autoHome && homeHere && b.chests.hasSpaceNear(b.home.pos(), b.cfg.homeRadius, a.dimension())) { b.push(new Tasks.Deposit(b, "junk", 0, null), "bag is full"); return; }
+            if (b.cfg.autoHome && homeHere && !b.hasTask("stow")) { b.push(new Work.Stow(b), "home with a full bag"); return; }
         }
         if ((Work.Cook.raw(b) > 3 || Work.Cook.raw(b) > 0 && a.food() < 15) && (lastCook == 0 || b.tick - lastCook > 1200) && !b.hasTask("hunt") && !b.hasTask("cook") && !b.hasTask("forage") && !b.hasTask("food") && !b.hasTask("get") && !b.hasTask("shelter") && !b.hasTask("sleep")
                 && (!a.hasSky() || a.dayTime() < 12000 || !a.openSky()) && Work.Cook.can(b)) { lastCook = b.tick; b.push(new Work.Cook(b), "raw meat in the bag"); return; }

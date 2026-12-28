@@ -179,7 +179,9 @@ final class Eyes implements WorldEye {
         if (b instanceof StemBlock || b instanceof AttachedStemBlock) f |= Cells.CROP;
         if (id.equals("sweet_berry_bush") && (text.contains("age=2") || text.contains("age=3"))) f |= Cells.RIPE;
         if (b instanceof BedBlock) f |= Cells.BED;
-        if (b instanceof CraftingTableBlock && id.endsWith("crafting_table")) f |= Cells.WORKBENCH;
+        // the Visual Workbench mod puts a block of its own in the place of every crafting table
+        boolean visual = ns.equals("visualworkbench");
+        if ((b instanceof CraftingTableBlock || visual) && id.endsWith("crafting_table")) f |= Cells.WORKBENCH;
         if (id.equals("furnace") && ns.equals("minecraft")) f |= Cells.FURNACE;
         if (s.canBeReplaced()) f |= Cells.REPLACEABLE;
         if (s.getLightEmission() > 0) f |= Cells.LIGHT;
@@ -191,7 +193,7 @@ final class Eyes implements WorldEye {
         // walking into a portal by accident would be a nasty surprise
         if (id.endsWith("_portal")) f |= Cells.HURT;
         if (id.endsWith("pointed_dripstone") && text.contains("vertical_direction=up")) f |= Cells.HURT; // every hop on a spike costs health
-        if (be && (f & (Cells.CONTAINER | Cells.FURNACE | Cells.BED | Cells.SPAWNER)) == 0 || ns.startsWith("create") && !id.endsWith("_ore") && !Names.natural(key.toString())) f |= Cells.MACHINE;
+        if (be && !visual && (f & (Cells.CONTAINER | Cells.FURNACE | Cells.BED | Cells.SPAWNER)) == 0 || ns.startsWith("create") && !id.endsWith("_ore") && !Names.natural(key.toString())) f |= Cells.MACHINE;
         String tool = s.is(BlockTags.MINEABLE_WITH_PICKAXE) ? "pickaxe" : s.is(BlockTags.MINEABLE_WITH_AXE) ? "axe" : s.is(BlockTags.MINEABLE_WITH_SHOVEL) ? "shovel" : s.is(BlockTags.MINEABLE_WITH_HOE) ? "hoe" : "";
         return new Cells.Info(text, f, h, s.getDestroySpeed(g, at), tool, s.requiresCorrectToolForDrops());
     }
