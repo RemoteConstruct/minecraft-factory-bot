@@ -198,6 +198,16 @@ public final class Survival {
             case FIGHT -> { return den(out) || fight(out); }
             default -> { corneredSince = 0; fleeSince = 0; }
         }
+        // on the run home and nobody in sight for a moment: that is no time to stand and eat. On, until they are really far behind
+        if (b.tick - homeRun < 400 && a.health() <= 10 && a.food() > 6 && b.home != null && b.home.dim().equals(a.dimension()) && a.menu() == null && Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) > 16) {
+            boolean behind = false;
+            for (Sighting q : b.vision.sightings.values()) behind |= q.hostile && !Threats.kind(q).neutral() && b.tick - q.seenTick < 240 && q.dist(a.x(), a.y(), a.z()) < 40;
+            if (behind) {
+                homeRun = b.tick;
+                if (!b.hasTask("go_home") && a.onGround()) { b.nav.stop(); lastHome = b.tick; b.push(new Tasks.GoHome(b), "straight home"); }
+                return false;
+            }
+        }
         if (eat(out)) return true;
         // badly hurt with monsters about, or in the dark: out of sight first, then heal, then on with the job
         boolean dusk = a.hasSky() && a.dayTime() > 12700 && a.dayTime() < 23000;

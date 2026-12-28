@@ -891,6 +891,14 @@ public final class AllTests {
             for (int t = 0; t < 900 && !s.dead; t++) { s.run(1); best = Math.min(best, Math.hypot(s.x - hx, s.z - hz)); }
             if (s.dead) dead++; if (best < 45) near++; }
             System.out.println("   home run: " + near + " of 10 got near home, " + dead + " dead"); check(near >= 7 && dead <= 2, near + " near, " + dead + " dead"); });
+        TESTS.put("safe: badly hurt among many, straight home, bread in the bag", () -> { int near = 0, dead = 0; for (int k = 0; k < 10; k++) { Sim s = sim(); s.food = 16; s.give("minecraft:cobblestone", 20);
+            go(s, cfg(), "goto 90 64 0"); s.brain.setHome(); double hx = s.x, hz = s.z;
+            for (int t = 0; t < 3000 && s.x < 84; t++) s.run(1);
+            double x0 = s.x; s.health = 3; s.give("minecraft:bread", 8); for (int i = 0; i < 5; i++) s.mob(i == 2 ? "minecraft:spider" : "minecraft:zombie", x0 + 9 + i % 3, 64, s.z - 6 + 3 * i);
+            s.brain.order(chat("goto 200 64 0")); double best = 999;
+            for (int t = 0; t < 900 && !s.dead; t++) { s.run(1); best = Math.min(best, Math.hypot(s.x - hx, s.z - hz)); }
+            if (s.dead) dead++; if (best < 45) near++; }
+            System.out.println("   home run: " + near + " of 10 got near home, " + dead + " dead"); check(near >= 7 && dead <= 2, near + " near, " + dead + " dead"); });
         TESTS.put("safe: avoids a zombie crowd", () -> { Sim s = sim(); for (int i = 0; i < 6; i++) s.mob("minecraft:zombie", 16 + i % 3, 64, i - 3); go(s, cfg(), "goto 40 64 0"); s.run(900); check(!s.dead, "died " + where(s)); check(s.health > 8, "hurt " + where(s)); info = "health left " + s.health + ", now " + Math.round(s.x) + " " + Math.round(s.z); });
         TESTS.put("safe: unarmed meets a creeper", () -> { for (int k = 0; k < 6; k++) { Sim s = sim(); s.mob("minecraft:creeper", 13, 64, k - 3); go(s, cfg(), "goto 26 64 0"); s.run(800); check(!s.dead && s.health > 8, "blown up, run " + k + " " + where(s)); info += (int) s.health + " "; } });
         TESTS.put("safe: a lone creeper and a sword, no armour", () -> { int won = 0, dead = 0; for (int k = 0; k < 16; k++) { Sim s = sim(); s.give(k % 2 == 0 ? "minecraft:stone_sword" : "minecraft:iron_sword", 1); s.mob("minecraft:creeper", 13, 64, k - 8); go(s, cfg(), "goto 26 64 0"); s.run(900); if (s.dead) dead++; else if (s.mobs.isEmpty()) won++; info += (int) s.health + " "; } info += "won " + won + " dead " + dead; check(dead == 0, info); });
