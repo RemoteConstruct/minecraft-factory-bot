@@ -219,6 +219,7 @@ public final class Brain {
     double heading;
     /** Game time of the last look after the field: wheat grows on while the game is closed for the bot, so its own clock will not do. */
     long reapedAt = -100000;
+    final List<int[]> dryWater = new ArrayList<>(), lowGround = new ArrayList<>();
     final LongOpenHashSet been = new LongOpenHashSet();
     /** Where we died and left our things, newest last. */
     public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
@@ -578,7 +579,7 @@ public final class Brain {
         store = dir == null ? null : new MemStore(dir.resolve(dimension.replaceAll("[^A-Za-z0-9_.-]", "_")), mem, io);
         if (store != null) store.loadNotable();
         vision.sightings.clear();
-        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); fell.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
+        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); dryWater.clear(); lowGround.clear(); fell.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
         been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); herds.clear(); caves.clear(); zones.clear(); deaths.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();

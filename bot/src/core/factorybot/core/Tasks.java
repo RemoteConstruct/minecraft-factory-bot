@@ -729,13 +729,17 @@ public final class Tasks {
         private int top, tries, legs, cut;
         private boolean there;
         private long work, wait;
-        public Kelp(Brain b, int n) { super(b, "gather"); this.n = n; had = b.bag.count("minecraft:kelp"); note = "kelp"; }
+        public Kelp(Brain b, int n) { super(b, "gather"); this.n = n; had = b.bag.count("minecraft:kelp"); note = "kelp"; dry = b.dryWater; been = b.lowGround; }
+        String wish() { return "kelp"; }
+        /** A sea goes on: a pond or a river ends a few steps further. */
+        private boolean wide(double x, double z) { int n = 0; for (int k = 0; k < 8; k++) if (b.chart.land(x + Math.cos(k * Math.PI / 4) * 36, z + Math.sin(k * Math.PI / 4) * 36) < 0.35) n++; return n >= 3; }
         private static boolean kelp(Cells.Info i) { return i.id.equals("minecraft:kelp") || i.id.equals("minecraft:kelp_plant"); }
         private double course, fromX, fromZ;
         private int dive, noDive;
         private long diveAt;
         boolean diving() { return dive == 1; }
-        private final List<int[]> dry = new ArrayList<>(), been = new ArrayList<>();
+        /** Water and low ground I have looked at already, on this try or an earlier one: the same lake does not grow kelp the second time. */
+        private final List<int[]> dry, been;
         /** The nearest wide water the map shows where I have not looked yet. */
         private int[] sea() {
             if (!b.chart.ready()) return null;
@@ -745,7 +749,7 @@ public final class Tasks {
                 if (r >= bd || b.chart.land(x, z) > 0.25) continue;
                 boolean seen = false;
                 for (int[] d : dry) seen |= Math.hypot(d[0] - x, d[1] - z) < 40;
-                if (!seen) { bd = r; best = new int[] {P.floor(x), P.floor(z)}; }
+                if (!seen && wide(x, z)) { bd = r; best = new int[] {P.floor(x), P.floor(z)}; }
             }
             return best;
         }
@@ -774,7 +778,14 @@ public final class Tasks {
                     // kelp is a thing of the sea, and the sea can be far: one long trip the same way, not circles round the house
                     if (Surface.deep(b)) { b.push(new Surface(b), "kelp grows out in the open"); return R.RUN; }
                     if (++legs > 34) return fail("I found no kelp that reaches near the surface");
-                    if (legs == 1) course = b.heading;
+                    if (legs == 1) {
+                        // out into country I have not seen: away from the middle of everything I have looked at for this so far
+                        course = b.heading;
+                        double mx = 0, mz = 0; int n = 0;
+                        for (List<int[]> l : List.of(dry, been)) for (int[] d : l) { mx += d[0]; mz += d[1]; n++; }
+                        if (n > 2 && Math.hypot(mx / n - b.me.x(), mz / n - b.me.z()) > 20) course = Math.toDegrees(Math.atan2(mx / n - b.me.x(), b.me.z() - mz / n));
+                        else if (n > 2) course = b.rnd.nextInt(360);
+                    }
                     if (legs > 1 && legs % 4 == 1) { if (Math.hypot(b.me.x() - fromX, b.me.z() - fromZ) < 110) course += 100; }
                     if (legs % 4 == 1) { fromX = b.me.x(); fromZ = b.me.z(); }
                     int[] sea = sea();
