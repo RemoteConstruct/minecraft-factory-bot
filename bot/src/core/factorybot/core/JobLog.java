@@ -25,6 +25,18 @@ final class JobLog {
     /** Little jobs at one exact spot: how often failed running, and when last. */
     private final Map<String, long[]> spots = new HashMap<>();
     private static String spot(Task t) { return t.name + " " + P.floor(t.target[0]) + " " + P.floor(t.target[1]) + " " + P.floor(t.target[2]); }
+    /** Five times running the same thing for nothing is a fault, whatever the thing is: then it is left alone for a while, longer each time, and said aloud. */
+    private static final int TOO_OFTEN = 5;
+    private static final class Streak { int n, bans; long last, until; String why = ""; }
+    private final Map<String, Streak> streaks = new HashMap<>();
+    int repeats;
+    /** What counts as the same thing: a block at its exact spot, a way down from where it started, all else by its wish. */
+    private String same(Task t) {
+        if (t.target != null && Set.of("mine", "place", "use").contains(t.name)) return spot(t);
+        if (Set.of("stairs", "rise", "pokes", "descend", "break_out").contains(t.name)) return key(t) + " from " + (P.floor(b.me.x()) >> 2) + " " + (P.floor(b.me.y()) >> 2) + " " + (P.floor(b.me.z()) >> 2);
+        return key(t);
+    }
+    private final Map<Task, String> sames = new IdentityHashMap<>();
     JobLog(Brain b) { this.b = b; }
 
     /** The same wish has the same name however far it has got: "gather: 5/24 raw_iron" and "gather: 1/24 raw_iron" are one. */
@@ -49,7 +61,7 @@ final class JobLog {
     void began(Task t, Task under) {
         Entry e = all.computeIfAbsent(key(t), Entry::new);
         e.starts++;
-        open.put(t, new Open(e, b.tick, b.carried()));
+        open.put(t, new Open(e, b.tick, b.carried())); sames.put(t, same(t)); if (sames.size() > 300) sames.clear();
         if (under != null && t.side) cut.merge(under.name + " by " + t.name, 1, Integer::sum);
         line(t.side ? "cuts_in" : "starts", t, ",\"for\":" + q(under == null ? "" : under.name) + ",\"because\":" + q(t.because));
     }
@@ -62,6 +74,21 @@ final class JobLog {
         if (t.target != null && t.refused == null) { if (how.equals("done")) spots.remove(spot(t)); else if (how.equals("failed")) { long[] s = spots.computeIfAbsent(spot(t), k -> new long[2]); s[0]++; s[1] = b.tick; if (spots.size() > 800) spots.values().removeIf(v -> b.tick - v[1] > 6000); } }
         double gain = b.carried() - o.had;
         e.ticks += took; e.gain += gain;
+        String it = sames.remove(t);
+        if (it != null && !how.equals("dropped") && t.refused == null && !b.me.dead() && !LITTLE.contains(t.name) && !t.name.equals("plan") && !t.name.equals("collect")) {
+            boolean nothing = how.equals("failed") ? gain <= 0 && !t.note.contains("full") : BIG.contains(t.name) && !t.name.equals("goto") && !t.name.equals("look_around") && gain <= 0 && took <= 100;
+            if (!nothing) streaks.remove(it);
+            else {
+                Streak s = streaks.computeIfAbsent(it, k -> new Streak());
+                if (b.tick - s.last > 12000) s.n = 0;
+                s.n++; s.last = b.tick; s.why = plain(t.note);
+                if (s.n >= TOO_OFTEN) {
+                    long rest = 2400L << Math.min(4, s.bans++); s.until = b.tick + rest; s.n = TOO_OFTEN - 2; repeats++;
+                    b.log("REPEAT " + repeats + ": " + it + ", " + TOO_OFTEN + " times running for nothing (" + s.why + "). Left alone for " + rest / 1200 + " minutes");
+                }
+                if (streaks.size() > 1000) streaks.values().removeIf(v -> b.tick - v.last > 24000);
+            }
+        }
         if (how.equals("done")) { if (gain > 0 || took > 100 || !BIG.contains(t.name) || t.name.equals("goto") || t.name.equals("look_around")) e.done++; else e.idle++; if (took > 100 || gain > 0) e.misses.clear(); }
         else {
             if (how.equals("failed")) e.fails++; else e.cuts++;
@@ -75,6 +102,8 @@ final class JobLog {
     private static final Set<String> BIG = Set.of("gather", "recover_items", "descend", "explore", "hunt", "forage", "fish", "goto", "loot", "withdraw", "fetch", "into_cave", "farm", "kelp", "look_around");
     private static final Set<String> LITTLE = Set.of("shelter", "sleep", "wear", "tidy", "torch", "surface");
     String tired(Task t) {
+        Streak k = streaks.get(same(t));
+        if (k != null && b.tick < k.until) return "five times running for nothing (" + k.why + "), not now";
         Entry e = all.get(key(t));
         if (e == null) return null;
         // asked for thirty times in a minute and never got: two jobs that call each other round and round
@@ -85,7 +114,7 @@ final class JobLog {
         if (!BIG.contains(t.name)) {
             // a little job at one spot that failed six times running is not going to work now
             long[] s = t.target == null || !Set.of("mine", "place", "use").contains(t.name) ? null : spots.get(spot(t));
-            return s == null || LITTLE.contains(t.name) || s[0] < 6 || b.tick - s[1] > 6000 ? null : "that failed six times running at this spot";
+            return s == null || LITTLE.contains(t.name) || s[0] < 5 || b.tick - s[1] > 6000 ? null : "that failed five times running at this spot";
         }
         e.misses.removeIf(m -> b.tick - m > DAY / 2);
         if (e.misses.size() < 3 || b.tick - e.lastFail > 6000) return null;
