@@ -254,7 +254,8 @@
     "real_1x": 0.3,
     "real_3_8x": 0.1,
     "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
-   }
+   },
+   "minutes": 12
   },
   {
    "id": "farm1",
@@ -945,17 +946,39 @@
    "needs": [],
    "do": [
     {
-     "get": "minecraft:netherrack",
-     "count": 64
-    },
-    {
      "get": "minecraft:quartz",
      "count": 48
     },
     {
+     "get": "minecraft:netherrack",
+     "count": 64
+    },
+    {
      "get": "minecraft:soul_sand",
      "count": 8
-    },
+    }
+   ],
+   "danger": "high",
+   "after": [
+    "portal"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 1.2,
+    "game": 2.4,
+    "game_high": 5.5,
+    "real_1x": 2.4,
+    "real_3_8x": 0.6,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "nether_extras",
+   "phase": 2,
+   "title": "Second look round the Nether",
+   "why": "Things for later that only grow in some parts of the Nether. Nothing here is worth a long search now",
+   "needs": [],
+   "do": [
     {
      "get": "minecraft:glowstone_dust",
      "count": 32
@@ -986,7 +1009,7 @@
    ],
    "danger": "high",
    "after": [
-    "portal"
+    "nether_mine"
    ],
    "status": "ready",
    "hours": {
@@ -996,7 +1019,8 @@
     "real_1x": 2.4,
     "real_3_8x": 0.6,
     "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
-   }
+   },
+   "minutes": 20
   },
   {
    "id": "blaze",

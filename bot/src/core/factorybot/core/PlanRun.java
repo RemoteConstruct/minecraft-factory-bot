@@ -132,6 +132,12 @@ public final class PlanRun extends Task {
         String id = step.id, why = childNote;
         int n = plan.fails.merge(id, 1, Integer::sum);
         reason.put(id, why);
+        if (step.minutes > 0) {
+            // what I have of it so far lies in a chest, and what I meet on the way I pick up
+            b.event("note", step.title + " takes too long for what it is worth, on with the plan. " + why);
+            later.put(id, b.tick + 30000L); step = null; b.save();
+            return R.RUN;
+        }
         b.event("plan_trouble", step.title + ", try " + n + ": " + why);
         diary("Trouble with " + step.title + " (try " + n + "): " + why);
         String wish = b.wishList();
@@ -247,7 +253,7 @@ public final class PlanRun extends Task {
                 if (!there.equals(b.me.dimension())) { group = 0; return travel(there); }
                 // what lies in another dimension's chests counts for the step, not for the shopping
                 m.replaceAll((id, n) -> Math.max(1, n - (total(id) - b.owned(true).getOrDefault(id, 0))));
-                return new Work.Get(b, m, false);
+                { Work.Get g = new Work.Get(b, m, false); if (step.minutes > 0) g.within(step.minutes * 60); return g; }
             }
             case "order" -> { return order(a); }
             case "place_storage" -> { return home(new Work.Storage(b, a.count)); }

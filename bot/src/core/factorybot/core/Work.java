@@ -1074,7 +1074,7 @@ public final class Work {
                 if (spot == Long.MIN_VALUE) {
                     if (++tries > (deep > 0 ? 4 : 8)) return fail("I have not found any " + what);
                     // hardly any lava lies about up here; below y -54 every cave is full of it, and there is other work down there
-                    if (flag == Cells.LAVA && b.me.dimension().equals("minecraft:overworld") && tries > 1 && deep < 1 && b.recipes != null) {
+                    if (flag == Cells.LAVA && b.me.dimension().equals("minecraft:overworld") && tries > 1 && deep < 3 && b.recipes != null) {
                         deep++;
                         watch = p -> src.test(b.mem.info(P.x(p), P.y(p), P.z(p))) && b.mem.info(P.x(p), P.y(p) + 1, P.z(p)).is(Cells.AIR);
                         b.grant(9000);

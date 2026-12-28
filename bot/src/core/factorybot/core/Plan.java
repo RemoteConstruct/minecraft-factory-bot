@@ -10,6 +10,8 @@ public final class Plan {
     public static final class Act { public String kind = "", what = "", room = "", text = ""; public int count = 1, up; public final Map<String, String> args = new TreeMap<>(); public String toString() { return kind + (what.isEmpty() ? "" : " " + (count > 1 ? count + " " : "") + what); } }
     public static final class Step {
         public String id = "", title = "", why = "", ask = "", status = "ready", module = "", other = "";
+        /** Nice to have: no longer than this at a time, then the plan goes on and comes back to it later. */
+        public int minutes;
         public int phase;
         public boolean high, medium;
         public final List<String> after = new ArrayList<>();
@@ -47,6 +49,7 @@ public final class Plan {
                 if (!s.id.matches("[A-Za-z0-9_.\\-]{1,64}")) throw new IllegalArgumentException("odd id");
                 s.title = str(o, "title"); s.why = str(o, "why"); s.status = str(o, "status"); s.other = str(o, "alternatives");
                 String a = str(o, "ask"); s.ask = a.equals("false") || a.equals("None") ? "" : a.equals("true") ? s.title + "?" : a;
+                if (o.has("minutes")) s.minutes = Math.max(1, o.get("minutes").getAsInt());
                 s.high = str(o, "danger").equals("high"); s.medium = str(o, "danger").equals("medium");
                 if (o.has("phase")) s.phase = o.get("phase").getAsInt();
                 if (o.has("after") && o.get("after").isJsonArray()) for (JsonElement x : o.getAsJsonArray("after")) s.after.add(x.getAsString());

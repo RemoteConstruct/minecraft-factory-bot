@@ -475,7 +475,7 @@ public final class Build extends Task {
         }), "for the build");
         return R.RUN;
     }
-    private boolean pressed;
+    private boolean pressed; private int fetchedAt;
     /** Null = carry on waiting. */
     private R react(Cannon.Status s) {
         childOk = true;
@@ -492,15 +492,18 @@ public final class Build extends Task {
                 String id = powder ? POWDER : s.missing();
                 if (stock(true).getOrDefault(id, 0) > 0) { urgent = id; phase = 0; chestAt = 0; go(Stage.FEED); return R.RUN; }
                 // used up on the way, or never counted: go and get it as at the start
+                if (s.placed() > fetchedAt) { fetchedAt = s.placed(); fetched.clear(); }
                 if (b.cfg.autoGather && b.recipes != null && !job.anyway && fetched.merge(id, 1, Integer::sum) <= 3) {
-                    int n = Math.max(Math.max(1, s.missingCount()), left().getOrDefault(id, 1));
+                    // what I put in there is not what lies there now, so count what the rest of the building takes, not one piece at a time
+                    int rest = powder ? 1 : (int) Math.ceil(need.getOrDefault(id, 1) * (1 - s.placed() / (double) Math.max(1, Math.max(s.total(), schem.solid()))));
+                    int n = Math.max(Math.max(1, s.missingCount()), Math.max(rest, left().getOrDefault(id, 1)));
                     b.event("build_missing", n + " " + id + ", the cannon ran out. Getting it");
                     b.push(new Work.Get(b, new TreeMap<>(Map.of(id, n + b.owned(true).getOrDefault(id, 0))), false).within(3600), "the cannon ran out");
                     return R.RUN;
                 }
                 if (!told.equals(id)) { told = id; b.event("build_waiting", "the cannon needs " + Math.max(1, s.missingCount()) + " " + id + " and I have none"); b.say.accept("The cannon needs " + id + " and I have none. I will wait."); }
                 next = b.tick + 400;
-                if (since + 36000 < b.tick) return halted("waited 30 minutes for " + id);
+                if (since + 6000 < b.tick) return halted("waited five minutes for " + id);
                 return null;
             }
             default -> {

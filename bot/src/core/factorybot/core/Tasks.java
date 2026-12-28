@@ -866,6 +866,7 @@ public final class Tasks {
         }
     }
     public static final class Gather extends Task {
+        private int emptied;
         final Names.Want want;
         final int n;
         private final int had;
@@ -1152,6 +1153,7 @@ public final class Tasks {
             // nor is it worth walking half round the world
             if (g >= enough && g < n && b.tick % 20 == 0 && !inTree() && mining == Long.MIN_VALUE && want.ore && targets.isEmpty() && b.home != null && b.home.dim().equals(b.me.dimension())
                     && (Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) > 130 || b.tick - startTick > 9000 && g >= enough + 6) && find().isEmpty()) return done("got " + g + " " + want.word + ", that will do, home is far");
+            if (b.bag.free() == 0 && emptied < 2 && b.worths.known() && !inTree()) { emptied++; b.push(new Toss(b).cheap(Math.min(16, b.worths.value(want.word, Math.min(64, n)))), "room for " + want.word); return R.RUN; }
             if (b.bag.free() == 0) return fail("bag is full, got " + g + "/" + n + " " + want.word);
             if (mining != Long.MIN_VALUE) {
                 int x = P.x(mining), y = P.y(mining), z = P.z(mining);
@@ -2454,6 +2456,13 @@ public final class Tasks {
         private final Long fixed;
         private long next;
         private Split split;
+        private int room;
+        /** The stack in the bag that is worth least, and less than what I came for; or -1. */
+        private int low() {
+            int low = -1; double lp = b.worths.value(id, Math.min(left, 64));
+            for (int s = 0; s < 36; s++) { ItemView v = b.me.bag().get(s); if (v.empty() || v.id.equals(id) || v.maxDamage > 0 || v.nutrition > 0 || b.wanted(v.id)) continue; double p = b.worths.price(v); if (p < lp) { lp = p; low = s; } }
+            return low;
+        }
         /** Leave this container alone. */
         Withdraw not(long pos) { if (pos != Long.MIN_VALUE) skip.add(pos); return this; }
         public Withdraw(Brain b, String id, int n, Long pos) { super(b, "withdraw"); this.id = id; this.n = left = Math.max(1, n); fixed = pos; note = n + " " + id; }
@@ -2463,6 +2472,12 @@ public final class Tasks {
             next = b.tick + 3 + b.rnd.nextInt(4);
             int slot = -1;
             for (int i = 0; i < m.own; i++) if (m.slots.get(i).id.equals(id) && !m.slots.get(i).empty() && (slot < 0 || m.slots.get(i).count > m.slots.get(slot).count)) slot = i;
+            if (slot >= 0 && left > 0 && b.bag.free() == 0 && room < 4) {
+                // no room for it: the cheapest thing I carry goes in there instead, that is what a chest is for
+                int low = low(), empty = 0;
+                for (int i = 0; i < m.own; i++) if (m.slots.get(i).empty()) empty++;
+                if (low >= 0) { room++; if (empty > 0) b.me.click(m.mine[low], 0, Avatar.Click.QUICK); else b.me.click(m.mine[low], 1, Avatar.Click.THROW); return R.RUN; }
+            }
             if (slot < 0 || left <= 0 || b.bag.free() == 0 || ++stall > 40) {
                 b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, m);
                 if (left > 0) skip.add(box);
@@ -2497,7 +2512,7 @@ public final class Tasks {
             if (box != Long.MIN_VALUE && b.tick % 40 == 0 && near(box)) return R.RUN;
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }
             if (left <= 0) return done("took " + n + " " + id);
-            if (b.bag.free() == 0) return fail("bag is full");
+            if (b.bag.free() == 0 && (room >= 4 || low() < 0)) return fail("bag is full");
             if (fixed != null) { if (skip.contains(fixed)) return fail("could not get " + left + " more " + id + " from there"); begin(fixed); return R.RUN; }
             Chests.Rec c = b.chests.with(id, b.me.dimension(), b.me.x(), b.me.y(), b.me.z(), skip);
             if (c == null && left <= more) return done("took " + (n + more - left) + " " + id);
