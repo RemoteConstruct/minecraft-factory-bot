@@ -118,7 +118,6 @@ f82a19b725c2751576aa2d5fe9086eab6aab4ff7 friendsandfoes-neoforge-5.0.5+mc1.21.1.
 f0d48143cc80918cf632a4c14c3ca3e974ed0457 ftb-chunks-neoforge-2101.1.24.jar
 e5f24391a447754dbc6d37d866981f47d67bb664 ftb-library-neoforge-2101.1.40.jar
 9c831fbbbccf2178827c3ccf278b2f2a0ce57306 ftb-teams-neoforge-2101.1.12.jar
-bf8807f5846b22da8f15562923a5f33fac82e42a ftbchunksaerospace-1.0.1.jar
 e37c8d80d6be8f90bf18ba58301261f6ff6efeae insanelib-2.5.3.1.jar
 1c1cca4888ca30e12e6dee53f466ffa8af4ab796 interiors-0.6.1 v3.jar
 c3f385775d02dba99fb3f091337a0a18300c8877 ipla-mc1.21.1-neoforge-6.5.1.jar
