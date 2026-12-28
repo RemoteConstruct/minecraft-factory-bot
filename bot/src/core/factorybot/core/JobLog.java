@@ -9,7 +9,7 @@ import java.util.*;
 final class JobLog {
     private static final int DAY = 24000;
     static final class Entry {
-        final String key; int starts, done, fails, cuts; long ticks, lastFail = -999999; double gain;
+        final String key; int starts, done, idle, fails, cuts; long ticks, lastFail = -999999; double gain;
         /** The last few tries that came to nothing, by the clock. */
         final Deque<Long> misses = new ArrayDeque<>(), calls = new ArrayDeque<>(); int doneThen; long banUntil;
         final Map<String, Integer> why = new HashMap<>();
@@ -62,7 +62,7 @@ final class JobLog {
         if (t.target != null && t.refused == null) { if (how.equals("done")) spots.remove(spot(t)); else if (how.equals("failed")) { long[] s = spots.computeIfAbsent(spot(t), k -> new long[2]); s[0]++; s[1] = b.tick; if (spots.size() > 800) spots.values().removeIf(v -> b.tick - v[1] > 6000); } }
         double gain = b.carried() - o.had;
         e.ticks += took; e.gain += gain;
-        if (how.equals("done")) { e.done++; if (took > 100 || gain > 0) e.misses.clear(); }
+        if (how.equals("done")) { if (gain > 0 || took > 100 || !BIG.contains(t.name) || t.name.equals("goto") || t.name.equals("look_around")) e.done++; else e.idle++; if (took > 100 || gain > 0) e.misses.clear(); }
         else {
             if (how.equals("failed")) e.fails++; else e.cuts++;
             e.lastFail = b.tick; e.why.merge(how.equals("failed") ? plain(t.note) : "dropped", 1, Integer::sum);

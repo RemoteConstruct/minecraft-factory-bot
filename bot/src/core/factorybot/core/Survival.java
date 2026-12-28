@@ -1271,7 +1271,9 @@ public final class Survival {
                 && (!a.hasSky() || a.dayTime() < 12000 || !a.openSky()) && Work.Cook.can(b)) { lastCook = b.tick; b.push(new Work.Cook(b), "raw meat in the bag"); return; }
         // an animal right here and little to eat in the bag: that saves a long search later
         // deep down with nothing to dig with and nothing to make it from: up the way I came, whatever I was sent for. Bare hands take ten times as long and stone gives nothing
-        if (b.tick > emptyAt && PlanRun.stranded(b) && a.onGround() && b.threats.nearest() > 8 && a.menu() == null && !b.hasTask("surface") && !b.hasTask("way_back") && !b.hasTask("recover_items")) {
+        // the same in the Nether: no search for strange wood there, home through the portal is quicker
+        boolean abroad = a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension()) && b.home != null && !b.hasTask("travel") && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent() && i.left() > 4) == 0;
+        if (b.tick > emptyAt && (abroad || PlanRun.stranded(b)) && a.onGround() && b.threats.nearest() > 8 && a.menu() == null && !b.hasTask("surface") && !b.hasTask("way_back") && !b.hasTask("recover_items")) {
             boolean stone = b.bag.count(i -> i.id.matches("minecraft:(cobblestone|cobbled_deepslate|blackstone|iron_ingot)")) >= 3;
             int wood = b.bag.count(i -> i.id.endsWith("_planks")) + 4 * b.bag.count(i -> Names.isLog(i.id));
             boolean table = b.bag.count("minecraft:crafting_table") > 0 || wood >= 4 || Tasks.station(b, Cells.WORKBENCH, 12) != Long.MIN_VALUE, sticks = b.bag.count("minecraft:stick") >= 2 || wood >= 6;
@@ -1279,7 +1281,8 @@ public final class Survival {
                 emptyAt = b.tick + 1500;
                 b.event("note", "no pickaxe and nothing to make one from: up again");
                 b.grant(6000);
-                b.push(new Tasks.Surface(b).within(300), "no pickaxe");
+                if (abroad) b.push(new Gate.Go(b, "minecraft:overworld").within(600), "no pickaxe");
+                else b.push(new Tasks.Surface(b).within(300), "no pickaxe");
                 return;
             }
         }
