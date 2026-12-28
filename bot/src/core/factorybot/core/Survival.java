@@ -198,6 +198,11 @@ public final class Survival {
             case FIGHT -> { return den(out) || fight(out); }
             default -> { corneredSince = 0; fleeSince = 0; }
         }
+        if (b.tick - homeRun < 400 && a.health() <= 12 && a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40 && !b.hasTask("travel") && a.menu() == null) {
+            homeRun = -9999; b.nav.stop();
+            b.push(new Gate.Go(b, "minecraft:overworld").within(120), "through the portal to get better");
+            return false;
+        }
         // on the run home and nobody in sight for a moment: that is no time to stand and eat. On, until they are really far behind
         if (b.tick - homeRun < 400 && a.health() <= 10 && a.food() > 6 && b.home != null && b.home.dim().equals(a.dimension()) && a.menu() == null && Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) > 16) {
             boolean behind = false;
@@ -270,6 +275,33 @@ public final class Survival {
         return true;
     }
 
+    /** Step by step through what is open, lava too, to the nearest place that is dry: the cells of the way there, or null. */
+    private int[][] ashore(int x, int y, int z) {
+        Map<Long, Long> from = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        long s = P.pack(x, y, z); from.put(s, s); q.add(s);
+        long end = Long.MIN_VALUE; int found = 0; double es = 1e9;
+        while (!q.isEmpty() && from.size() < 700) {
+            long c = q.poll(); int cx = P.x(c), cy = P.y(c), cz = P.z(c);
+            Cells.Info in = b.mem.info(cx, cy, cz);
+            if (c != s && !in.is(Cells.LAVA | Cells.HURT) && !b.mem.info(cx, cy + 1, cz).is(Cells.LAVA) && !Double.isNaN(PathSearch.floorY(b.mem, cx, cy, cz))) {
+                int n = 0; for (long k = c; k != s; k = from.get(k)) n++;
+                double v = n; for (int[] d : Avatar.FACE) if (b.mem.info(cx + d[0], cy + d[1], cz + d[2]).is(Cells.LAVA)) v += 1.5; // the next one along may be safer
+                if (v < es) { es = v; end = c; }
+                if (++found > 12) break;
+                }
+            for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}, {0, 1, 0}}) {
+                int nx = cx + d[0], ny = cy + d[1], nz = cz + d[2]; long p = P.pack(nx, ny, nz);
+                if (from.containsKey(p) || !b.mem.known(nx, ny, nz) || b.mem.info(nx, ny, nz).height > 0 || b.mem.info(nx, ny + 1, nz).height > 0) continue;
+                if (d[1] == 1 && b.mem.info(cx, cy + 2, cz).height > 0 || d[1] == -1 && b.mem.info(nx, cy + 1, nz).height > 0) continue;
+                from.put(p, c); q.add(p);
+            }
+        }
+        if (end == Long.MIN_VALUE) return null;
+        ArrayList<int[]> l = new ArrayList<>();
+        for (long k = end; k != s; k = from.get(k)) l.add(0, new int[] {P.x(k), P.y(k), P.z(k)});
+        return l.isEmpty() ? null : l.toArray(new int[0][]);
+    }
     private boolean hazard(Out out, String what, boolean lava) {
         Avatar a = b.me;
         doing = what;
@@ -277,6 +309,17 @@ public final class Survival {
         double bd = 1e9;
         int[] best = null;
         int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        // the nearest dry place counted in steps, not through the wall: in a tunnel there is only the way I came
+        int[][] out2 = lava ? ashore(x, y, z) : null;
+        if (out2 != null) {
+            int[] n = out2[0];
+            double mx = n[0] + 0.5 - a.x(), mz = n[2] + 0.5 - a.z();
+            if (Math.hypot(mx, mz) < 0.3 && out2.length > 1) { mx = out2[1][0] + 0.5 - a.x(); mz = out2[1][2] + 0.5 - a.z(); }
+            out.lookAt(a, a.x() + mx * 4, a.eyeY(), a.z() + mz * 4);
+            out.move(a, mx, mz); out.sprint = out.fwd;
+            out.urgent = true;
+            return true;
+        }
         for (int dy = -1; dy <= 3; dy++) for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
             if (Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz))) continue;
             if (b.mem.info(x + dx, y + dy, z + dz).is(Cells.HURT | Cells.LAVA)) continue;
@@ -531,7 +574,7 @@ public final class Survival {
             double[] way = fuse ? null : homeward();
             if (way != null && !stuck) {
                 escape = new Goal.Column(P.floor(way[0]), P.floor(way[1]), 5);
-                if (b.tick - homeRun > 400) b.event("note", "too much for me here: straight home, " + (int) Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) + " blocks");
+                if (b.tick - homeRun > 400) b.event("note", "too much for me here: straight " + (a.dimension().equals("minecraft:the_nether") ? "to the portal" : "home, " + (int) Math.hypot(P.x(b.home.pos()) - a.x(), P.z(b.home.pos()) - a.z()) + " blocks"));
                 homeRun = b.tick;
             }
             // from arrows: behind something, when there is anything near
@@ -585,6 +628,13 @@ public final class Survival {
     /** Badly hurt or too many of them, up on the land, legs that still run, and home not a day away: the next stretch of the straight way there, bent round whoever stands in it. Null when that is not the thing to do. */
     private double[] homeward() {
         Avatar a = b.me;
+        // over there home is the portal, and from its other side nobody follows
+        Long gate = a.dimension().equals("minecraft:the_nether") ? b.portals.get(a.dimension()) : null;
+        if (gate != null) {
+            int many = 0; for (Sighting s : b.threats.hostile) if (b.tick - s.seenTick < 100 && s.dist(a.x(), a.y(), a.z()) < 18) many++;
+            double d = P.dist(gate, a.x(), a.y(), a.z());
+            return a.food() <= 6 || d < 5 || d > 160 || a.health() > 10 && many < 3 && b.tick - homeRun > 200 ? null : new double[] {P.x(gate) + 0.5, P.z(gate) + 0.5};
+        }
         if (b.home == null || !b.home.dim().equals(a.dimension()) || !a.hasSky() || Tasks.Surface.deep(b) || a.food() <= 6 || a.inWater()) return null;
         double hx = P.x(b.home.pos()) + 0.5 - a.x(), hz = P.z(b.home.pos()) + 0.5 - a.z(), far = Math.hypot(hx, hz);
         if (far < 16 || far > 260) return null;

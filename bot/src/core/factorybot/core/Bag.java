@@ -29,6 +29,8 @@ public final class Bag {
     /** Logs may be stood on while felling a tall tree. */
     boolean logsAsBlocks;
     private boolean brick(ItemView i) { return i.building || logsAsBlocks && Names.isLog(i.id); }
+    /** The kind of plain block I have most of, or "". */
+    String building() { String r = ""; int n = 0; for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && brick(i) && count(i.id) > n) { n = count(i.id); r = i.id; } } return r; }
     public int countBuilding() { return count(this::brick); }
     public ItemView held() { return b.me.bag().get(b.me.selected()); }
 

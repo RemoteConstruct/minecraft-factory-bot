@@ -1988,7 +1988,7 @@ public final class Tasks {
         private int looks, clicks, tries, empties, taken, blind, digs, downs;
         private final Set<String> left = new HashSet<>();
         private long wait, dig = Long.MIN_VALUE;
-        private boolean seen, sunk, counted;
+        private boolean seen, sunk, counted; private int filled;
         public Recover(Brain b) { this(b, b.graves.isEmpty() ? null : b.byWorth().get(0)); }
         Recover(Brain b, Brain.Grave g) { super(b, "recover_items"); grave = g; told = false; at = g == null ? Long.MIN_VALUE : g.at; dim = g == null ? "" : g.dim; if (g != null) at(at); }
         /** A place someone told us about. */
@@ -2035,6 +2035,20 @@ public final class Tasks {
             if (body != null) seen = true;
             if (body != null && clicks < 6) {
                 double d = body.dist(b.me.x(), b.me.y(), b.me.z());
+                // it lies in lava: stone into that, one block after the other from where I stand, until I can get at it
+                if (d > 2.4 && d < 7 && filled < 24 && b.bag.countBuilding() > 0 && b.me.onGround()) {
+                    int bx = P.floor(body.x), by = P.floor(body.y + 0.2), bz = P.floor(body.z); long hot = Long.MIN_VALUE; double hd = 4.3;
+                    for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = 1; dy >= 0; dy--) {
+                        int cx = bx + dx, cy = by + dy, cz = bz + dz;
+                        if (dx == 0 && dz == 0 && dy >= 0 || !b.mem.info(cx, cy, cz).is(Cells.LAVA) || b.hands.support(cx, cy, cz, false) == null) continue;
+                        // a causeway straight to it, not the whole pool
+                        double lx = body.x - b.me.x(), lz = body.z - b.me.z(), ll = Math.max(0.5, Math.hypot(lx, lz)), px = cx + 0.5 - b.me.x(), pz = cz + 0.5 - b.me.z(), along = (px * lx + pz * lz) / ll, side = Math.abs(px * lz - pz * lx) / ll;
+                        if (along < 0 || along > ll || side > 0.95) continue;
+                        double q = P.dist(P.pack(cx, cy, cz), b.me.x(), b.me.eyeY(), b.me.z());
+                        if (q < hd) { hd = q; hot = P.pack(cx, cy, cz); }
+                    }
+                    if (hot != Long.MIN_VALUE) { filled++; b.nav.stop(); b.push(new Place(b, b.bag.building(), P.x(hot), P.y(hot), P.z(hot), false).within(6), "stone into the lava round my things"); return R.RUN; }
+                }
                 if (d > 2.6) {
                     Nav.State s = walk(b, out, new Goal.Near(P.floor(body.x), P.floor(body.y + 0.2), P.floor(body.z), 2), through(b, tries));
                     if (s == Nav.State.FAILED && ++tries > 2) return fail("cannot get to my body: " + b.nav.why);

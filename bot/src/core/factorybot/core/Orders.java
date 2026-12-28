@@ -51,7 +51,7 @@ public final class Orders {
         spec("claim", "what w", "radius i 0 8");
         spec("build", "!what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "rotation i 0 270");
         spec("farm"); spec("home_bed"); spec("sleep"); spec("shelter"); spec("go_home"); spec("recover_items", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
-        spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
+        spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("need", "!what w", "count i 1 100000");
         spec("sethome"); spec("stop"); spec("pause"); spec("resume"); spec("status");

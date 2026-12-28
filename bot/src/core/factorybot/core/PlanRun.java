@@ -369,6 +369,13 @@ public final class PlanRun extends Task {
             if (best != null) { b.push(new Tasks.Withdraw(b, id, 2, best.pos).within(200), "a pickaxe from the chest down here"); return true; }
         }
         if (b.me.armor() < 8 && b.tick > sayAt) { sayAt = b.tick + 6000; StringBuilder q = new StringBuilder(); for (Brain.Grave g : b.graves) q.append(Names.path(g.dim)).append(' ').append(P.str(g.at)).append(" goes ").append(g.goes).append("; "); b.log("graves: " + q + "portals " + b.portals.keySet() + ", raids " + raids + ", hp " + b.me.health() + ", food " + b.me.food()); }
+        // a body worth the walk lies a short way behind the portal: that first, dressed or not
+        if (raids < 4 && b.cfg.recoverAfterDeath && b.tick > raidAt && b.me.dimension().equals("minecraft:overworld") && b.home != null && b.nearHome(P.floor(b.me.x()), P.floor(b.me.z())) && b.me.health() > 13 && b.me.food() > 6 && plan.finished.contains("portal") && b.me.dayTime() < 11000 && Gate.Raid.next(b) != null && Gate.Raid.next(b).worth && Gate.Raid.next(b).goes < 2) {
+            raids++; raidAt = b.tick + 2400;
+            b.event("note", "my things lie a short way behind the portal: fetching them");
+            b.push(new Gate.Raid(b).ready(true).within(1500), "my things over there");
+            return true;
+        }
         if (b.me.armor() < 8 && raids < 4 && b.tick > raidAt && b.me.dimension().equals("minecraft:overworld") && b.home != null && b.nearHome(P.floor(b.me.x()), P.floor(b.me.z())) && b.me.health() > 13 && b.me.food() > 6 && plan.finished.contains("portal") && Gate.Raid.next(b) != null) {
             raids++; raidAt = b.tick + 2400;
             b.event("note", "I have nothing on and three steps through the portal lie my old outfits: fetching one");

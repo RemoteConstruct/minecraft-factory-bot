@@ -125,7 +125,31 @@ public final class Gate {
     /** My old outfits lie near the portal over there. With nothing on me there is nothing to lose: in, take them, dress, and only stay when well dressed. */
     static final class Raid extends Task {
         private int phase, went;
+        private boolean ready, hard; private int kit;
         Raid(Brain b) { super(b, "raid"); note = "my things on the other side"; }
+        /** Take along what lies in the chests at the door; and where it was lava or a fight, blocks to build with and something to hit with, come what may. */
+        Raid ready(boolean hard) { ready = true; this.hard = hard; return this; }
+        private boolean pack() {
+            String here = b.me.dimension();
+            if (kit == 0) {
+                kit = 1;
+                Map<String, Integer> l = new LinkedHashMap<>();
+                String[][] sorts = {{"diamond_sword", "iron_sword", "stone_sword"}, {"shield"}, {"diamond_chestplate", "iron_chestplate", "chainmail_chestplate", "golden_chestplate", "leather_chestplate"}, {"diamond_leggings", "iron_leggings", "chainmail_leggings", "golden_leggings", "leather_leggings"}, {"golden_helmet", "diamond_helmet", "iron_helmet", "chainmail_helmet", "leather_helmet"}, {"diamond_boots", "iron_boots", "chainmail_boots", "golden_boots", "leather_boots"}, {"iron_pickaxe", "stone_pickaxe", "diamond_pickaxe"}, {"bread", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken", "cooked_cod"}, {"cobblestone", "cobbled_deepslate", "dirt"}};
+                for (String[] g : sorts) for (String q : g) {
+                    String id = "minecraft:" + q; int n = g[0].equals("bread") ? 8 : g[0].equals("cobblestone") ? 48 : 1;
+                    if (b.bag.count(id) >= n) break;
+                    int near = 0; for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(here) && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 48) near += r.items.getOrDefault(id, 0);
+                    if (near >= (n > 8 ? 16 : 1)) { l.put(id, Math.min(n, near)); break; }
+                }
+                if (!l.isEmpty()) { b.push(new Tasks.Fetch(b, l).within(150), "for the way back there"); return true; }
+            }
+            if (kit == 1) { kit = 2; Task w = Work.wear(b, true); if (w != null) { b.push(w, "putting it on"); return true; } }
+            // without a tool and some blocks there is no way through the rock and none across the lava
+            if (kit == 2) { kit = 3; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) == 0 && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_pickaxe", 1).within(240), "a tool for the way"); return true; } }
+            if (kit == 3) { kit = 4; if (hard && b.bag.weapon().empty() && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_sword", 1).within(200), "not there with bare hands"); return true; } }
+            if (kit == 4) { kit = 5; if (b.bag.countBuilding() < (hard ? 32 : 12)) { b.push(new Tasks.Gather(b, "minecraft:cobblestone", hard ? 32 : 12).within(240), "blocks to build with over there"); return true; } }
+            return false;
+        }
         /** The nearest of my graves in the Nether that is worth it, close enough to where the portal comes out. */
         static Brain.Grave next(Brain b) {
             Brain.Grave r = null; double bd = 90;
@@ -136,13 +160,14 @@ public final class Gate {
         }
         public R tick(Out out) {
             boolean there = b.me.dimension().equals("minecraft:the_nether");
-            if (phase == 0) { phase = 1; if (!there) { Go g = new Go(b, "minecraft:the_nether"); g.bare = true; b.push(g.within(150), "nothing to lose"); return R.RUN; } }
+            if (phase == 0 && ready && !there && pack()) return R.RUN;
+            if (phase == 0) { phase = 1; if (!there) { Go g = new Go(b, "minecraft:the_nether"); g.bare = true; b.push(g.within(300), ready ? "back to my things" : "nothing to lose"); return R.RUN; } }
             if (!there) return went > 0 ? done("back with it") : fail("I did not get there");
             if (phase == 1) {
                 Task w = Work.wear(b, true);
                 if (w != null && went > 0 && b.tick % 200 < 20) { b.push(w, "putting it on"); return R.RUN; }
                 Brain.Grave g = went < 5 && b.me.health() > 7 && b.bag.free() > 2 ? next(b) : null;
-                if (g != null) { went++; b.push(new Tasks.Recover(b, g).within(160), "one of my outfits"); return R.RUN; }
+                if (g != null) { went++; b.push(new Tasks.Recover(b, g).within(ready ? 400 : 160), "one of my outfits"); return R.RUN; }
                 phase = 2;
                 if (w != null) { b.push(w, "putting it on"); return R.RUN; }
             }

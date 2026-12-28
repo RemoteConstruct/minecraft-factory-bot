@@ -153,7 +153,7 @@ public final class Brain {
     public void sky(long p) { skyPos = p; }
     public final Plan plan = new Plan();
     /** Where the portal stands in each dimension. */
-    final Map<String, Long> portals = new HashMap<>();
+    public final Map<String, Long> portals = new HashMap<>();
     /** Set when the claim mod is there. */
     public Claims claims;
     void diary(String s) { link.diary(s); }
@@ -611,14 +611,16 @@ public final class Brain {
         store = dir == null ? null : new MemStore(dir.resolve(dimension.replaceAll("[^A-Za-z0-9_.-]", "_")), mem, io);
         if (store != null) store.loadNotable();
         vision.sightings.clear();
-        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); dryWater.clear(); lowGround.clear(); fell.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
-        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); slips.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); zones.clear(); deaths.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
+        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
+        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
         survival.reset();
         if (newWorld) {
             stack.clear();
             barredIn.clear(); told.clear();
+            // these know which dimension they belong to and stay with me through a portal
+            ways.clear(); fell.clear(); graves.clear(); slips.clear(); zones.clear(); deaths.clear();
             home = null;
             room = null; roomAt = wallAt = moveAt = 0;
             job = null;
@@ -838,6 +840,7 @@ public final class Brain {
             mine = null; ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::zoned));
         } else if (!own) killedAt(P.x(deathPos), P.y(deathPos), P.z(deathPos));
         while (graves.size() > 30) { int k = 0; for (int i = graves.size() - 1; i >= 0; i--) if (!graves.get(i).worth || !graves.get(i).dim.equals("minecraft:the_nether")) k = i; graves.remove(k); }
+        save(); // I wake up in another dimension perhaps, and what I know is read again from the disk there
         if (cause.contains("drown")) {
             // that place is flooded: never down there again, neither for the ore nor for the old tunnel
             mine = null; crumbs.clear(); plugs.clear();
@@ -853,6 +856,16 @@ public final class Brain {
         run = Run.DEAD;
         pauseWhy = "";
         if (!ours) fetching = false;
+    }
+    /** The portal is near here and my things are near where it comes out. */
+    private boolean raidable() {
+        Long p = portals.get("minecraft:overworld");
+        if (p == null) p = Gate.find(this);
+        if (p == null || p == Long.MIN_VALUE || !portals.containsKey("minecraft:the_nether")) return false;
+        double d = Math.hypot(P.x(p) - me.x(), P.z(p) - me.z());
+        boolean light = me.dayTime() < 12300 || me.dayTime() > 23000;
+        Grave g = d < (light ? 260 : 90) ? Gate.Raid.next(this) : null;
+        return g != null && (g.worth || g.value > 6);
     }
     /** Told to go on while the death screen is up: the game presses respawn. */
     public boolean wantLife;
@@ -871,6 +884,14 @@ public final class Brain {
             event("note", "killed " + (siege + 1) + " times where I wake up: away from here first");
             push(new Tasks.Goto(this, P.floor(me.x() + Math.cos(way) * far), null, P.floor(me.z() + Math.sin(way) * far), 12).within(60), "away from what waits here");
             if (siege >= 4 && bedAt != Long.MIN_VALUE && P.dist(bedAt, me.x(), me.y(), me.z()) < 6) { log("breaking my bed, waking up here is no good"); push(new Tasks.Mine(this, P.x(bedAt), P.y(bedAt), P.z(bedAt)).within(8), "no more waking up here"); bedAt = Long.MIN_VALUE; }
+            return;
+        }
+        // it lies a short way behind the portal: that is a walk of two minutes, everything else would take an hour to make again
+        if (cfg.recoverAfterDeath && plan.on && deathDim.equals("minecraft:the_nether") && dim.equals("minecraft:overworld") && raidable()) {
+            Grave g = Gate.Raid.next(this);
+            event("note", "my things lie " + Math.round(P.dist(g.at, P.x(portals.get("minecraft:the_nether")), P.y(portals.get("minecraft:the_nether")), P.z(portals.get("minecraft:the_nether")))) + " blocks behind the portal: straight back" + (lavaDeath || !g.by.isEmpty() ? ", with a few things for the way" : ""));
+            fetching = false; run = Run.RUNNING;
+            push(new Gate.Raid(this).ready(lavaDeath || !g.by.isEmpty()).within(1500), "straight back for my things");
             return;
         }
         if (fetching && cfg.recoverAfterDeath) {
@@ -930,7 +951,7 @@ public final class Brain {
             case "pause" -> { pause("told to pause"); return "paused"; }
             case "resume" -> { if (run != Run.PAUSED) return "not paused"; resume(); return "carrying on"; }
             case "status" -> { return status(); }
-            case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, dim, true, 0)); save(); return graves.size() + " places where I lost things"; }
+            case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
             case "avoid" -> { drownedAt(o.i("x", 0), o.i("y", 0), o.i("z", 0)); save(); return "keeping away from there, 18 blocks round and up to 20 above"; }
             case "sethome" -> { setHome(); return "home is " + P.str(home.pos); }
             case "plan" -> { return plan(o.s("what") == null ? "status" : o.s("what"), o.s("step")); }
