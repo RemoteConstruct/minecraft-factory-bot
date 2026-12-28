@@ -203,6 +203,8 @@ public final class Brain {
     }
     /** The last word before the hands move: nothing on land of others, whatever job wants it. */
     private void respect(Out out) {
+        // Carry On: crouching with an empty hand and a right click picks up the whole chest, the furnace or the cow
+        if (out.useTap && out.sneak && bag.held().empty()) out.sneak = false;
         if (foreign.isEmpty() && barred.isEmpty() || !(out.attackHold || out.attackTap || out.useTap)) return;
         Avatar.Cross c = me.cross();
         if (c == null) return;
@@ -426,6 +428,10 @@ public final class Brain {
     /** Last time the air ran short, and where. */
     long gaspTick = -99999;
     final Map<Long, Integer> gasps = new HashMap<>();
+    /** The crafting table I put down out here and still have to take along, and when it was last used. */
+    long leftTable = Long.MIN_VALUE, leftTableAt;
+    /** Where I threw rubbish away last: that is not picked up again. */
+    long litterAt = Long.MIN_VALUE, litterTick;
     /** Where I last stood, and the edges I went over to my death, by world: nobody walks along there twice. */
     private long stoodAt = Long.MIN_VALUE;
     final Map<Long, String> slips = new LinkedHashMap<>();

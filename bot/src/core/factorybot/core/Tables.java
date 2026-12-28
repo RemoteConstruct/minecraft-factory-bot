@@ -29,7 +29,7 @@ public final class Tables extends Task {
         long keep = l.get(0), next = Long.MIN_VALUE; double bd = 1e9;
         for (long p : l) { double d = P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (p != keep && d < bd) { bd = d; next = p; } }
         going = next;
-        b.push(new Tasks.Collect(b, i -> i.endsWith("crafting_table"), 6, 4), "the table");
+        b.push(new Tasks.Collect(b, i -> i.endsWith("crafting_table"), 6, 5).at_(next), "the table");
         b.push(new Tasks.Mine(b, P.x(next), P.y(next), P.z(next)).within(40), "one table is enough");
         return R.RUN;
     }

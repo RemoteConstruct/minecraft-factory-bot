@@ -116,7 +116,7 @@ final class Body implements Avatar {
             if (p.contains("chorus") || p.contains("suspicious") || p.contains("enchanted_golden") || key.getNamespace().equals("addictives")) v.riskyFood = true;
         }
         v.isBlock = s.getItem() instanceof BlockItem;
-        v.kind = s.is(ItemTags.PICKAXES) ? "pickaxe" : s.is(ItemTags.AXES) ? "axe" : s.is(ItemTags.SHOVELS) ? "shovel" : s.is(ItemTags.HOES) ? "hoe" : s.is(ItemTags.SWORDS) ? "sword"
+        v.kind = v.id.startsWith("justhammers:") ? "hammer" /* takes nine blocks at a time: never by accident */ : s.is(ItemTags.PICKAXES) ? "pickaxe" : s.is(ItemTags.AXES) ? "axe" : s.is(ItemTags.SHOVELS) ? "shovel" : s.is(ItemTags.HOES) ? "hoe" : s.is(ItemTags.SWORDS) ? "sword"
                 : s.getItem() instanceof ShieldItem ? "shield" : s.is(ItemTags.BEDS) ? "bed" : key.getPath().equals("torch") ? "torch" : "";
         v.building = v.isBlock && key.getNamespace().equals("minecraft") && SCRAP.contains(key.getPath());
         double[] a = {1, 4};

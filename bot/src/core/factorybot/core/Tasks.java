@@ -703,7 +703,7 @@ public final class Tasks {
             if (t == null) {
                 // give drops a moment to come into view, looking down where they fell
                 long t0 = b.tick - began;
-                if (from == Long.MIN_VALUE && t0 > 14) return done("picked up drops");
+                if (from == Long.MIN_VALUE && t0 > 22) return done("picked up drops");
                 if (from != Long.MIN_VALUE && t0 < 13) { out.lookAt(b.me, P.x(from) + 0.5, P.y(from) + 0.15, P.z(from) + 0.5); return R.RUN; }
                 // it may lie in a pocket we cannot see into: step up to it, that picks it up
                 if (from != Long.MIN_VALUE && !stepped && Math.abs(P.y(from) - b.me.y()) < 2.6) {
@@ -1942,6 +1942,7 @@ public final class Tasks {
             if (m == null) { b.me.openInventory(); return R.RUN; }
             b.me.click(m.mine[l.get(0)], 1, Avatar.Click.THROW);
             thrown++;
+            b.litterAt = P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())); b.litterTick = b.tick;
             return R.RUN;
         }
     }
@@ -2833,7 +2834,9 @@ public final class Tasks {
         public R tick(Out out) {
             if (made() >= want && b.me.menu() == null) {
                 if (placed != Long.MIN_VALUE && b.home != null && b.nearHome(P.x(placed), P.z(placed))) placed = Long.MIN_VALUE; // at home it stays where it is
-                if (placed != Long.MIN_VALUE) { long p = placed; placed = Long.MIN_VALUE; b.push(new Collect(b, i -> i.endsWith("crafting_table"), 6, 4), "our table"); b.push(new Mine(b, P.x(p), P.y(p), P.z(p)), "taking the table back"); return R.RUN; }
+                // it stays where it is as long as there is more to make; taken along once I go on (Survival)
+                if (placed != Long.MIN_VALUE) { b.leftTable = placed; b.leftTableAt = b.tick; placed = Long.MIN_VALUE; }
+                else if (b.leftTable != Long.MIN_VALUE) b.leftTableAt = b.tick;
                 return done("made " + made() + " " + m.item);
             }
             if (!err.isEmpty()) return fail(err);

@@ -565,7 +565,13 @@ public final class Survival {
         return true;
     }
     private double[] anchor;
-    private long homeRun = -9999;
+    private long homeRun = -9999, gleanAt;
+    private final Set<Integer> gleaned = new HashSet<>();
+    private boolean worthALook(String id) {
+        if (Names.fromOre(id) || id.matches("minecraft:(string|bone|arrow|gunpowder|ender_pearl|slime_ball|iron_ingot|iron_nugget|gold_ingot|blaze_rod|ghast_tear|leather|(cooked_)?(beef|porkchop|chicken|mutton)|potato|carrot|bread|apple)")) return true;
+        if (id.matches(".*(cobble|dirt|gravel|sand|stone|granite|diorite|andesite|tuff|deepslate|netherrack|calcite|basalt).*") || Work.Purge.JUNK.matcher(id).matches()) return false;
+        return b.wanted(id) || b.worths.known() && b.worths.value(id, 1) >= 6;
+    }
     /** Badly hurt or too many of them, up on the land, legs that still run, and home not a day away: the next stretch of the straight way there, bent round whoever stands in it. Null when that is not the thing to do. */
     private double[] homeward() {
         Avatar a = b.me;
@@ -1282,6 +1288,17 @@ public final class Survival {
                 return;
             }
         }
+        // done crafting: the table comes along, once, not after every single thing
+        if (b.leftTable != Long.MIN_VALUE) {
+            double d = P.dist(b.leftTable, a.x(), a.y(), a.z());
+            if (d > 40 || b.shut(b.leftTable) || b.mem.known(P.x(b.leftTable), P.y(b.leftTable), P.z(b.leftTable)) && !b.mem.info(P.x(b.leftTable), P.y(b.leftTable), P.z(b.leftTable)).id.endsWith("crafting_table")) b.leftTable = Long.MIN_VALUE;
+            else if ((b.tick - b.leftTableAt > 50 || d > 6) && a.onGround() && !a.inWater() && a.menu() == null && !b.threats.near() && b.bag.free() > 0 && !b.hasTask("craft_step") && !b.hasTask("craft") && !b.hasTask("shelter") && !b.hasTask("sleep")) {
+                long p = b.leftTable; b.leftTable = Long.MIN_VALUE;
+                b.push(new Tasks.Collect(b, i -> i.endsWith("crafting_table"), 6, 5).at_(p), "our table");
+                b.push(new Tasks.Mine(b, P.x(p), P.y(p), P.z(p)).within(20), "taking the table along");
+                return;
+            }
+        }
         if (b.tick - lastTidy > 1200 && a.onGround() && !a.inWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy() && !b.hasTask("tidy") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("place") && !b.hasTask("craft_step") && !b.hasTask("visit")) {
             lastTidy = b.tick;
             if (Work.untidy(b) != null) { b.push(new Work.Tidy(b), "a tidy hotbar"); return; }
@@ -1347,6 +1364,17 @@ public final class Survival {
                 b.push(new Tasks.Recover(b, g).within(400), "my things");
                 return;
             }
+        }
+        // what fell out of a monster or out of the wall and lies right here comes along, whatever I am on the way to
+        if (b.tick % 5 == 0 && b.tick > gleanAt && a.onGround() && !b.hands.busy() && b.bag.free() > 0 && a.health() > 5 && Set.of("collect", "shelter", "sleep", "build", "station", "craft_step", "visit", "withdraw", "deposit", "recover_items", "throw_away", "kelp", "wear", "tidy").stream().noneMatch(b::hasTask)
+                && !(b.litterAt != Long.MIN_VALUE && b.tick - b.litterTick < 6000 && P.dist(b.litterAt, a.x(), a.y(), a.z()) < 12)) {
+            if (gleaned.size() > 400) gleaned.clear();
+            Set<String> ids = new HashSet<>();
+            for (Sighting s : b.vision.sightings.values()) {
+                if (!s.item || b.tick - s.seenTick > 200 || gleaned.contains(s.id) || Math.abs(s.y - a.y()) > 2.5 || s.dist(a.x(), a.y(), a.z()) > 7 || !worthALook(s.detail)) continue;
+                gleaned.add(s.id); ids.add(s.detail);
+            }
+            if (!ids.isEmpty()) { gleanAt = b.tick + 10; b.push(new Tasks.Collect(b, ids::contains, 7.5, 6), "that lies there for the taking"); return; }
         }
         // a village or a ruin on the way: what is in the chests and urns, and hay for bread
         if (b.tick > lootAt && !b.hasTask("loot") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && !b.hasTask("visit") && !b.hasTask("withdraw") && a.onGround() && a.health() > 11 && b.nightWork()) {

@@ -510,7 +510,7 @@ public final class Work {
 
     /** The chests at home fill up with things nobody will ever want: out with them, a bag at a time. */
     public static final class Purge extends Task {
-        private static final java.util.regex.Pattern JUNK = java.util.regex.Pattern.compile("minecraft:(rotten_flesh|mangrove_roots|muddy_mangrove_roots|mangrove_propagule|lily_pad|moss_carpet|mud|spider_eye|poisonous_potato|pufferfish|tropical_fish|dripstone_block|pointed_dripstone|fern|vine|.*_leaves|(?!oak).*_sapling|coarse_dirt|calcite|egg|feather|tripwire_hook|.*_sign|smooth_basalt|beetroot_seeds|stone_(?:axe|shovel|hoe|sword)|wooden_.*|tipped_arrow|potion|bowl)|[a-z_]+:(limestone|scoria|ochrum|barnacle_tooth|cigarette|tree_bark|.*_seeds)");
+        static final java.util.regex.Pattern JUNK = java.util.regex.Pattern.compile("minecraft:(rotten_flesh|mangrove_roots|muddy_mangrove_roots|mangrove_propagule|lily_pad|moss_carpet|mud|spider_eye|poisonous_potato|pufferfish|tropical_fish|dripstone_block|pointed_dripstone|fern|vine|.*_leaves|(?!oak).*_sapling|coarse_dirt|calcite|egg|feather|tripwire_hook|.*_sign|smooth_basalt|beetroot_seeds|stone_(?:axe|shovel|hoe|sword)|wooden_.*|tipped_arrow|potion|bowl)|[a-z_]+:(limestone|scoria|ochrum|barnacle_tooth|cigarette|tree_bark|.*_seeds)");
         private int rounds;
         private boolean full;
         private final Set<String> now = new HashSet<>();
