@@ -187,8 +187,8 @@ public final class Survival {
         }
         if (!walls && (blast(out) || guard(out) || ambush(out) || rim(out))) return true;
         switch (walls ? Threats.Mode.WATCH : b.threats.mode) {
-            case FLEE -> { return flee(out); }
-            case FIGHT -> { return fight(out); }
+            case FLEE -> { return den(out) || flee(out); }
+            case FIGHT -> { return den(out) || fight(out); }
             default -> { corneredSince = 0; fleeSince = 0; }
         }
         if (eat(out)) return true;
@@ -658,6 +658,97 @@ public final class Survival {
     }
 
     /** No way out: go up if there are blocks and it cannot shoot, otherwise fight. */
+    static boolean DEN = Boolean.getBoolean("DEN");
+    private int[] den; private long denUntil, denNot = -999, denSince;
+    private boolean solid(int x, int y, int z) { return b.mem.known(x, y, z) && b.mem.info(x, y, z).height >= 0.9; }
+    private boolean free(int x, int y, int z) { return b.mem.known(x, y, z) && b.mem.info(x, y, z).height <= 0 && !b.mem.info(x, y, z).is(Cells.WATER | Cells.LAVA | Cells.HURT); }
+    /** Rock I get through quickly: that leaves no water, lava or sand running after it. */
+    private boolean soft(int x, int y, int z) {
+        if (free(x, y, z)) return true;
+        Cells.Info i = b.mem.info(x, y, z);
+        if (!b.mem.known(x, y, z) || !i.breakable() || !Names.natural(i.id) || i.is(Cells.GRAVITY) || b.foreign(x, z)) return false;
+        for (int[] d : Avatar.FACE) if (b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.WATER | Cells.LAVA)) return false;
+        return b.bag.bestDigTicks(b.mem.cell(x, y, z), b.me.bag()) < 26;
+    }
+    /**
+     * Against somebody I cannot simply beat the place decides, not the monster: in the arena 19 of 66 died in an open cave and 2 of 66 in a tunnel two high.
+     * What is taller does not fit in, and the others come one by one. So: into the nearest rock, two deep, face to the way in, and hit what stands there.
+     */
+    private boolean den(Out out) {
+        Avatar a = b.me;
+        if (!DEN || a.menu() != null || a.inWater() || b.tick < denNot) return false;
+        boolean grave = false, big = false;
+        for (Sighting s : b.threats.hostile) {
+            double d = s.dist(a.x(), a.y(), a.z());
+            if (d > 15 || b.tick - s.seenTick > 80) continue;
+            if (Threats.kind(s).explodes()) { if (d < 9) { den = null; return false; } continue; } // rock does not stop that
+            if (Threats.ARCHERS.contains(s.type) || Threats.shoots(s)) { if (den != null && b.threats.struck(40) && d > 4) { den = null; denNot = b.tick + 300; return false; } if (s.height < 2.2) continue; } // a hole with one opening is the wrong place to be shot at
+            big |= s.height > 2.05 && s.health > 14;
+            grave |= !Threats.KNOWN.containsKey(s.type) && s.health > 22;
+        }
+        if (den == null) {
+            if (!big && !grave || b.threats.nearest() < 2.2 || !a.onGround()) return false;
+            int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+            double best = 1e9;
+            for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) for (int dy = -1; dy <= 1; dy++) {
+                int cx = x + dx, cy = y + dy, cz = z + dz;
+                if (!free(cx, cy, cz) || !free(cx, cy + 1, cz) || !solid(cx, cy - 1, cz)) continue;
+                for (int f = 2; f < 6; f++) {
+                    int ux = Avatar.FACE[f][0], uz = Avatar.FACE[f][2], work = 0; boolean ok = true;
+                    for (int k = 1; k <= 2 && ok; k++) {
+                        int tx = cx + ux * k, tz = cz + uz * k;
+                        ok = soft(tx, cy, tz) && soft(tx, cy + 1, tz) && solid(tx, cy + 2, tz) && solid(tx, cy - 1, tz) && !free(tx + uz, cy, tz + ux) && !free(tx - uz, cy, tz - ux) && !free(tx + uz, cy + 1, tz + ux) && !free(tx - uz, cy + 1, tz - ux);
+                        if (!free(tx, cy, tz)) work++; if (!free(tx, cy + 1, tz)) work++;
+                    }
+                    ok &= !free(cx + ux * 3, cy, cz + uz * 3) && !free(cx + ux * 3, cy + 1, cz + uz * 3);
+                    if (!ok) continue;
+                    double foe = 99; for (Sighting s : b.threats.hostile) foe = Math.min(foe, Math.hypot(s.x - cx, s.z - cz));
+                    double c = Math.hypot(dx, dz) + work * 2.4 + Math.max(0, 6 - foe) * 2.5;
+                    if (c < best) { best = c; den = new int[] {cx, cy, cz, ux, uz}; }
+                }
+            }
+            if (den == null || best > 16) { den = null; denNot = b.tick + 60; return false; }
+            denSince = b.tick; denUntil = b.tick + 1200; flight.stop();
+        }
+        if (b.tick > denUntil || !big && !grave && b.threats.nearest() > 12) { den = null; denNot = b.tick + 100; return false; }
+        int ix = den[0] + den[3] * 2, iz = den[2] + den[4] * 2, iy = den[1];
+        double in = Math.hypot(a.x() - ix - 0.5, a.z() - iz - 0.5);
+        Sighting t = null; double td = 99;
+        for (Sighting s : b.threats.hostile) { double d = s.dist(a.x(), a.y(), a.z()); if (d < td && b.tick - s.seenTick < 40) { td = d; t = s; } }
+        out.urgent = true; out.still();
+        if (in > (doing.startsWith("in my hole") ? 0.85 : 0.45) || Math.abs(a.y() - iy) > 0.6) {
+            if (b.tick - denSince > 260) { den = null; denNot = b.tick + 400; return false; }
+            doing = "into a narrow hole, it is stronger than me out here";
+            double along = (a.x() - den[0] - 0.5) * den[3] + (a.z() - den[2] - 0.5) * den[4], off = Math.abs((a.x() - den[0] - 0.5) * den[4]) + Math.abs((a.z() - den[2] - 0.5) * den[3]);
+            if (along < -0.6 || off > 0.35 || along > 2.6) {
+                Goal g = new Goal.At(den[0], den[1], den[2]);
+                if (flight.goal() == null || flight.state != Nav.State.MOVING) { if (flight.state == Nav.State.FAILED && b.tick - denSince > 20) { den = null; denNot = b.tick + 200; flight.stop(); return false; } Nav.Style q = new Nav.Style(); q.flee = true; flight.stop(); flight.go(g, q); }
+                flight.tick(out);
+                if (Math.hypot(a.x() - den[0] - 0.5, a.z() - den[2] - 0.5) < 1.3) { flight.stop(); out.move(a, den[0] + 0.5 - a.x(), den[2] + 0.5 - a.z()); }
+                return true;
+            }
+            flight.stop();
+            for (int k = 1; k <= 2; k++) for (int h = 1; h >= 0; h--) {
+                int tx = den[0] + den[3] * k, tz = den[2] + den[4] * k;
+                if (!free(tx, iy + h, tz)) {
+                    if (td < 2.4 && t != null && a.charge() > 0.9f) return strike(out, t, td);
+                    b.hands.mine(out, tx, iy + h, tz);
+                    return true;
+                }
+            }
+            out.move(a, ix + 0.5 - a.x(), iz + 0.5 - a.z());
+            return true;
+        }
+        doing = "in my hole, waiting for it to come to me";
+        if (t == null) { b.rest(out); return true; }
+        out.lookAt(a, t.x, t.y + Math.min(t.height * 0.6, 1.4), t.z);
+        Avatar.Cross c = a.cross();
+        if (c != null && !c.block() && c.entity() == t.id && a.charge() > 0.93f) out.attackTap = true;
+        else if (b.threats.shielded() && Threats.shoots(t) && t.drawing) out.useHold = true;
+        else if (td > 4.5 && a.food() < 20 && a.health() < a.maxHealth() - 3 && b.hands.hasFood(false)) b.hands.eat(out, false);
+        return true;
+    }
+
     private boolean lastStand(Out out, Sighting t, double d) {
         Avatar a = b.me;
         Threats.Kind k = Threats.kind(t);

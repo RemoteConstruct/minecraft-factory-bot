@@ -52,7 +52,7 @@ public final class Bench {
         Recipes r = Recipes.load(home); r.pack = Pack.load(home.resolveSibling("recipes_all.json"), home.resolveSibling("sources.json"));
         r.book = new Book(s.getRecipeManager(), s.registryAccess());
         brain.recipes = book = r;
-        if (Integer.getInteger("arena", 0) > 0) { arena = new Arena(); started = true; var g = s.getGameRules(); g.getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, s); g.getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, s); g.getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, s); s.overworld().setDayTime(18000); return; }
+        if (Integer.getInteger("arena", 0) > 0) { arena = new Arena(); started = true; if (Boolean.getBoolean("list")) Arena.list(s.overworld()); var g = s.getGameRules(); g.getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, s); g.getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, s); g.getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, s); s.overworld().setDayTime(18000); return; }
         brain.stations.load(Path.of(cfg.modulesFile));
         brain.plan.load(Path.of(cfg.planFile));
         film = new Film(Path.of("film.jsonl").toAbsolutePath());

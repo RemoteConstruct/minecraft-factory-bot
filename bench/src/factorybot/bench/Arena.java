@@ -13,14 +13,26 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Hundreds of fights in the real game, the same ones for every version of the bot. */
 final class Arena {
-    static final String[] FOES = {"zombie", "zombie zombie", "zombie zombie zombie", "skeleton", "skeleton zombie", "skeleton skeleton", "creeper", "creeper zombie", "spider"};
-    static final String[] GEAR = {"stone", "helmet+shield"};
-    static final double[] HP = {20, 9};
+    static String[] FOES = System.getProperty("foes") != null ? System.getProperty("foes").split(",") : new String[] {"zombie", "zombie zombie", "zombie zombie zombie", "skeleton", "skeleton zombie", "skeleton skeleton", "creeper", "creeper zombie", "spider"};
+    static final String[] GEAR = System.getProperty("foes") != null ? new String[] {"stone", "helmet+shield", "iron"} : new String[] {"stone", "helmet+shield"};
+    static final double[] HP = System.getProperty("foes") != null ? new double[] {20} : new double[] {20, 9};
     final int reps = Integer.getInteger("arena", 2);
     private int n = -1, t, k, total = FOES.length * GEAR.length * HP.length * 2 * reps; private final List<Mob> foes = new ArrayList<>();
     private double low; private boolean over = true, died; private int settle;
     final Map<String, double[]> sum = new TreeMap<>();
     private final StringBuilder bad = new StringBuilder();
+    /** Everything that is out to hurt people, with what the game says about it. */
+    static void list(ServerLevel l) {
+        StringBuilder all = new StringBuilder();
+        for (var type : BuiltInRegistries.ENTITY_TYPE) try {
+            Entity e = type.create(l);
+            if (!(e instanceof Mob m) || !(e instanceof net.minecraft.world.entity.monster.Enemy) && type.getCategory() != MobCategory.MONSTER) { if (e != null) e.discard(); continue; }
+            var A = net.minecraft.world.entity.ai.attributes.Attributes.class;
+            Bench.LOG.info(String.format(Locale.ROOT, "[mob] %s hp %.0f dmg %.1f speed %.2f armor %.0f sight %.0f ranged %b fly %b size %.1fx%.1f", BuiltInRegistries.ENTITY_TYPE.getKey(type), m.getMaxHealth(), at(m, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), at(m, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED), at(m, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR), at(m, net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE), m instanceof net.minecraft.world.entity.monster.RangedAttackMob, m instanceof FlyingMob || m.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation, m.getBbWidth(), m.getBbHeight()));
+            m.discard();
+        } catch (Throwable t) { Bench.LOG.info("[mob] {} cannot be made: {}", BuiltInRegistries.ENTITY_TYPE.getKey(type), t.toString()); }
+    }
+    private static double at(Mob m, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> a) { return m.getAttributes().hasAttribute(a) ? m.getAttributeValue(a) : 0; }
     boolean done() { return n >= total; }
     private int foe() { return n / (GEAR.length * HP.length * 2) % FOES.length; }
     private int hp() { return n / (GEAR.length * 2) % HP.length; }
@@ -50,7 +62,7 @@ final class Arena {
         if (gear == 2) { inv.armor.set(2, item("iron_chestplate", 1)); inv.armor.set(1, item("iron_leggings", 1)); inv.armor.set(0, item("iron_boots", 1)); }
         foes.clear();
         for (String f : FOES[foe()].split(" ")) {
-            Mob m = (Mob) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(f)).create(l);
+            Mob m = (Mob) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(f)).create(l);
             if (cave) m.moveTo(4 + r.nextDouble() * 4, 100, r.nextInt(11) - 5 + 0.5, 90, 0); else m.moveTo(foes.size() % 2 == 1 ? -18.5 : 5.5 + foes.size() * 2, 100, 0.5, 90, 0);
             m.finalizeSpawn(l, l.getCurrentDifficultyAt(m.blockPosition()), MobSpawnType.COMMAND, null);
             if (m instanceof net.minecraft.world.entity.monster.Zombie z) z.setBaby(false);

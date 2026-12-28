@@ -15,3 +15,5 @@ for i in $(seq 1 ${MINUTES:-300}); do sleep 60; grep -q "Sprint completed\|TOTAL
 echo stop > in; sleep 25; kill $P 2>/dev/null
 grep "fa.be.Bench/\]" out.txt | sed 's/^\[\([0-9:]*\)\] \[Server thread\/[A-Z]*\] \[fa.be.Bench\/\]: /\1 /' | gzip > "$OUT/log-$2.txt.gz"; [ -f film.jsonl ] && gzip -c film.jsonl > "$OUT/film-$2.jsonl.gz"
 zcat "$OUT/log-$2.txt.gz" | grep -E "plan_step|death: |barren|\[bench\]|TOTAL" | cut -c1-200 | tail -60
+# the whole log and film again as text, for whoever can read the job log but not fetch the files
+for f in log-$2.txt.gz film-$2.jsonl.gz; do [ -f "$OUT/$f" ] && { echo "@@BEGIN $f"; base64 -w 4000 "$OUT/$f"; echo "@@END $f"; }; done

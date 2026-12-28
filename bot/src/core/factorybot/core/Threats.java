@@ -6,7 +6,7 @@ import java.util.*;
 public final class Threats {
     /** dps on an unarmoured player, hit points, how far it can hurt from, speed in blocks per second. */
     public record Kind(double dps, double hp, double range, double speed, boolean explodes, boolean neutral, boolean never) {}
-    static final Map<String, Kind> KNOWN = new HashMap<>();
+    static final Map<String, Kind> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
     private static void k(String id, double dps, double hp, double range, double speed, String f) {
         KNOWN.put("minecraft:" + id, new Kind(dps, hp, range, speed, f.contains("x"), f.contains("n"), f.contains("!")));
     }
@@ -25,6 +25,21 @@ public final class Threats {
         k("shulker", 3, 30, 15, 0, ""); k("breeze", 3, 30, 15, 5, ""); k("wither", 30, 300, 30, 6, "!"); k("ender_dragon", 20, 200, 20, 10, "!");
         k("wolf", 4, 8, 1.6, 3.6, "n"); k("bee", 2, 10, 1.4, 4, "n"); k("iron_golem", 14, 100, 2.4, 3, "n!"); k("polar_bear", 6, 30, 2.2, 3.4, "n");
         k("llama", 1, 20, 8, 3, "n"); k("goat", 2, 10, 2, 3, "n"); k("panda", 6, 20, 2, 2, "n"); k("dolphin", 3, 10, 2, 5, "n");
+    }
+    static final boolean LEARN = Boolean.getBoolean("LEARN"); // no better in the arena yet: 19 deaths against 13
+    /** Kinds of any mod that hurt from afar. */
+    static final Set<String> ARCHERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Set<String> LEARNT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * Any monster of any mod, by what the game itself says about its kind: the numbers a player reads in a wiki or on the tooltip.
+     * A zombie has 3 damage and a speed of 0.23, and everything else is measured against that.
+     */
+    public static void learn(String id, double damage, double hp, double speed, boolean shoots) {
+        if (shoots) ARCHERS.add(id);
+        if (!LEARN || LEARNT.contains(id) || !LEARNT.add(id) || KNOWN.containsKey(id)) return;
+        double dps = damage <= 0 ? 4 : Math.max(shoots ? 3 : 1.5, Math.min(8, damage)); // no number: its harm comes some other way
+        boolean never = hp > 150; // the bosses. Running from anything smaller in a cave cost more lives in the arena than fighting it
+        KNOWN.put(id, new Kind(dps, Math.max(4, hp), shoots ? 15 : 2.4, Math.max(2, Math.min(4.5, 2.6 * (speed <= 0 ? 1 : Math.sqrt(speed / 0.23)))), false, false, never));
     }
     /** Modded hostile we know nothing about: assume tougher than it looks. */
     static final Kind UNKNOWN = new Kind(6, 40, 8, 3.4, false, false, false);

@@ -196,6 +196,9 @@ final class Eyes implements WorldEye {
         return new Cells.Info(text, f, h, s.getDestroySpeed(g, at), tool, s.requiresCorrectToolForDrops());
     }
 
+    private final Set<EntityType<?>> learnt = new HashSet<>();
+    private static double stat(net.minecraft.world.entity.ai.attributes.AttributeSupplier a, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> k) { return a.hasAttribute(k) ? a.getBaseValue(k) : 0; }
+    @SuppressWarnings("unchecked")
     @Override public List<Sighting> entities(double range) {
         List<Sighting> out = new ArrayList<>();
         Player me = mc.player;
@@ -213,6 +216,10 @@ final class Eyes implements WorldEye {
                 s.player = e instanceof Player;
                 if (s.player) s.detail = e.getScoreboardName();
                 s.hostile = !s.player && (e instanceof Enemy || e.getType().getCategory() == MobCategory.MONSTER);
+                if (s.hostile && learnt.add(e.getType())) {
+                    var a = net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(e.getType()) ? net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) e.getType()) : null;
+                    if (a != null) Threats.learn(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString(), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED), e instanceof net.minecraft.world.entity.monster.RangedAttackMob);
+                }
                 s.animal = e instanceof Animal && !s.hostile;
                 s.baby = l.isBaby();
                 s.tame = e instanceof OwnableEntity o && o.getOwnerUUID() != null;
