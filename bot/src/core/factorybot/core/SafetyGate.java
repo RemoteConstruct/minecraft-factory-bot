@@ -15,6 +15,7 @@ public final class SafetyGate {
     public static String check(boolean inWorld, boolean singleplayer, String address, Collection<String> allowed) {
         if (!inWorld) return "not in a world";
         if (singleplayer) return null;
+        for (String s : allowed) if (s != null && s.trim().equals("*")) return null; // the owner of this copy said: anywhere
         String a = norm(address);
         if (!a.isEmpty()) for (String s : allowed) if (norm(s).equals(a)) return null;
         return "this is a multiplayer server (" + (a.isEmpty() ? "unknown address" : a) + ") that is not in allowed_servers";

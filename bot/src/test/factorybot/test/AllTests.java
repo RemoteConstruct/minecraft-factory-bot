@@ -143,7 +143,7 @@ public final class AllTests {
             check(SafetyGate.check(true, false, "play.example.com", List.of()) != null, "server must be blocked");
             check(SafetyGate.check(true, false, "Play.Example.com:25565", List.of("play.example.com")) == null, "listed");
             check(SafetyGate.check(true, false, "evil.play.example.com", List.of("play.example.com")) != null, "suffix"); check(SafetyGate.check(true, false, "play.example.com:25566", List.of("play.example.com")) != null, "port");
-            check(SafetyGate.check(true, false, "", List.of("")) != null, "empty"); check(SafetyGate.check(false, true, "", List.of()) != null, "no world");
+            check(SafetyGate.check(true, false, "any.example.com", List.of("*")) == null, "star"); check(SafetyGate.check(true, false, "", List.of("")) != null, "empty"); check(SafetyGate.check(false, true, "", List.of()) != null, "no world");
         });
         TESTS.put("config round trip", () -> {
             Config c = new Config(); check(c.allowedServers.isEmpty(), "default must be empty");

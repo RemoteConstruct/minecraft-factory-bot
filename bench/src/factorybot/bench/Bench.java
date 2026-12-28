@@ -26,7 +26,7 @@ public final class Bench {
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "bench-io"); t.setDaemon(true); return t; });
     private String key = "", world = "bench";
     private long ticks, since, sinceTicks, brainNanos; private int errors, deadFor;
-    private boolean started; private int traced; private Film film; private long base;
+    private boolean started; private int traced, lastCount, frozen; private Film film; private long base;
 
     public Bench(IEventBus bus) {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> { try { begin(e.getServer()); } catch (Throwable t) { LOG.error("bench", t); } });
@@ -103,6 +103,9 @@ public final class Bench {
             return;
         }
         if (brain.run == Brain.Run.DEAD) brain.respawned();
+        // nobody may stand here frozen without anyone noticing
+        if (me.player().tickCount != lastCount) { lastCount = me.player().tickCount; frozen = 0; }
+        else if (++frozen % 100 == 0) { LOG.warn("[bench] FROZEN: the player has not been ticked for {} ticks at {}, putting it back", frozen, me.player().blockPosition()); me.player().put(me.level(), me.player().position(), me.player().getYRot()); }
         brain.perceive(102, 70, 128);
         brain.listen(null);
         if (ticks == 100) { LOG.info("plan: {}", start()); }

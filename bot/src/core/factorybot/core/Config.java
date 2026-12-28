@@ -24,7 +24,7 @@ public final class Config {
     private record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
     private List<Key> keys() {
         List<Key> k = new ArrayList<>();
-        k.add(new Key("allowed_servers", "Servers where the bot may act, separated by commas. Empty = singleplayer only. Only list servers whose owner is fine with bots.", () -> String.join(", ", allowedServers),
+        k.add(new Key("allowed_servers", "Servers where the bot may act, separated by commas. Empty = singleplayer only, * = any server. Only list servers whose owner is fine with bots.", () -> String.join(", ", allowedServers),
                 v -> { allowedServers = new ArrayList<>(); for (String s : v.split(",")) if (!s.isBlank()) allowedServers.add(s.trim()); }));
         k.add(new Key("link_dir", "Folder used to talk to Claude (state.json, commands.jsonl and so on).", () -> linkDir, v -> linkDir = v));
         k.add(new Key("link_commands", "Take orders from commands.jsonl in that folder. false = report only.", () -> "" + linkCommands, v -> linkCommands = bool(v)));
