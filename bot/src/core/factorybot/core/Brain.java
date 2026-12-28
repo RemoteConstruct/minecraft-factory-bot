@@ -240,6 +240,8 @@ public final class Brain {
     /** Killed by something not long ago and still with nothing on: no caves now, only my own tunnels with the end shut behind me. */
     boolean bare() { return me.armor() < 2 && !threats.shielded() && recentDeaths() > 0; }
     int recentDeaths() { long now = me.gameTime(); fell.removeIf(t -> now - t > 48000 || t > now + 100); return fell.size(); }
+    /** Dead again within a minute of waking up, so many times running. */
+    private int siege; private long wokeAt = -9999;
     private final Map<String, List<Long>> killers = new HashMap<>();
     /** It has killed me twice of late and I am no better dressed than before: that one is given a wide berth. */
     boolean feared(String type) { List<Long> l = killers.get(type); return l != null && l.size() >= 2 && me.armor() < 10; }
@@ -792,6 +794,7 @@ public final class Brain {
         // two bodies can lie side by side, so the older one stays on the list too
         if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); { int k = cause.indexOf(" by "); if (k > 0) g.by = cause.substring(k + 4).trim(); } g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
             graves.add(g); }
+        siege = !leap && tick - wokeAt < 1300 ? siege + 1 : 0;
         if (!leap) fell.add(me.gameTime());
         { int k = cause.indexOf(" by "); if (k > 0) { String w = cause.substring(k + 4).trim(); long g = me.gameTime(); killers.computeIfAbsent(w, q -> new ArrayList<>()).add(g); killers.get(w).removeIf(t -> g - t > 48000); } }
         boolean own = leap;
@@ -833,7 +836,17 @@ public final class Brain {
         run = Run.STOPPED;
         if (plan.on) { run = Run.RUNNING; diary("Back alive."); }
         if (bedAt != Long.MIN_VALUE && !bedStale && P.dist(bedAt, me.x(), me.y(), me.z()) > 24) { log("that was not my bed: I need a new one at home"); bedAt = Long.MIN_VALUE; }
+        wokeAt = tick;
         event("respawned", "back at " + Math.round(me.x()) + " " + Math.round(me.y()) + " " + Math.round(me.z()));
+        if (siege >= 2 && dim.equals("minecraft:overworld")) {
+            // something waits at my bed. Not a hand to anything there: off as far as my legs carry me, each time another way, and after a few times I would rather wake up somewhere else
+            stack.clear(); fetching = false; run = Run.RUNNING;
+            double way = siege * 2.4; int far = 110;
+            event("note", "killed " + (siege + 1) + " times where I wake up: away from here first");
+            push(new Tasks.Goto(this, P.floor(me.x() + Math.cos(way) * far), null, P.floor(me.z() + Math.sin(way) * far), 12).within(60), "away from what waits here");
+            if (siege >= 4 && bedAt != Long.MIN_VALUE && P.dist(bedAt, me.x(), me.y(), me.z()) < 6) { log("breaking my bed, waking up here is no good"); push(new Tasks.Mine(this, P.x(bedAt), P.y(bedAt), P.z(bedAt)).within(8), "no more waking up here"); bedAt = Long.MIN_VALUE; }
+            return;
+        }
         if (fetching && cfg.recoverAfterDeath) {
             boolean day = me.dayTime() < 12000;
             // my own tools a walk away are quicker than making new ones. Up on the land nearly always, down a hole when it was worth something and near

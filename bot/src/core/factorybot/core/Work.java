@@ -470,6 +470,11 @@ public final class Work {
             if (b.bag.count("minecraft:chest") == 0) {
                 // wood for one in the bag: made right here, no walk for it
                 boolean own = b.bag.count(i -> i.id.endsWith("_planks")) >= 8 || b.bag.count(i -> Names.isLog(i.id)) >= 2;
+                // no wood down here: the cheap things go, and if that is not enough the bag goes home. Nobody climbs out for a tree to make a chest for the mine
+                if (!own && Tasks.Surface.deep(b) && b.home != null) {
+                    if (!light && b.worths.known()) { light = true; b.push(new Tasks.Toss(b).cheap(24), "no wood for a chest down here"); return R.RUN; }
+                    if (!homed) { homed = true; here = false; b.grant(4000); b.push(new Tasks.GoHome(b), "home with a full bag"); return R.RUN; }
+                }
                 b.push(own && tries < 2 ? new Tasks.Craft(b, "minecraft:chest", 1, 0).within(60) : obtain(b, "minecraft:chest", 1), "storage"); return R.RUN;
             }
             if (far > 10 && far < 70) { b.push(new Tasks.GoHome(b), "storage"); return R.RUN; } // further out: a chest on the spot
@@ -483,7 +488,7 @@ public final class Work {
             return R.RUN;
         }
         private int stage, before;
-        private boolean tossed, light, through;
+        private boolean tossed, light, through, homed;
     }
 
     /** The chests at home fill up with things nobody will ever want: out with them, a bag at a time. */

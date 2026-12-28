@@ -698,7 +698,9 @@ public final class Survival {
         if (!foe) return false;
         double ox = 0, oz = 0; int n = 0;
         for (int k = 0; k < 8; k++) { double c = Math.cos(k * Math.PI / 4), s = Math.sin(k * Math.PI / 4); for (double r : new double[] {1, 2}) if (chasm(a.x() + c * r, a.z() + s * r)) { ox -= c / r; oz -= s / r; n++; break; } }
-        if (n == 0) { brinkAt = 0; return false; }
+        // clear of it: then the flight or the fight goes on for a while, and is not called back at every second step
+        if (n == 0) { if (brinkAt != 0) brinkOff = b.tick + 50; brinkAt = 0; return false; }
+        if (b.threats.mode == Threats.Mode.FLEE && brinkAt == 0 && b.tick - fledAt < 10 && b.tick - fleeSince > 20) return false; // running already, along a way that keeps clear of drops
         double l = Math.hypot(ox, oz);
         // a narrow bridge has an edge on both sides: no way back from it, so on with the fight or the way
         if (l < 0.5 || chasm(a.x() + ox / l, a.z() + oz / l) || chasm(a.x() + ox / l * 2, a.z() + oz / l * 2) || b.mem.info(P.floor(a.x() + ox / l), a.footY() + 1, P.floor(a.z() + oz / l)).height > 0) return false;

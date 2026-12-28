@@ -84,7 +84,7 @@ final class JobLog {
         if (e.done != e.doneThen) { e.doneThen = e.done; e.calls.clear(); }
         if (!BIG.contains(t.name)) {
             // a little job at one spot that failed six times running is not going to work now
-            long[] s = t.target == null ? null : spots.get(spot(t));
+            long[] s = t.target == null || !Set.of("mine", "place", "use").contains(t.name) ? null : spots.get(spot(t));
             return s == null || LITTLE.contains(t.name) || s[0] < 6 || b.tick - s[1] > 6000 ? null : "that failed six times running at this spot";
         }
         e.misses.removeIf(m -> b.tick - m > DAY / 2);
