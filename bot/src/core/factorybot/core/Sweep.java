@@ -37,7 +37,7 @@ final class Sweep {
     /** Is the ground that way known already? */
     private boolean seen(double deg) {
         double a = Math.toRadians(deg), sx = -Math.sin(a), sz = Math.cos(a);
-        int y = P.floor(b.me.y() + 0.2), known = 0, n = 0;
+        int y = b.me.footY(), known = 0, n = 0;
         for (int d = 6; d <= 24; d += 6) {
             n++;
             int x = P.floor(b.me.x() + sx * d), z = P.floor(b.me.z() + sz * d);

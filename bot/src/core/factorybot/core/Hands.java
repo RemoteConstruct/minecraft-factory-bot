@@ -141,7 +141,7 @@ public final class Hands {
         if (t != perchFor) { perchFor = t; perchTicks = 0; }
         if (b.tick < perchOff || b.bag.countBuilding() == 0) return false;
         if (perchTicks > 200) { perchOff = b.tick + 600; perchTicks = 0; return false; } // it does not work in a tight place like this
-        int fx = P.floor(a.x()), fy = P.floor(a.y() + 0.2), fz = P.floor(a.z());
+        int fx = P.floor(a.x()), fy = a.footY(), fz = P.floor(a.z());
         // where the water ends above me; under a ceiling there is no such place and the way out matters more
         int top = fy;
         while (top < fy + 9 && PathSearch.wet(b.mem.info(fx, top + 1, fz))) top++;

@@ -79,7 +79,7 @@ public final class Tasks {
             if (to == 0 && !down && (P.dist(p, a.x(), a.y(), a.z()) < 2.2 && a.onGround() || b.tick - last > 700)) { b.nav.stop(); if (!a.openSky()) { b.noClimb = b.tick + 1200; b.crumbs.clear(); } return done("up again"); }
             Nav.State s = walk(b, out, new Goal.Near(P.x(p), P.y(p), P.z(p), 1.5), dry >= 0 ? wayRound() : travel(b).dig(true).place(true));
             if (s == Nav.State.ARRIVED) { b.nav.stop(); dry = -1; soaked = 0; if (to == 0) { if (!down && a.hasSky() && !a.openSky()) { b.noClimb = b.tick + 1200; b.crumbs.clear(); } return done(down ? "back at the end of the mine" : "up again"); } i = to; }
-            if (s == Nav.State.FAILED) { b.nav.stop(); if (++bad > 3) { if (down) b.mine = null; else b.noClimb = b.tick + 2400; return fail("the way is blocked"); } i = to; }
+            if (s == Nav.State.FAILED) { b.nav.stop(); if (++bad > 3) { if (down) { b.mine = null; b.lostWay(List.of(way.get(way.size() - 1))); } else b.noClimb = b.tick + 2400; return fail("the way is blocked"); } i = to; }
             return R.RUN;
         }
     }
@@ -345,7 +345,7 @@ public final class Tasks {
             if (climbs < 3 && b.me.onGround() && b.inPit() && (b.me.openSky() || b.me.hasSky() && !Surface.deep(b) && b.skyPos != Long.MIN_VALUE && P.y(b.skyPos) > b.me.y() + 0.8)) {
                 // standing in a hole there is nowhere to walk to: out first, digging steps by hand if need be
                 climbs++;
-                int px = P.floor(b.me.x()), py = P.floor(b.me.y() + 0.2), pz = P.floor(b.me.z()), top = b.skyPos != Long.MIN_VALUE && P.dist(b.skyPos, px, py, pz) < 14 && P.y(b.skyPos) > py ? P.y(b.skyPos) : py + 3;
+                int px = P.floor(b.me.x()), py = b.me.footY(), pz = P.floor(b.me.z()), top = b.skyPos != Long.MIN_VALUE && P.dist(b.skyPos, px, py, pz) < 14 && P.y(b.skyPos) > py ? P.y(b.skyPos) : py + 3;
                 int[] d = Avatar.FACE[new int[] {0, 1, 4, 5}[(climbs + b.rnd.nextInt(4)) & 3]];
                 b.push(climbs == 1 && top == P.y(b.skyPos) ? new Goto(b, P.x(b.skyPos), top, P.z(b.skyPos), 1) : new Goto(b, px + d[0] * 5, top, pz + d[2] * 5, 2.5), "out of this hole");
                 return R.RUN;
@@ -689,7 +689,7 @@ public final class Tasks {
                 if (from != Long.MIN_VALUE && t0 < 13) { out.lookAt(b.me, P.x(from) + 0.5, P.y(from) + 0.15, P.z(from) + 0.5); return R.RUN; }
                 // it may lie in a pocket we cannot see into: step up to it, that picks it up
                 if (from != Long.MIN_VALUE && !stepped && Math.abs(P.y(from) - b.me.y()) < 2.6) {
-                    Goal g = new Goal.Near(P.x(from), P.floor(b.me.y() + 0.2), P.z(from), 1.5);
+                    Goal g = new Goal.Near(P.x(from), b.me.footY(), P.z(from), 1.5);
                     Nav.State s = walk(b, out, g, new Nav.Style());
                     if (s != Nav.State.MOVING || t0 > 60) { stepped = true; b.nav.stop(); }
                     return R.RUN;
@@ -970,7 +970,7 @@ public final class Tasks {
                 if (b.mem.info(x, y, z).height <= 0 || b.avoid.getOrDefault(top, 0L) > b.tick || P.dist(top, a.x(), a.y(), a.z()) > 24) { b.scaffold.remove(top); scaffoldWork = 0; continue; }
                 note += ", taking my steps down";
                 if (++scaffoldWork > 400) { skip(top); continue; }
-                if (P.floor(a.x()) == x && P.floor(a.z()) == z && P.floor(a.y() + 0.2) == y + 1) { b.nav.stop(); if (a.onGround()) b.hands.mine(out, x, y, z); return true; }
+                if (P.floor(a.x()) == x && P.floor(a.z()) == z && a.footY() == y + 1) { b.nav.stop(); if (a.onGround()) b.hands.mine(out, x, y, z); return true; }
                 b.push(new Mine(b, x, y, z), "taking my steps down");
                 scaffoldWork += 100;
                 return true;
@@ -1279,7 +1279,7 @@ public final class Tasks {
             if (b.threats.waters() && b.mem.info(x, y, z).height > 0) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (PathSearch.wet(b.mem.info(x + dx, y, z + dz)) || PathSearch.wet(b.mem.info(x + dx, y + 1, z + dz))) return false;
             // breaking it must not let lava out, and never dig the block we stand on
             if (!want.crop) for (int[] d : Avatar.FACE) if (b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA)) return false;
-            return !(P.floor(b.me.x()) == x && P.floor(b.me.z()) == z && y == P.floor(b.me.y() + 0.2) - 1);
+            return !(P.floor(b.me.x()) == x && P.floor(b.me.z()) == z && y == b.me.footY() - 1);
         }
         static boolean deepWater(Brain b, int x, int y, int z) { String l = b.mem.info(x, y, z).prop("level"); return (l.isEmpty() || l.equals("0")) && PathSearch.wet(b.mem.info(x, y, z)) && PathSearch.wet(b.mem.info(x, y - 1, z)) && (PathSearch.wet(b.mem.info(x, y - 2, z)) || PathSearch.wet(b.mem.info(x, y + 1, z))); }
         /** Under water, with no air to be had close by: not worth drowning for. */
@@ -1658,6 +1658,12 @@ public final class Tasks {
                 long in = b.mine.get(0), end = b.mine.get(b.mine.size() - 1);
                 if (P.y(end) < f[1] - 5 && Math.hypot(P.x(in) - a.x(), P.z(in) - a.z()) < 150) { noMine = b.tick + 2400; if (Math.hypot(P.x(end) - leash[0], P.z(end) - leash[1]) > leash[2] * 0.7) { leash[0] = P.x(end); leash[1] = P.z(end); } b.push(new WayBack(b, b.mine), "back down the mine"); return R.RUN; }
             }
+            // some other old stairs: a walk down beats digging the same thing again next to it
+            if (a.openSky() && b.tick > noMine && f[1] > want.bestY + 8) {
+                List<Long> w = b.wayDown(Math.max(want.bestY + 6, f[1] - 26), 90);
+                noMine = b.tick + 1200;
+                if (w != null) { long end = w.get(w.size() - 1); b.event("note", "there are stairs of mine at " + P.str(w.get(0)) + " already, down to y " + P.y(end)); if (Math.hypot(P.x(end) - leash[0], P.z(end) - leash[1]) > leash[2] * 0.7) { leash[0] = P.x(end); leash[1] = P.z(end); } b.push(new WayBack(b, w), "down my old stairs"); return R.RUN; }
+            }
             if (b.nearHome(f[0], f[2], Math.min(b.cfg.homeRadius, 14)) && (a.openSky() || b.home == null || P.y(b.home.pos()) - f[1] < 14)) {
                 note = "walking away from home before digging";
                 if (++digs > 20) return fail("could not get away from home to dig");
@@ -1889,7 +1895,7 @@ public final class Tasks {
         private final long at;
         private final String dim;
         private final Brain.Grave grave;
-        private final boolean told;
+        private boolean told;
         private boolean arrived;
         private int looks, clicks, tries, empties, taken, blind, digs, downs;
         private final Set<String> left = new HashSet<>();
@@ -1899,6 +1905,8 @@ public final class Tasks {
         Recover(Brain b, Brain.Grave g) { super(b, "recover_items"); grave = g; told = false; at = g == null ? Long.MIN_VALUE : g.at; dim = g == null ? "" : g.dim; if (g != null) at(at); }
         /** A place someone told us about. */
         Recover(Brain b, int x, int y, int z) { super(b, "recover_items"); grave = null; told = true; at = P.pack(x, y, z); dim = b.me.dimension(); at(at); }
+        /** I am standing next to it: none of the questions about a trip back there matter any more. */
+        Recover beside() { told = true; return this; }
         private R over(R r) { if (grave != null) { if (r == R.DONE && (seen || taken > 0) || ++grave.tries > 2) b.graves.remove(grave); b.save(); } return r; }
         protected R fail(String w) { return over(super.fail(w)); }
         protected R done(String w) { R r = over(super.done(w)); next(); return r; }
@@ -2755,6 +2763,7 @@ public final class Tasks {
         public void pause() { super.pause(); phase = 0; }
         public R tick(Out out) {
             if (made() >= want && b.me.menu() == null) {
+                if (placed != Long.MIN_VALUE && b.home != null && b.nearHome(P.x(placed), P.z(placed))) placed = Long.MIN_VALUE; // at home it stays where it is
                 if (placed != Long.MIN_VALUE) { long p = placed; placed = Long.MIN_VALUE; b.push(new Collect(b, i -> i.endsWith("crafting_table"), 6, 4), "our table"); b.push(new Mine(b, P.x(p), P.y(p), P.z(p)), "taking the table back"); return R.RUN; }
                 return done("made " + made() + " " + m.item);
             }
@@ -3169,7 +3178,7 @@ public final class Tasks {
                     note = "digging in";
                     double dx = x + 0.5 - a.x(), dz = z + 0.5 - a.z();
                     if (Math.hypot(dx, dz) > 0.2) { out.move(a, dx, dz); out.sneak = true; }
-                    int fy = P.floor(a.y() + 0.2);
+                    int fy = a.footY();
                     if (fy <= y - 3) { phase = 2; since = b.tick; return R.RUN; }
                     Cells.Info under = b.mem.info(x, fy - 1, z);
                     // stop early rather than fall into something we have not seen
@@ -3178,7 +3187,7 @@ public final class Tasks {
                 }
                 case 2 -> {
                     note = "closing the lid";
-                    int ly = P.floor(a.y() + 0.2) + 2;
+                    int ly = a.footY() + 2;
                     if (b.mem.info(x, ly, z).is(Cells.FULL) || b.tick - since > 200) { phase = 3; return R.RUN; }
                     b.hands.place(out, x, ly, z, i -> i.building, false);
                 }
@@ -3228,7 +3237,7 @@ public final class Tasks {
                         return R.RUN;
                     }
                     note = "climbing out";
-                    int fy = P.floor(a.y() + 0.2);
+                    int fy = a.footY();
                     // open the lid, then build up under our feet: that gets us out and fills the hole again
                     if (fy < y && P.floor(a.x()) == x && P.floor(a.z()) == z && b.bag.countBuilding() > 0 && tries < 3) {
                         for (int h = fy + 2; h <= y + 1; h++) if (b.mem.info(x, h, z).height > 0) { b.hands.mine(out, x, h, z); if (++lidWork > 400) { tries = 3; } return R.RUN; }

@@ -4,7 +4,7 @@ license = "All rights reserved"
 
 [[mods]]
 modId = "factorybot"
-version = "0.4.56"
+version = "0.4.57"
 displayName = "Factory Bot"
 description = "A helper that plays by sight: walks, gathers, crafts and keeps itself alive. Singleplayer only unless a server is listed in config/factorybot.cfg."
 displayTest = "IGNORE_ALL_VERSION"

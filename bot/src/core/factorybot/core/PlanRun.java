@@ -398,6 +398,15 @@ public final class PlanRun extends Task {
             if (meals() < 6) for (String f : FOOD) { int n = b.chests.total(f, b.me.dimension()); if (n > 0) { l.put(f, Math.min(16, n)); break; } }
             if (l.size() > 1) { dressAt = b.tick + 600; b.push(new Tasks.Fetch(b, l), "my things for the day"); return true; }
         }
+        // everything gone: seven iron make a shield and a helmet, and those come before any tool or trip. The rest of the suit after that
+        if (b.tick > bareAt && b.recipes != null && b.recentDeaths() > 0 && (plan.finished.contains("iron") || plan.finished.contains("armor")) && b.me.armor() < 8 && b.me.food() > 6 && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) {
+            boolean shield = total("minecraft:shield") > 0 || b.threats.shielded() || b.me.bag().size() > 40 && b.me.bag().get(40).kind.equals("shield");
+            Map<String, Integer> l = new LinkedHashMap<>(); String[] p = {"boots", "leggings", "chestplate", "helmet"};
+            if (!shield) l.put("minecraft:shield", 1);
+            for (int k = 3; k >= 0; k--) if (b.me.bag().size() > 40 && b.me.bag().get(36 + k).empty() && (l.isEmpty() || k == 3 || shield && b.me.armor() >= 2)) l.put("minecraft:iron_" + p[k], 1);
+            bareAt = b.tick + 1200;
+            if (!l.isEmpty() && dresses++ < 12) { b.event("note", "I died with nothing on: " + l.keySet() + " first"); b.push(new Work.Get(b, l, false).within(1500), "something to wear first"); return true; }
+        }
         // everything gone and iron at home: one list for all of it, one trip to the chests and one load in the furnace
         if (b.tick > kitAt && b.recipes != null && plan.finished.contains("armor") && b.home != null && b.home.dim().equals(b.me.dimension()) && !Tasks.Surface.deep(b) && b.me.food() > 6) {
             Map<String, Integer> own = b.atHand(), l = new LinkedHashMap<>();
@@ -441,7 +450,7 @@ public final class PlanRun extends Task {
             if (b.tick > oldTool.getOrDefault(kind, 0L)) for (String t : List.of("diamond", "iron", "stone")) if (b.chests.total("minecraft:" + t + "_" + kind, b.me.dimension()) > 0) { oldTool.put(kind, b.tick + 4000); b.push(new Tasks.Withdraw(b, "minecraft:" + t + "_" + kind, 1, null), "something to work with"); return true; }
             // worn out: a new one of stone at least, better when the plan already got that far
             if (plan.finished.contains("tools") && b.tick > toolsAt.getOrDefault(kind, 0L)) { toolsAt.put(kind, b.tick + 1500); // steel lasts 1000 blocks, iron 250; lead, the third metal with tools in this pack, only 32
-                String id = "minecraft:" + (plan.finished.contains("iron") ? "iron_" : "stone_") + kind;
+                String id = "minecraft:" + (plan.finished.contains("iron") && !b.bare() ? "iron_" : "stone_") + kind;
                 Map<String, Integer> my = b.owned(true);
                 int need = kind.equals("sword") ? 2 : 3;
                 if (my.getOrDefault("tfmg:steel_ingot", 0) >= need) id = "tfmg:steel_" + kind;
@@ -491,7 +500,7 @@ public final class PlanRun extends Task {
         // the barrel room: a wall when there is wood, and what lies about in loose chests goes in
         if (here && off < 40 && b.me.openSky() && b.me.y() > P.y(b.home.pos()) - 8) { Task t = Barrels.due(b, plan.finished.contains("farm1")); if (t != null) { b.push(t, "everything in one place"); return true; } }
         // the field: twice a day or so, when I am about anyway
-        if (b.farm != Long.MIN_VALUE && here && off < 90 && b.tick - b.farmed > 16000 && b.tick > farmAt && b.me.dayTime() < 11500) { farmAt = b.tick + 6000; b.push(new Farm.Field(b).within(420), "the wheat may be ripe"); return true; }
+        if (b.farm != Long.MIN_VALUE && here && off < 90 && b.me.gameTime() - b.reapedAt > 12000 && b.tick > farmAt && b.me.dayTime() < 11500) { farmAt = b.tick + 6000; b.push(new Farm.Field(b).within(420), "the wheat may be ripe"); return true; }
         // farms that run by themselves: what lies in their chests, once in a while
         if (here && off < 90 && b.me.dayTime() < 12000) for (Stations.Built q : b.stations.built) {
             Stations.Module m = b.stations.modules.get(q.id);
@@ -553,7 +562,7 @@ public final class PlanRun extends Task {
     static boolean stranded(Brain b) { return b.me.hasSky() && Tasks.Surface.deep(b) && P.y(b.skyPos) - b.me.y() > 9 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) == 0; }
     private final Map<String, Long> oldTool = new HashMap<>();
     private final Map<String, Integer> armTries = new HashMap<>();
-    private long armAt, farmAt, bedTry, ironAt, graveAt, toolAt, gearAt, dressAt, lookAt;
+    private int dresses; private long bareAt, armAt, farmAt, bedTry, ironAt, graveAt, toolAt, gearAt, dressAt, lookAt;
 
     /** One of everything: down the list from cheap to expensive, noting what cannot be had yet. */
     static final class Collection1 extends Task {

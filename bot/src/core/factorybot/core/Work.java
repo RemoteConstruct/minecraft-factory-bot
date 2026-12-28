@@ -1144,7 +1144,7 @@ public final class Work {
         private long crust() {
             long best = Long.MIN_VALUE;
             double bd = 1e9;
-            int px = P.floor(b.me.x()), py = P.floor(b.me.y() + 0.2), pz = P.floor(b.me.z());
+            int px = P.floor(b.me.x()), py = b.me.footY(), pz = P.floor(b.me.z());
             for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = -3; dy <= 2; dy++) {
                 long p = P.pack(px + dx, py + dy, pz + dz);
                 if (dx == 0 && dz == 0 || !b.mem.info(px + dx, py + dy, pz + dz).id.equals(OBS) || b.avoid.getOrDefault(p, 0L) > b.tick) continue;
@@ -1734,7 +1734,7 @@ public final class Work {
         /** Null when I stand on top and there is something to aim at. */
         private R climb(Out out) {
             Avatar a = b.me;
-            int need = tower[3] - Math.max(tower[1], P.floor(a.x()) == tower[0] && P.floor(a.z()) == tower[2] ? P.floor(a.y() + 0.2) : tower[1]);
+            int need = tower[3] - Math.max(tower[1], P.floor(a.x()) == tower[0] && P.floor(a.z()) == tower[2] ? a.footY() : tower[1]);
             if (need > b.bag.countBuilding() && !begged) { begged = true; b.push(obtain(b, "minecraft:cobblestone", need + 2), "blocks for a pillar"); return R.RUN; }
             if (need > b.bag.countBuilding()) { noTower = true; tower = null; return R.RUN; }
             if (P.floor(a.x()) != tower[0] || P.floor(a.z()) != tower[2]) {
@@ -1791,7 +1791,7 @@ public final class Work {
         public R tick(Out out) {
             if (!below && from != null) {
                 // climb down while the steps are still there
-                if (P.floor(b.me.y() + 0.2) <= from[1]) { below = true; b.nav.stop(); return R.RUN; }
+                if (b.me.footY() <= from[1]) { below = true; b.nav.stop(); return R.RUN; }
                 Nav.State s = Tasks.walk(b, out, new Goal.Near(from[0], from[1], from[2], 2.5), new Nav.Style());
                 if (s == Nav.State.ARRIVED || s == Nav.State.FAILED) { below = true; b.nav.stop(); }
                 return R.RUN;
@@ -1801,7 +1801,7 @@ public final class Work {
             for (long p : b.scaffold) if (top == Long.MIN_VALUE || P.y(p) > P.y(top)) top = p;
             if (top == Long.MIN_VALUE || ++down > 900) { b.scaffold.clear(); return done(note); }
             int sx = P.x(top), sy = P.y(top), sz = P.z(top);
-            if (P.floor(b.me.x()) == sx && P.floor(b.me.z()) == sz && P.floor(b.me.y() + 0.2) == sy + 1) { b.nav.stop(); if (b.me.onGround() || b.me.inWater()) b.hands.mine(out, sx, sy, sz); return R.RUN; }
+            if (P.floor(b.me.x()) == sx && P.floor(b.me.z()) == sz && b.me.footY() == sy + 1) { b.nav.stop(); if (b.me.onGround() || b.me.inWater()) b.hands.mine(out, sx, sy, sz); return R.RUN; }
             if (from != null && b.me.y() > from[1] + 2.5 && onto < 200) {
                 // still up here: get on top of my own pillar and take it down under my feet
                 onto++;

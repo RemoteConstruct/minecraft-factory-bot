@@ -162,12 +162,12 @@ public final class Gate {
         }
         public R tick(Out out) {
             if (b.me.dimension().equals(to)) {
-                if (arrived == 0) { arrived = b.tick; b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), P.floor(b.me.y() + 0.2), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
+                if (arrived == 0) { arrived = b.tick; b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
                 if (to.equals("minecraft:the_nether") && !bare && !covered && b.tick - arrived > 6) { covered = true; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) { b.push(new Cover(b).within(120), "out of sight of the ghasts"); return R.RUN; } }
                 if (covered) { b.nav.stop(); return done("arrived in " + to); }
                 // look before stepping out
                 if (b.tick - arrived < 40) { b.lookAround(out); return R.RUN; }
-                if (b.tick - arrived < 200 && b.mem.info(P.floor(b.me.x()), P.floor(b.me.y() + 0.2), P.floor(b.me.z())).is(Cells.PORTAL)) {
+                if (b.tick - arrived < 200 && b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) {
                     Nav.State s = Tasks.walk(b, out, new Goal.Away(new double[][] {{P.x(b.portals.get(to)) + 0.5, P.z(b.portals.get(to)) + 0.5}}, 3), new Nav.Style());
                     if (s != Nav.State.MOVING) { b.nav.stop(); return done("arrived in " + to); }
                     return R.RUN;
@@ -189,7 +189,7 @@ public final class Gate {
             }
             int x = P.x(gate), y = P.y(gate), z = P.z(gate);
             while (b.mem.info(x, y - 1, z).id.equals("minecraft:nether_portal")) y--;
-            Cells.Info here = b.mem.info(P.floor(b.me.x()), P.floor(b.me.y() + 0.2), P.floor(b.me.z()));
+            Cells.Info here = b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()));
             if (here.id.equals("minecraft:nether_portal")) { // stand still, it takes four seconds
                 if (since == 0) since = b.tick;
                 if (b.tick - since > 300) { since = 0; tries++; gate = Long.MIN_VALUE; }
@@ -210,7 +210,7 @@ public final class Gate {
             if (b.me.bumped() || b.me.onGround() && b.me.y() < y - 0.4 && Math.hypot(dx, dz) < 1.9) out.jump = true;
             if (b.tick - since > 80 && b.tick % 40 == 0) { StringBuilder q = new StringBuilder("travel: bumped " + b.me.bumped() + " ground " + b.me.onGround() + " here"); for (int d = -2; d <= 2; d++) for (int h = -1; h <= 2; h++) q.append(' ').append(Names.path(b.mem.info(Math.abs(dz) > Math.abs(dx) ? x : x + d, y + h, Math.abs(dz) > Math.abs(dx) ? z + d : z).id)); b.log(q.toString()); }
             // something grown or put in the way
-            if (b.tick - since > 60) for (int h = 0; h <= 1; h++) { int fx = P.floor(b.me.x() + Math.signum(dx) * (Math.abs(dx) > 0.4 ? 0.7 : 0)), fz = P.floor(b.me.z() + Math.signum(dz) * (Math.abs(dz) > 0.4 ? 0.7 : 0)), fy = P.floor(b.me.y() + 0.2) + h; Cells.Info i = b.mem.info(fx, fy, fz); if (i.height > 0 && i.breakable() && !i.id.endsWith("obsidian") && Names.natural(i.id)) { b.hands.mine(out, fx, fy, fz); return R.RUN; } }
+            if (b.tick - since > 60) for (int h = 0; h <= 1; h++) { int fx = P.floor(b.me.x() + Math.signum(dx) * (Math.abs(dx) > 0.4 ? 0.7 : 0)), fz = P.floor(b.me.z() + Math.signum(dz) * (Math.abs(dz) > 0.4 ? 0.7 : 0)), fy = b.me.footY() + h; Cells.Info i = b.mem.info(fx, fy, fz); if (i.height > 0 && i.breakable() && !i.id.endsWith("obsidian") && Names.natural(i.id)) { b.hands.mine(out, fx, fy, fz); return R.RUN; } }
             if (b.tick - since > 160) { b.log("travel: at " + b.me.x() + " " + b.me.y() + " " + b.me.z() + " and not into the portal at " + x + " " + y + " " + z); near = false; since = 0; tries++; gate = Long.MIN_VALUE; }
             return R.RUN;
         }

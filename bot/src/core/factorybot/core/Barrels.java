@@ -198,7 +198,7 @@ public final class Barrels {
             }
             for (int[] c : cells) if (!stands(c)) want.add(c);
             if (want.isEmpty()) {
-                if (P.floor(b.me.y() + 0.2) > s.y || !b.scaffold.isEmpty() && wait++ < 2) { up = 0; b.push(new Work.StepsDown(b, s.x, s.y, s.z, null).within(40), "taking my steps down"); return R.RUN; }
+                if (b.me.footY() > s.y || !b.scaffold.isEmpty() && wait++ < 2) { up = 0; b.push(new Work.StepsDown(b, s.x, s.y, s.z, null).within(40), "taking my steps down"); return R.RUN; }
                 s.walls++;
                 b.save();
                 b.event("barrels", s.walls + " of 4 walls stand, " + s.free(b.chests) + " free slots");
@@ -220,7 +220,7 @@ public final class Barrels {
             for (int[] q : want) if (q[1] < c[1] || q[1] == c[1] && b.hands.support(q[0], q[1], q[2], false) != null && b.hands.support(c[0], c[1], c[2], false) == null) c = q;
             int need = Math.max(0, c[1] - s.y - 1);
             boolean middle = Math.hypot(s.x + 0.5 - b.me.x(), s.z + 0.5 - b.me.z()) < 0.45 && b.me.onGround();
-            int stand = P.floor(b.me.y() + 0.2) - s.y;
+            int stand = b.me.footY() - s.y;
             if (!middle || stand < need) {
                 if (need > 0 && b.bag.countBuilding() < need - Math.max(0, stand)) { if (++looks > 9) return stop("no blocks for a step"); b.push(Work.obtain(b, "minecraft:cobblestone", 4), "a step"); return R.RUN; }
                 Nav.State q = Tasks.walk(b, out, new Goal.Near(s.x, s.y + Math.max(need, Math.max(0, middle ? stand : 0)), s.z, 0), new Nav.Style().place(true));

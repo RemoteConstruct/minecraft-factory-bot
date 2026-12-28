@@ -251,6 +251,21 @@ public final class AllTests {
         int y = 80; while (s.get(0, y - 1, 0) == s.AIR) y--; s.y = y;
         return s;
     }
+    /** Ground made of every shape a mod could bring, in no order at all. */
+    static Sim odd(long seed) {
+        Sim s = sim(); s.groundTop = 50; Random r = new Random(seed * 77);
+        double[] hs = {0.0625, 0.125, 0.25, 0.375, 0.4375, 0.5, 0.5625, 0.6, 0.7, 0.8, 0.875, 0.9375, 1.2, 1.5};
+        int[] id = new int[hs.length]; for (int i = 0; i < hs.length; i++) id[i] = s.reg("odd:block_" + i, Cells.PARTIAL, hs[i], 0.8, "pickaxe", false);
+        double a = r.nextDouble() * 6;
+        for (int x = -20; x <= 80; x++) for (int z = -30; z <= 30; z++) {
+            int h = 62 + (int) Math.round(2.2 * Math.sin(x * 0.21 + a) + 1.6 * Math.cos(z * 0.23) + 1.1 * Math.sin((x - z) * 0.5));
+            for (int y = 50; y <= h; y++) s.set(x, y, z, s.STONE);
+            if (Math.abs(x) + Math.abs(z) < 3) continue;
+            if (r.nextInt(100) < 55) s.set(x, h + 1, z, id[r.nextInt(id.length)]);
+            if (r.nextInt(100) < 12) s.set(x, h + 3, z, s.STONE);
+        }
+        int y = 80; while (s.get(0, y - 1, 0) == s.AIR) y--; s.y = y; if (seed % 2 == 0) s.give("minecraft:iron_pickaxe", 1); return s;
+    }
     static void move(String name, Supplier<Sim> w, String order, int limit, double tx, double tz) {
         TESTS.put("walk: " + name, () -> {
             Sim s = w.get(); go(s, cfg(), order); boolean f = s.finish(limit);
@@ -265,6 +280,13 @@ public final class AllTests {
         move("out of a dead end", () -> { Sim s = sim(); s.box(12, 64, -5, 12, 68, 5, s.OBSIDIAN); s.box(-5, 64, -5, 12, 68, -5, s.OBSIDIAN); s.box(-5, 64, 5, 12, 68, 5, s.OBSIDIAN); return s; }, "goto 20 64 0", 1500, 20, 0);
         move("stairs of full blocks", () -> { Sim s = sim(); for (int i = 0; i < 6; i++) s.box(5 + i, 64, -3, 30, 64 + i, 3, s.STONE); return s; }, "goto 20 70 0", 700, 20, 0);
         move("slabs and carpet height", () -> { Sim s = sim(); s.box(4, 64, -9, 6, 64, 9, s.SLAB); s.box(7, 64, -9, 30, 64, 9, s.STONE); return s; }, "goto 15 65 0", 500, 15, 0);
+        for (int i = 1; i <= 12; i++) { int k = i; TESTS.put("walk: odd heights " + i, () -> {
+            Sim s = odd(k); go(s, cfg(), "goto 60 0"); int hop = 0, worst = 0; double hx = s.x, hy = s.y, hz = s.z; int[] since = {0};
+            boolean f = false; for (int t = 0; t < 4000 && !f && !s.dead; t++) { f = s.finish(1); if (Math.abs(s.x - hx) + Math.abs(s.y - hy) / 3 + Math.abs(s.z - hz) > 1) { hx = s.x; hy = s.y; hz = s.z; since[0] = t; } else { worst = Math.max(worst, t - since[0]); if (t - since[0] > 60) hop++; } }
+            info = String.format("%d ticks, longest stand %d, lost %d, dug %d, placed %d, end %s", s.ticks, worst, hop, s.dug, s.placed, where(s));
+            if (Boolean.getBoolean("ODD")) System.out.println("ODD " + k + " " + info);
+            check(f && !s.dead && Math.hypot(s.x - 60.5, s.z - 0.5) < 2.5, "never got there: " + info); check(worst < 200, "stood in one place: " + info);
+        }); }
         move("one block gap", () -> { Sim s = sim(); s.box(8, 40, -30, 8, 63, 30, s.AIR); return s; }, "goto 16 64 0", 500, 16, 0);
         move("across water", () -> { Sim s = sim(); s.box(6, 58, -40, 14, 63, 40, s.WATER); return s; }, "goto 22 64 0", 900, 22, 0);
         move("through a door", () -> { Sim s = sim(); s.box(8, 64, -30, 8, 68, 30, s.OBSIDIAN); s.box(8, 64, 2, 8, 65, 2, s.DOOR); return s; }, "goto 16 64 0", 900, 16, 0);
@@ -726,6 +748,7 @@ public final class AllTests {
         TESTS.put("threat: slow ones left behind, whatever they are", () -> { for (String q : new String[] {"minecraft:zombie", "minecraft:husk", "minecraft:zombie_villager"}) { Sim s = sim(); s.time = 14000; Config c = cfg(); c.night = "work"; s.give("minecraft:iron_sword", 1); go(s, c, "goto 90 64 0"); s.mob(q, -7, 64, 2); int t = 0, busy = 0; while (t++ < 1500 && s.brain.hasWork()) { s.step(); if (s.brain.threats.busy()) busy++; } check(s.x > 85, where(s)); check(busy < 60 && t < 560, q + " busy " + busy + " of " + t); info += t + "/" + busy + " "; } });
         TESTS.put("recover: not a third time in my shirt", () -> { Sim s = sim(); s.time = 2000; s.give("minecraft:iron_sword", 1); go(s, cfg(), "idle 20"); s.run(30); long p = P.pack(40, 64, 0); check(s.brain.match(p), "first"); for (int i = 0; i < 2; i++) { var g = new Brain.Grave(P.pack(38 + i * 6, 64, 3), "minecraft:overworld", true, 0); g.when = s.brain.me.gameTime(); s.brain.graves.add(g); } check(!s.brain.match(p) && s.brain.match(P.pack(-40, 64, 0)), "goes again"); });
         TESTS.put("barren: a log that never breaks", () -> { Sim s = sim(); s.rich = true; Rhythm.oak(s, 5, 0, 5, 1); Rhythm.oak(s, 24, 6, 5, 2); s.unbreakable = p -> P.x(p) < 12; go(s, cfg(), "gather logs 4"); int t = 0; while (t++ < 12000 && s.brain.hasWork()) s.step(); check(s.count("minecraft:oak_log") >= 4, "logs " + s.count("minecraft:oak_log") + where(s)); info = t + " ticks"; });
+        TESTS.put("recover: a body beside the way is taken along", () -> { Sim s = sim(); s.time = 2000; s.mob("corpse:corpse", 24.5, 64, 5.5); s.grave[3] = s.item("minecraft:iron_pickaxe", 1); go(s, cfg(), "goto 60 64 0"); s.finish(2500); check(s.count("minecraft:iron_pickaxe") == 1, "walked past it " + where(s)); check(s.x > 57, "never went on " + where(s)); });
         TESTS.put("recover: things out of the corpse", () -> { Sim s = sim(); s.time = 2000; s.mob("corpse:corpse", 30.5, 64, 3.5); s.grave[3] = s.item("minecraft:iron_pickaxe", 1); s.grave[40] = s.item("minecraft:cobblestone", 33); go(s, cfg(), "recover_items 30 64 4"); s.finish(1500); check(s.count("minecraft:iron_pickaxe") == 1 && s.count("minecraft:cobblestone") == 33, where(s)); check(did("got my things back"), where(s)); });
         TESTS.put("mining: blocks under water", () -> { Sim s = sim(); s.box(-4, 60, -4, 4, 63, 4, s.WATER); s.give("minecraft:stone_pickaxe", 1); for (int i = 0; i < 4; i++) s.set(i, 61, 1, s.IRON); s.box(-4, 60, -4, 4, 60, 4, s.STONE); go(s, cfg(), "mine 1 61 1"); s.finish(1600); check(s.get(1, 61, 1) != s.IRON, where(s)); info = s.ticks + " ticks"; });
         TESTS.put("feel: goes somewhere", () -> { for (int k = 0; k < 4; k++) { Sim s = hills(20 + k); go(s, cfg(), "explore 180"); Set<Long> cells = new HashSet<>(); double walked = 0, px = s.x, pz = s.z; for (int i = 0; i < 3600 && s.brain.hasWork(); i++) { s.step(); walked += Math.hypot(s.x - px, s.z - pz); px = s.x; pz = s.z; cells.add(P.pack(P.floor(s.x) >> 3, 0, P.floor(s.z) >> 3)); }

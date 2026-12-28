@@ -14,6 +14,8 @@ public interface Avatar {
     double vy();
     float yaw(); float pitch();
     boolean onGround(); boolean inWater(); boolean eyesInWater(); boolean inLava(); boolean onFire(); /** Inside powder snow, or still freezing from it. */ default boolean freezing() { return false; } /** The head is inside a block: sand or gravel came down. */ default boolean buried() { return false; } boolean bumped(); boolean climbing();
+    /** The cell the feet are in. On a farmland path or a modded shape the feet rest a little below the edge of the cell they count for. */
+    default int footY() { return P.floor(y() + (onGround() ? 0.4374 : 0.2)); }
     float health(); float maxHealth();
     /** What burns before the food bar does: with a full bar and some of this, health comes back ten times as fast. */
     default float saturation() { return 5; }

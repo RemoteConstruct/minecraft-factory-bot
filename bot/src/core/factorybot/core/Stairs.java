@@ -64,7 +64,7 @@ final class Stairs extends Task {
         }
         if (floor.height < 0.95 || floor.is(Cells.HURT)) {
             // an open cave down there is a gift: from the edge down into it, and on from the bottom
-            if (!cave && b.tick > b.noCave && !floor.is(Cells.HURT | Cells.WATER) && y - bottom > 3 && !b.hasTask("into_cave")) { cave = true; b.push(new IntoCave(b, dx, dz, bottom), "a cave under my stairs"); return R.RUN; }
+            if (!cave && !b.bare() && b.tick > b.noCave && !floor.is(Cells.HURT | Cells.WATER) && y - bottom > 3 && !b.hasTask("into_cave")) { cave = true; b.push(new IntoCave(b, dx, dz, bottom), "a cave under my stairs"); return R.RUN; }
             return fail("a hole under the next step");
         }
         cellAt = P.pack(nx, y - 1, nz);

@@ -103,10 +103,18 @@ public final class Nav {
         return true;
     }
     public static int[] feet(Avatar a, Remembered m) {
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
-        if (!a.onGround() || !Double.isNaN(PathSearch.floorY(m, x, y, z))) return new int[] {x, y, z};
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        double own = PathSearch.floorY(m, x, y, z);
+        if (!a.onGround() || Math.abs(own - a.y()) < 0.1) return new int[] {x, y, z};
         double bd = 9;
         int[] r = {x, y, z};
+        // standing on the edge of something next to me: what holds me up is where I am
+        for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
+            if (i > 0 && a.x() + 0.31 < x + 1 || i < 0 && a.x() - 0.31 > x || k > 0 && a.z() + 0.31 < z + 1 || k < 0 && a.z() - 0.31 > z) continue;
+            double d = Math.hypot(x + i + 0.5 - a.x(), z + k + 0.5 - a.z());
+            if (d < bd && Math.abs(PathSearch.floorY(m, x + i, y, z + k) - a.y()) < 0.1) { bd = d; r = new int[] {x + i, y, z + k}; }
+        }
+        if (bd < 9 || !Double.isNaN(own)) return r;
         for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) {
             double d = Math.hypot(x + i + 0.5 - a.x(), z + k + 0.5 - a.z());
             if (d < bd && d < 1.15 && !Double.isNaN(PathSearch.floorY(m, x + i, y, z + k))) { bd = d; r = new int[] {x + i, y, z + k}; }
@@ -360,7 +368,7 @@ public final class Nav {
     /** Has something we have now seen made the next steps wrong? */
     private boolean stale() {
         Remembered m = b.mem;
-        int px = P.floor(b.me.x()), py = P.floor(b.me.y() + 0.2), pz = P.floor(b.me.z());
+        int px = P.floor(b.me.x()), py = b.me.footY(), pz = P.floor(b.me.z());
         for (int i = at; i < Math.min(path.size(), at + 10); i++) {
             PathSearch.Step s = path.get(i);
             boolean known = m.known(s.x, s.y, s.z) && m.known(s.x, s.y - 1, s.z);
@@ -377,9 +385,17 @@ public final class Nav {
                     && !(i > 0 && path.get(i - 1).place)) return true;
         }
         PathSearch.Step s = path.get(at);
+        if (tooHigh(s)) return true;
         return Math.abs(s.x - px) + Math.abs(s.z - pz) > 4 || s.y - py > 2;
     }
 
+    /** I slipped off, or it was higher than it looked: no jump gets me up there from where my feet are now. */
+    private boolean tooHigh(PathSearch.Step s) {
+        Avatar a = b.me;
+        if (!a.onGround() || a.inWater() || a.climbing() || s.kind == PathSearch.Kind.SWIM || s.kind == PathSearch.Kind.CLIMB || s.kind == PathSearch.Kind.PILLAR) return false;
+        double fy = PathSearch.floorY(b.mem, s.x, s.y, s.z);
+        return (Double.isNaN(fy) ? s.y : fy) - a.y() > 1.26;
+    }
     private int peek;
     private boolean landingKnown(PathSearch.Step s, int fromY) {
         Remembered m = b.mem;
@@ -521,7 +537,7 @@ public final class Nav {
                     centredAt = b.tick; centred++;
                     boolean again = centred > 30 && centred % 70 > 30; // only when jumping has got me nowhere
                     // half under the ceiling next door the jump ends at once: to the middle of my own block first
-                    int hx = P.floor(a.x()), hz = P.floor(a.z()), hy = P.floor(a.y() + 0.2) + 2;
+                    int hx = P.floor(a.x()), hz = P.floor(a.z()), hy = a.footY() + 2;
                     if (again && b.mem.info(hx, hy, hz).height > 0 && at > 0 && path.get(at - 1).y == hy - 2 && b.mem.info(path.get(at - 1).x, hy, path.get(at - 1).z).height <= 0) {
                         PathSearch.Step q = path.get(at - 1); // the step up starts one block on
                         out.move(a, q.x + 0.5 - a.x(), q.z + 0.5 - a.z());
@@ -613,7 +629,7 @@ public final class Nav {
     /** Nothing over my head and firm level ground as far as the jump goes. */
     private boolean roomToHop(double tx, double tz, double run) {
         Avatar a = b.me;
-        int y = P.floor(a.y() + 0.2);
+        int y = a.footY();
         double dx = (tx - a.x()) / run, dz = (tz - a.z()) / run;
         for (double r = 0; r <= 4.6; r += 0.5) {
             int x = P.floor(a.x() + dx * r), z = P.floor(a.z() + dz * r);

@@ -34,7 +34,7 @@ final class Perch extends Task {
         if (phase >= 1 && b.tick - bedAsk > 60) { bedAsk = b.tick; if (a.dayTime() > 12560 && a.dayTime() < 22500 && b.bedNear() && quiet(b) && !b.hasTask("sleep")) { b.push(new Tasks.Sleep(b).within(100), "they are gone: to bed"); return R.RUN; } }
         long t = a.dayTime();
         boolean day = t < 12500 || t > 23200;
-        int fx = P.floor(a.x()), fy = P.floor(a.y() + 0.2), fz = P.floor(a.z());
+        int fx = P.floor(a.x()), fy = a.footY(), fz = P.floor(a.z());
         switch (phase) {
             case 0 -> {
                 if (day) return done("it is day");

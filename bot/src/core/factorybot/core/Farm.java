@@ -14,9 +14,17 @@ final class Farm {
         private int phase, tries, seeds, looks, spots, earths;
         private String err = "";
         private final Set<Long> done = new HashSet<>();
-        private boolean asked, homed, made, ok = true;
+        private boolean stocked, asked, homed, made, ok = true;
         private int[] place;
         private int reaped = -1, had;
+        /** Water reaches four blocks: with seeds to spare the field grows by one more ring wherever there is earth for it. */
+        private boolean row(int dx, int dz) {
+            if (Math.abs(dx) <= HALF && Math.abs(dz) <= HALF) return true;
+            int a = P.x(b.farm) + dx, y = P.y(b.farm), c = P.z(b.farm) + dz;
+            Cells.Info up = b.mem.info(a, y, c);
+            return b.mem.known(a, y - 1, c) && soil(b.mem.info(a, y - 1, c)) && (up.is(Cells.CROP | Cells.AIR) || Hands.soft(up) && !up.id.endsWith("torch")) && b.mem.info(a, y + 1, c).height <= 0
+                    && !b.stations.inside(b.me.dimension(), a, y, c) && (up.is(Cells.CROP) || b.farmed > 0 && b.bag.count("minecraft:wheat_seeds") > 0);
+        }
         Field(Brain b) { super(b, "farm"); note = b.farm == Long.MIN_VALUE ? "a small wheat field" : "looking after the wheat"; }
         public void childDone(Task c, boolean good) { ok = good; if (!good) { err = c.note; tries++; } }
         /** Seven by seven of earth, open above, nothing of ours on it. */
@@ -117,16 +125,17 @@ final class Farm {
                     return R.RUN;
                 }
                 int ripe = 0;
-                for (int dx = -HALF; dx <= HALF; dx++) for (int dz = -HALF; dz <= HALF; dz++) if (b.mem.info(x + dx, y, z + dz).is(Cells.RIPE)) ripe++;
+                for (int dx = -HALF - 1; dx <= HALF + 1; dx++) for (int dz = -HALF - 1; dz <= HALF + 1; dz++) if (b.mem.info(x + dx, y, z + dz).is(Cells.RIPE)) ripe++;
                 if (ripe > 0 && reaped++ < 3) { b.push(new Tasks.Gather(b, "wheat", ripe).reach(16).within(240), "it is ripe"); return R.RUN; }
                 phase = 3; looks = 0;
             }
+            if (phase == 3 && !stocked && b.bag.count("minecraft:wheat_seeds") < 32 && b.chests.total("minecraft:wheat_seeds", b.me.dimension()) >= 16) { stocked = true; b.push(new Tasks.Withdraw(b, "minecraft:wheat_seeds", 48, null).within(90), "seeds for the field"); return R.RUN; }
             if (phase == 3) { // till and sow, from the water outwards
                 int sown = 0, free = 0;
                 int[] next = null;
                 double bd = 1e9;
-                for (int dx = -HALF; dx <= HALF; dx++) for (int dz = -HALF; dz <= HALF; dz++) {
-                    if (dx == 0 && dz == 0) continue;
+                for (int dx = -HALF - 1; dx <= HALF + 1; dx++) for (int dz = -HALF - 1; dz <= HALF + 1; dz++) {
+                    if (dx == 0 && dz == 0 || !row(dx, dz)) continue;
                     long p = P.pack(x + dx, y, z + dz);
                     Cells.Info up = b.mem.info(x + dx, y, z + dz);
                     if (up.is(Cells.CROP)) { sown++; continue; }
@@ -135,7 +144,7 @@ final class Farm {
                     double d = Math.max(Math.abs(dx), Math.abs(dz)) * 3 + P.dist(p, b.me.x(), b.me.y(), b.me.z());
                     if (d < bd) { bd = d; next = new int[] {x + dx, y, z + dz}; }
                 }
-                note = sown + " of 48 sown";
+                note = sown + " sown";
                 if (next != null && b.bag.count("minecraft:wheat_seeds") > 0) {
                     int a = next[0], c = next[2];
                     long p = P.pack(a, y, c);
@@ -181,12 +190,12 @@ final class Farm {
         private R over() {
             int sown = 0;
             int x = P.x(b.farm), y = P.y(b.farm), z = P.z(b.farm);
-            for (int dx = -HALF; dx <= HALF; dx++) for (int dz = -HALF; dz <= HALF; dz++) if (b.mem.info(x + dx, y, z + dz).is(Cells.CROP)) sown++;
+            for (int dx = -HALF - 1; dx <= HALF + 1; dx++) for (int dz = -HALF - 1; dz <= HALF + 1; dz++) if (b.mem.info(x + dx, y, z + dz).is(Cells.CROP)) sown++;
             if (sown == 0 && b.farmed == 0) return fail("nothing was sown: " + err);
-            b.farmed = b.tick;
+            b.farmed = b.tick; b.reapedAt = b.me.gameTime();
             b.save();
-            b.event("farm_done", sown + " of 48 blocks sown at " + P.str(b.farm));
-            return done(sown + " of 48 sown" + (b.bag.count("minecraft:bread") > 0 ? ", " + b.bag.count("minecraft:bread") + " bread in the bag" : ""));
+            b.event("farm_done", sown + " blocks sown at " + P.str(b.farm));
+            return done(sown + " sown" + (b.bag.count("minecraft:bread") > 0 ? ", " + b.bag.count("minecraft:bread") + " bread in the bag" : ""));
         }
     }
 

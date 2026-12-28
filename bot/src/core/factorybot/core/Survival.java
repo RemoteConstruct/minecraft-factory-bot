@@ -31,7 +31,7 @@ public final class Survival {
                     ouch = b.tick; ox = a.x(); oy = a.y(); oz = a.z();
                     StringJoiner j = new StringJoiner(" ");
                     Set<String> ids = new LinkedHashSet<>();
-                    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { Cells.Info i = b.mem.info(P.floor(a.x()) + x, P.floor(a.y() + 0.2) + y, P.floor(a.z()) + z); if (!i.is(Cells.AIR)) ids.add(Names.path(i.id)); }
+                    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { Cells.Info i = b.mem.info(P.floor(a.x()) + x, a.footY() + y, P.floor(a.z()) + z); if (!i.is(Cells.AIR)) ids.add(Names.path(i.id)); }
                     for (Sighting s : b.vision.sightings.values()) if (b.tick - s.seenTick < 100 && s.dist(a.x(), a.y(), a.z()) < 16) j.add(s.type + "@" + Math.round(s.dist(a.x(), a.y(), a.z())));
                     b.log("something hurts me and I do not see what: effects [" + a.effects() + "]" + (a.onFire() ? " on fire" : "") + ", in me " + b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.1), P.floor(a.z())).id + " " + b.mem.info(P.floor(a.x()), P.floor(a.y() + 1.1), P.floor(a.z())).id + ", under me " + b.mem.info(P.floor(a.x()), P.floor(a.y() - 0.2), P.floor(a.z())).id + ", round me " + ids + ", in sight " + j);
                 }
@@ -76,7 +76,7 @@ public final class Survival {
         if (a.eyesInWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy()) out.jump = true; // nobody stands about on the sea floor
         // hanging in vines and getting nowhere: cut them
         if (a.menu() == null && b.nav.state == Nav.State.MOVING && b.threats.nearest() > 3) {
-            int vx = P.floor(a.x()), vy = P.floor(a.y() + 0.2), vz = P.floor(a.z());
+            int vx = P.floor(a.x()), vy = a.footY(), vz = P.floor(a.z());
             if (Math.abs(a.x() - hangX) + Math.abs(a.z() - hangZ) > 0.6 || Math.abs(a.y() - hangY) > 1.1) { hangX = a.x(); hangY = a.y(); hangZ = a.z(); hangAt = b.tick; }
             if (b.tick - hangAt > 50 && b.tick - hangAt < 260) for (int h = 0; h <= 2; h++) if (Hands.vine(b.mem.info(vx, vy + h, vz))) { doing = "cutting my way out of the vines"; b.hands.cut(out, vx, vy + h, vz); return true; }
             if (b.tick - hangAt > 600) hangAt = b.tick;
@@ -87,7 +87,7 @@ public final class Survival {
             double[] v = b.nav.state == Nav.State.MOVING && b.nav.at < b.nav.path.size() ? new double[] {b.nav.path.get(b.nav.at).x + 0.5 - a.x(), b.nav.path.get(b.nav.at).z + 0.5 - a.z()} : new double[] {0, 0};
             double l = Math.max(0.01, Math.hypot(v[0], v[1]));
             for (double r = 0; r <= (l > 0.05 ? 1.3 : 0) && !web; r += 0.65) for (int h = 1; h >= 0 && !web; h--) {
-                int x = P.floor(a.x() + v[0] / l * r), y = P.floor(a.y() + 0.2) + h, z = P.floor(a.z() + v[1] / l * r);
+                int x = P.floor(a.x() + v[0] / l * r), y = a.footY() + h, z = P.floor(a.z() + v[1] / l * r);
                 if (b.mem.info(x, y, z).id.endsWith("cobweb") && b.avoid.getOrDefault(P.pack(x, y, z), 0L) <= b.tick) { web = true; wx = x; wy = y; wz = z; }
             }
             if (web) {
@@ -96,7 +96,7 @@ public final class Survival {
                 else { doing = "cutting a cobweb"; b.hands.mine(out, wx, wy, wz); return true; }
             }
         }
-        Cells.Info feet = b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        Cells.Info feet = b.mem.info(P.floor(a.x()), a.footY(), P.floor(a.z()));
         if (a.buried()) {
             // every second counts: hit what the head is in, more of it may come down after
             doing = "digging my head free";
@@ -130,7 +130,7 @@ public final class Survival {
         if (chest.is(Cells.HURT)) return hazard(out, "getting out of " + chest.id, false);
         // a flame in the next cell burns as well when my elbow is in it
         for (int c = 0; c < 4; c++) {
-            Cells.Info i = b.mem.info(P.floor(a.x() + (c < 2 ? 0.31 : -0.31)), P.floor(a.y() + 0.2), P.floor(a.z() + (c % 2 == 0 ? 0.31 : -0.31)));
+            Cells.Info i = b.mem.info(P.floor(a.x() + (c < 2 ? 0.31 : -0.31)), a.footY(), P.floor(a.z() + (c % 2 == 0 ? 0.31 : -0.31)));
             if (i.is(Cells.HURT) && i.id.contains("fire") && a.menu() == null) return hazard(out, "getting away from " + i.id, false);
         }
         if (a.onFire() && a.health() < 16 && !a.inWater() && b.threats.nearest() > 5) { // whoever stands there and hits me comes first
@@ -259,7 +259,7 @@ public final class Survival {
         if (lava) out.jump = true;
         double bd = 1e9;
         int[] best = null;
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         for (int dy = -1; dy <= 3; dy++) for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
             if (Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz))) continue;
             if (b.mem.info(x + dx, y + dy, z + dz).is(Cells.HURT | Cells.LAVA)) continue;
@@ -287,8 +287,8 @@ public final class Survival {
     private boolean homeward;
     private void trail() {
         Avatar a = b.me;
-        if (!a.eyesInWater()) { dive.clear(); homeward = false; dive.add(P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()))); return; }
-        long c = P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        if (!a.eyesInWater()) { dive.clear(); homeward = false; dive.add(P.pack(P.floor(a.x()), a.footY(), P.floor(a.z()))); return; }
+        long c = P.pack(P.floor(a.x()), a.footY(), P.floor(a.z()));
         int k = dive.indexOf(c);
         if (k >= 0) { while (dive.size() > k + 1) dive.remove(dive.size() - 1); } else { dive.add(c); if (dive.size() > 400) dive.remove(0); }
     }
@@ -324,7 +324,7 @@ public final class Survival {
     private long diveAt = -9999;
     private long[] breath() {
         Avatar a = b.me;
-        long from = P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        long from = P.pack(P.floor(a.x()), a.footY(), P.floor(a.z()));
         long[] hope = null;
         double hopeFar = 0;
         for (int pass = 0; pass < 2; pass++) {
@@ -380,7 +380,7 @@ public final class Survival {
         if (b.tick - diveAt > 100) { diveX = a.x(); diveZ = a.z(); }
         diveAt = b.tick;
         if (b.tick - wayWhen >= 12) { way = back(breath()); wayAt = 0; wayWhen = b.tick; }
-        int fx = P.floor(a.x()), fy = P.floor(a.y() + 0.2), fz = P.floor(a.z());
+        int fx = P.floor(a.x()), fy = a.footY(), fz = P.floor(a.z());
         while (wayAt < way.length && P.x(way[wayAt]) == fx && P.y(way[wayAt]) <= fy && P.z(way[wayAt]) == fz) wayAt++;
         if (wayAt >= way.length) {
             // the way I dug myself was full of air: back along it, it may be so still
@@ -522,7 +522,7 @@ public final class Survival {
     private long boxSince = -999, boxNot = -999, boxRest = -999;
     /** The cells round my body somebody could come or shoot through. */
     private List<int[]> gaps() {
-        int x = P.floor(b.me.x()), y = P.floor(b.me.y() + 0.2), z = P.floor(b.me.z());
+        int x = P.floor(b.me.x()), y = b.me.footY(), z = P.floor(b.me.z());
         List<int[]> l = new ArrayList<>();
         for (int f = 0; f < 6; f++) { int[] d = Avatar.FACE[f]; if (d[1] != 0) continue; for (int h = 0; h < 2; h++) if (b.mem.info(x + d[0], y + h, z + d[2]).height < 0.9) l.add(new int[] {x + d[0], y + h, z + d[2]}); }
         if (b.mem.info(x, y + 2, z).height <= 0) l.add(new int[] {x, y + 2, z});
@@ -589,7 +589,7 @@ public final class Survival {
         if (!on) { boxSince = b.tick; boxOpen = open; }
         if (b.tick - boxSince > 80) { boxNot = b.tick + 300; boxSince = -999; return false; }
         final double fx = mx, fz = mz;
-        int px = P.floor(a.x()), py = P.floor(a.y() + 0.2), pz = P.floor(a.z());
+        int px = P.floor(a.x()), py = a.footY(), pz = P.floor(a.z());
         l.sort(Comparator.comparingDouble(q -> -((q[0] - px) * fx + (q[2] - pz) * fz) * 4 + (q[1] - py)));
         for (int[] q : l) {
             boolean taken = false;
@@ -611,7 +611,7 @@ public final class Survival {
         Avatar a = b.me;
         double dx = t.x - a.x(), dz = t.z - a.z(), l = Math.hypot(dx, dz);
         if (l < 1.7 || l > (t.swelling ? 6 : 8) || !a.onGround() || a.inWater() || b.bag.countBuilding() == 0) return false;
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2) + 1, z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY() + 1, z = P.floor(a.z());
         if (b.mem.info(x, y + 1, z).height <= 0 && b.mem.info(x, y + 2, z).height <= 0) return false; // room to run
         int[][] c = Math.abs(dx) > Math.abs(dz) ? new int[][] {{(int) Math.signum(dx), 0}} : new int[][] {{0, (int) Math.signum(dz)}};
         int px = x + c[0][0], pz = z + c[0][1];
@@ -630,7 +630,7 @@ public final class Survival {
         List<Sighting> l = new ArrayList<>();
         for (Sighting s : b.threats.hostile) if (Threats.kind(s).range() >= 12 && b.tick - s.seenTick < 60 && s.dist(a.x(), a.y(), a.z()) < 18) l.add(s);
         if (l.isEmpty()) return null;
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         int[] best = null; double bd = 14;
         for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 1; dy >= -2; dy--) {
             double d = Math.hypot(dx, dz) + Math.abs(dy);
@@ -645,14 +645,14 @@ public final class Survival {
     /** Nearest dry place to stand on, or null. */
     private double[] shore() {
         Avatar a = b.me;
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         for (int r = 1; r <= 14; r++) { double bd = 1e9; double[] best = null; for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; for (int dy = -1; dy <= 2; dy++) if (!Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz)) && !PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) { double d = dx * dx + dz * dz; for (Sighting s : b.threats.hostile) if (Math.hypot(s.x - x - dx, s.z - z - dz) < 3) d += 60; if (d < bd) { bd = d; best = new double[] {x + dx + 0.5, z + dz + 0.5, y + dy}; } } } if (best != null) return best; }
         return null;
     }
     private boolean edgeAhead(double dx, double dz) {
         double l = Math.hypot(dx, dz);
         if (l < 1e-3) return true;
-        int x = P.floor(b.me.x() + dx / l), y = P.floor(b.me.y() + 0.2), z = P.floor(b.me.z() + dz / l);
+        int x = P.floor(b.me.x() + dx / l), y = b.me.footY(), z = P.floor(b.me.z() + dz / l);
         for (int d = 1; d <= 3; d++) if (b.mem.info(x, y - d, z).height > 0) return false;
         return true;
     }
@@ -688,7 +688,7 @@ public final class Survival {
         }
         if (den == null) {
             if (!big && !grave || b.threats.nearest() < 2.2 || !a.onGround()) return false;
-            int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+            int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
             double best = 1e9;
             for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) for (int dy = -1; dy <= 1; dy++) {
                 int cx = x + dx, cy = y + dy, cz = z + dz;
@@ -753,7 +753,7 @@ public final class Survival {
         Avatar a = b.me;
         Threats.Kind k = Threats.kind(t);
         out.still();
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         if (k.range() < 5 && !k.explodes() && b.bag.countBuilding() >= 3 && a.y() - t.y < 3 && b.mem.info(x, y + 2, z).height <= 0) {
             doing = "cornered: going up out of reach";
             out.look = true; out.yaw = a.yaw(); out.pitch = 88; out.urgent = true;
@@ -784,7 +784,7 @@ public final class Survival {
         for (double t : new double[] {0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6}) {
             double c = Math.cos(t), s = Math.sin(t), x = dx * c - dz * s, z = dx * s + dz * c;
             boolean open = !edgeAhead(x, z);
-            for (double r = 0.7; r < 1.6 && open; r += 0.7) { int px = P.floor(a.x() + x * r), pz = P.floor(a.z() + z * r), py = P.floor(a.y() + 0.2); open = b.mem.info(px, py, pz).height <= 0.6 && b.mem.info(px, py + 1, pz).height <= 0 && !b.mem.info(px, py, pz).is(Cells.WATER | Cells.LAVA | Cells.HURT); }
+            for (double r = 0.7; r < 1.6 && open; r += 0.7) { int px = P.floor(a.x() + x * r), pz = P.floor(a.z() + z * r), py = a.footY(); open = b.mem.info(px, py, pz).height <= 0.6 && b.mem.info(px, py + 1, pz).height <= 0 && !b.mem.info(px, py, pz).is(Cells.WATER | Cells.LAVA | Cells.HURT); }
             if (open) return new double[] {x, z};
         }
         return null;
@@ -916,7 +916,7 @@ public final class Survival {
             if (b.threats.mode != Threats.Mode.FIGHT || t == null || !Threats.shoots(t) || t.heard || b.tick < wallNext || !a.onGround() || a.inWater() || b.bag.countBuilding() < 2) return false;
             double dx = t.x - a.x(), dz = t.z - a.z();
             if (Math.hypot(dx, dz) < 8 || b.threats.veiled(t)) return false;
-            int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+            int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
             int[] c = Math.abs(dx) > Math.abs(dz) ? new int[] {x + (int) Math.signum(dx), y, z} : new int[] {x, y, z + (int) Math.signum(dz)};
             if (b.foreign(c[0], c[2]) || !b.mem.info(c[0], y - 1, c[2]).is(Cells.FULL)) return false;
             wall = c; wallSince = b.tick;
@@ -1099,7 +1099,7 @@ public final class Survival {
     private void upkeep() {
         Avatar a = b.me;
         // in running water deep down for a while and still not out of it: no more swimming against it
-        Cells.Info run = b.mem.info(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        Cells.Info run = b.mem.info(P.floor(a.x()), a.footY(), P.floor(a.z()));
         if (a.inWater() && a.hasSky() && !a.openSky() && Tasks.Surface.deep(b) && !run.prop("level").isEmpty() && !run.prop("level").equals("0")) soak += 1; else if (soak > 0 && b.tick % 3 == 0) soak--;
         if (soak > 45 && soak % 30 == 16 && plugsSet < 4 && b.bag.countBuilding() > 2 && !b.hasTask("rise") && !b.hasTask("place") && b.tasks().stream().noneMatch(t -> t instanceof Tasks.Kelp)) {
             // where does it come from? A block into the spring, and the rest runs dry
@@ -1197,6 +1197,33 @@ public final class Survival {
         if ((Work.Cook.raw(b) > 3 || Work.Cook.raw(b) > 0 && a.food() < 15) && (lastCook == 0 || b.tick - lastCook > 1200) && !b.hasTask("hunt") && !b.hasTask("cook") && !b.hasTask("forage") && !b.hasTask("food") && !b.hasTask("get") && !b.hasTask("shelter") && !b.hasTask("sleep")
                 && (!a.hasSky() || a.dayTime() < 12000 || !a.openSky()) && Work.Cook.can(b)) { lastCook = b.tick; b.push(new Work.Cook(b), "raw meat in the bag"); return; }
         // an animal right here and little to eat in the bag: that saves a long search later
+        // deep down with nothing to dig with and nothing to make it from: up the way I came, whatever I was sent for. Bare hands take ten times as long and stone gives nothing
+        if (b.tick > emptyAt && PlanRun.stranded(b) && a.onGround() && b.threats.nearest() > 8 && a.menu() == null && !b.hasTask("surface") && !b.hasTask("way_back") && !b.hasTask("recover_items")) {
+            boolean stone = b.bag.count(i -> i.id.matches("minecraft:(cobblestone|cobbled_deepslate|blackstone|iron_ingot)")) >= 3;
+            int wood = b.bag.count(i -> i.id.endsWith("_planks")) + 4 * b.bag.count(i -> Names.isLog(i.id));
+            boolean table = b.bag.count("minecraft:crafting_table") > 0 || wood >= 4 || Tasks.station(b, Cells.WORKBENCH, 12) != Long.MIN_VALUE, sticks = b.bag.count("minecraft:stick") >= 2 || wood >= 6;
+            if (!(stone && table && sticks)) {
+                emptyAt = b.tick + 1500;
+                b.event("note", "no pickaxe and nothing to make one from: up again");
+                b.grant(6000);
+                b.push(new Tasks.Surface(b).within(300), "no pickaxe");
+                return;
+            }
+        }
+        // a body of mine right beside the way I am going: that costs a few steps, so whatever I am doing can wait
+        if (b.cfg.recoverAfterDeath && b.tick > passAt && a.health() > 8 && a.onGround() && a.menu() == null && b.bag.free() > 2 && b.threats.nearest() > 7
+                && Set.of("idle", "recover_items", "shelter", "sleep", "craft_step", "visit", "withdraw", "deposit", "pour", "home_bed", "place").stream().noneMatch(b::hasTask)) {
+            passAt = b.tick + 20;
+            for (Sighting s : b.vision.sightings.values()) {
+                if (!s.type.equals("corpse:corpse") || !s.tame || s.dist(a.x(), a.y(), a.z()) > 9 || Math.abs(s.y - a.y()) > 4 || !passed.add(s.id)) continue;
+                Brain.Grave g = null;
+                for (Brain.Grave q : b.graves) if (q.dim.equals(a.dimension()) && P.dist(q.at, s.x, s.y, s.z) < 12 && (g == null || P.dist(q.at, s.x, s.y, s.z) < P.dist(g.at, s.x, s.y, s.z))) g = q;
+                b.event("note", "a body of mine right here, taking my things along");
+                b.grant(900);
+                b.push((g == null ? new Tasks.Recover(b, P.floor(s.x), P.floor(s.y + 0.2), P.floor(s.z)) : new Tasks.Recover(b, g).beside()).within(90), "my things, right here");
+                return;
+            }
+        }
         // what I died with lies out there: that comes before wheat, ore or any machine, as soon as it is light
         if (b.cfg.recoverAfterDeath && b.tick > bodyAt && !b.graves.isEmpty() && a.health() > 7 && a.food() > 3 && a.onGround() && a.menu() == null && b.bag.free() > 6 && !PlanRun.stranded(b) && (a.dayTime() < 10800 || a.dayTime() > 23200) && b.threats.nearest() > 10
                 && Set.of("recover_items", "shelter", "sleep", "build", "craft_step", "visit", "withdraw", "deposit", "start_afresh", "hunt", "cook", "pour", "home_bed", "collect", "place").stream().noneMatch(b::hasTask)) {
@@ -1218,6 +1245,13 @@ public final class Survival {
             lootAt = b.tick + 60;
             if (Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
         }
+        // the field at home stands ripe and I am close by: a minute's work for two days of bread
+        if (b.farm != Long.MIN_VALUE && b.tick > ripeAt && b.farmDim.equals(a.dimension()) && P.dist(b.farm, a.x(), a.y(), a.z()) < 40 && a.openSky() && a.dayTime() < 11000 && a.health() > 10 && b.threats.nearest() > 14 && b.bag.free() > 4
+                && Set.of("farm", "recover_items", "shelter", "sleep", "craft_step", "build", "station", "build_module", "visit", "withdraw", "deposit", "pour", "place", "hunt", "gather").stream().noneMatch(b::hasTask)) {
+            ripeAt = b.tick + 400;
+            int ripe = 0; for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (b.mem.info(P.x(b.farm) + x, P.y(b.farm), P.z(b.farm) + z).is(Cells.RIPE)) ripe++;
+            if (ripe >= 12 || a.gameTime() - b.reapedAt > 24000) { ripeAt = b.tick + 6000; b.grant(3000); b.push(new Farm.Field(b).within(240), "the wheat is ripe"); return; }
+        }
         // iron, coal or a diamond within arm's reach of the way I am going: a person takes that along
         if (b.tick > orePass && a.onGround() && !a.inWater() && !b.hands.busy() && b.bag.free() > 2 && b.threats.nearest() > 9 && a.health() > 8 && !b.tasks().isEmpty()
                 && Set.of("goto", "way_back", "way_down", "withdraw", "deposit", "surface", "explore", "go_home", "hunt", "forage", "fetch", "stow").contains(b.tasks().get(0).name) && !b.hasTask("recover_items") && !b.hasTask("shelter")) {
@@ -1226,7 +1260,7 @@ public final class Survival {
             b.scanNear(i -> i.is(Cells.ORE) && (i.id.contains("iron_ore") || i.id.contains("diamond") || i.id.contains("coal_ore")), 5, (p, d) -> {
                 double e = P.dist(p, a.x(), a.eyeY() - 0.5, a.z());
                 int x = P.x(p), y = P.y(p), z = P.z(p);
-                if (e >= bd[0] || b.avoid.getOrDefault(p, 0L) > b.tick || b.shut(p) || y == P.floor(a.y() + 0.2) - 1 && x == P.floor(a.x()) && z == P.floor(a.z()) || !b.bag.canHarvest(b.mem.cell(x, y, z)) || !b.worthTaking(b.mem.info(x, y, z).id)) return;
+                if (e >= bd[0] || b.avoid.getOrDefault(p, 0L) > b.tick || b.shut(p) || y == a.footY() - 1 && x == P.floor(a.x()) && z == P.floor(a.z()) || !b.bag.canHarvest(b.mem.cell(x, y, z)) || !b.worthTaking(b.mem.info(x, y, z).id)) return;
                 boolean open = false;
                 for (int[] f : Avatar.FACE) { Cells.Info q = b.mem.info(x + f[0], y + f[1], z + f[2]); if (q.is(Cells.WATER | Cells.LAVA)) return; open |= b.mem.known(x + f[0], y + f[1], z + f[2]) && q.height <= 0; }
                 if (!open) return;
@@ -1257,10 +1291,10 @@ public final class Survival {
                 return;
             }
         }
-        int l = b.mem.light(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z()));
+        int l = b.mem.light(P.floor(a.x()), a.footY(), P.floor(a.z()));
         if (l >= 0 && l <= 2 && a.onGround() && !b.outdoors() && b.tick - lastTorch > 100 && lampless() && b.bag.count(i -> i.kind.equals("torch")) > 0 && !b.hasTask("torch") && !b.hasTask("shelter")) {
             lastTorch = b.tick;
-            lamps.addLast(P.pack(P.floor(a.x()), P.floor(a.y() + 0.2), P.floor(a.z())));
+            lamps.addLast(P.pack(P.floor(a.x()), a.footY(), P.floor(a.z())));
             while (lamps.size() > 200) lamps.removeFirst();
             b.push(new Tasks.Torch(b), "too dark");
         }
@@ -1272,7 +1306,7 @@ public final class Survival {
     /** Under ground, and no torch of mine or anyone's near: one every eight blocks is plenty. */
     private boolean lampless() {
         Avatar a = b.me;
-        int x = P.floor(a.x()), y = P.floor(a.y() + 0.2), z = P.floor(a.z());
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
         for (long p : lamps) if (P.dist(p, a.x(), a.y(), a.z()) < 8) return false;
         for (int dx = -7; dx <= 7; dx++) for (int dy = -3; dy <= 3; dy++) for (int dz = -7; dz <= 7; dz++) if (b.mem.info(x + dx, y + dy, z + dz).id.endsWith("torch")) return false;
         // a tree or a roof overhang is no cave
@@ -1281,7 +1315,8 @@ public final class Survival {
         return false;
     }
     private long lastTidy = -900;
-    private long lastCook, passing, lootAt, orePass, riseAt;
+    private final Set<Integer> passed = new HashSet<>();
+    private long emptyAt, passAt, ripeAt, lastCook, passing, lootAt, orePass, riseAt;
     private long webAt = Long.MIN_VALUE, webSince;
     private double hangX, hangY, hangZ;
     private long hangAt;

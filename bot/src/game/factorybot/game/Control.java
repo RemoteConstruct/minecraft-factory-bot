@@ -79,6 +79,7 @@ final class Control {
                     }
                 }
                 case "unpause" -> { if (mine) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } if (mc.screen != null) mc.setScreen(null); } }
+                case "volume" -> { try { double v = Math.max(0, Math.min(100, Double.parseDouble(a.trim()))) / 100; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(v); mc.options.save(); FactoryBot.LOG.info("Factory Bot control: volume {}", v); } catch (NumberFormatException e) { FactoryBot.LOG.info("Factory Bot control: volume needs a number, 0 to 100"); } }
                 case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
                 case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
                 case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }

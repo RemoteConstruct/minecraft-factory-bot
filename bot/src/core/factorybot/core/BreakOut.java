@@ -8,14 +8,14 @@ public final class BreakOut extends Task {
     public BreakOut(Brain b) { super(b, "break_out"); int[] f = Nav.feet(b.me, b.mem); x = f[0]; z = f[2]; top = b.me.y(); gain = since = b.tick; note = "straight up and out of here"; }
     public void pause() { b.nav.stop(); }
     /** Water over my head lets light through and is no way out yet. */
-    private boolean under() { int y = P.floor(b.me.y() + 0.2); for (int h = 2; h < 12; h++) if (b.mem.info(x, y + h, z).is(Cells.WATER)) return true; return false; }
+    private boolean under() { int y = b.me.footY(); for (int h = 2; h < 12; h++) if (b.mem.info(x, y + h, z).is(Cells.WATER)) return true; return false; }
     private boolean lava(int y) { for (int[] d : Avatar.FACE) if (b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA)) return true; return false; }
     public R tick(Out out) {
         Avatar a = b.me;
         if (a.openSky() && !under() && (a.onGround() || !a.inWater() || a.air() > 280)) return done("out in the open");
         if (a.menu() != null) { a.closeMenu(); return R.RUN; }
         if (a.y() > top + 0.8) { top = a.y(); gain = b.tick; }
-        int y = P.floor(a.y() + 0.2);
+        int y = a.footY();
         if (P.floor(a.x()) != x || P.floor(a.z()) != z) { x = P.floor(a.x()); z = P.floor(a.z()); }
         if (b.tick - gain > 900) { // no progress in this shaft: the one beside it
             if (++flips > 3) return fail("I cannot dig myself out either");

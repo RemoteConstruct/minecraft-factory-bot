@@ -284,7 +284,20 @@ public final class PathSearch {
         return b.height > 0.5626f && b.height <= 1.001f ? 1 : -1;
     }
 
+    /** How high a jump from standing gets the feet, with a little to spare. */
+    static final double JUMP = 1.2;
+    /** Height of the feet in this cell. The search counts in whole cells, a body does not: slabs, paths, soul sand and modded shapes are all in between. */
+    private double feetY(int x, int y, int z) {
+        Cells.Info at = w.info(x, y, z);
+        if (low(at)) return y + at.height;
+        double h = w.info(x, y - 1, z).height;
+        return h > 0.5626f && h < 1 ? y - 1 + h : y;
+    }
+    /** The block under this cell sticks up into it: fences, walls, and whatever else is taller than one block. */
+    private boolean poked(int x, int y, int z) { return w.info(x, y - 1, z).height > 1.001f && !w.info(x, y - 1, z).is(Cells.DOOR); }
+
     private void expand(int x, int y, int z) {
+        double feet = feetY(x, y, z);
         Cells.Info here = w.info(x, y, z), under = w.info(x, y - 1, z);
         boolean swim = wet(here) || wet(under) && under.height <= 0 && floor(x, y, z) < 0, climb = here.is(Cells.CLIMB);
         boolean grounded = floor(x, y, z) >= 0 || swim || climb || (cur != 0 && how[cur] != null && how[cur].place) || cur == 0;
@@ -298,7 +311,9 @@ public final class PathSearch {
             int dx = i == 0 ? 1 : i == 1 ? -1 : 0, dz = i == 2 ? 1 : i == 3 ? -1 : 0, nx = x + dx, nz = z + dz;
             // level
             start();
-            double c = clear(nx, y + 1, nz);
+            double c = poked(nx, y, nz) ? NO : clear(nx, y + 1, nz);
+            // feet on a slab need more room over the head than feet on the floor
+            if (c < NO && Math.max(feet, low(w.info(nx, y, nz)) ? feetY(nx, y, nz) : y) > y + 0.2) { c += clear(nx, y + 2, nz) + up2; digs.addAll(upDig); }
             if (c < NO) {
                 double c2 = clearFeet(nx, y, nz);
                 if (c2 < NO) {
@@ -337,6 +352,11 @@ public final class PathSearch {
                 double b = a < NO ? clearFeet(nx, y + 1, nz) : NO;
                 int fl = b < NO ? floor(nx, y + 1, nz) : -1;
                 Cells.Info base = w.info(nx, y, nz);
+                if (fl >= 0 && !swim && !climb && low(w.info(nx, y + 1, nz))) {
+                    if (feetY(nx, y + 1, nz) - feet > JUMP) b += base.height > 0.5626f ? digCost(nx, y + 1, nz, w.info(nx, y + 1, nz)) : NO; // too high with that on top
+                    else if (w.info(nx, y + 1, nz).height > 0.2f) b += clear(nx, y + 3, nz);
+                }
+                if (fl >= 0 && !swim && !climb && (b == NO || (digs.contains(P.pack(nx, y + 1, nz)) ? y + base.height : feetY(nx, y + 1, nz)) - feet > JUMP)) fl = -1;
                 if (fl >= 0 && base.height <= 1.001f && (fl > 0 || !base.is(Cells.GRAVITY))) {
                     if (fl == 0) guessed = true;
                     boolean easy = base.is(Cells.STAIR) || low(here);
@@ -348,6 +368,7 @@ public final class PathSearch {
         if (!swim) for (int i = 0; i < 4; i++) {
             int dx = (i & 1) == 0 ? 1 : -1, dz = (i & 2) == 0 ? 1 : -1;
             if (!free2(x + dx, y, z) || !free2(x, y, z + dz) || !free2(x + dx, y, z + dz)) continue;
+            if (feet > y + 0.2 && !(open(w.info(x + dx, y + 2, z)) && open(w.info(x, y + 2, z + dz)) && open(w.info(x + dx, y + 2, z + dz)))) continue;
             if (o.unknownIsRock && !(w.known(x + dx, y, z) && w.known(x, y, z + dz) && w.known(x + dx, y, z + dz) && w.known(x + dx, y + 1, z + dz))) continue;
             start();
             clear(x + dx, y, z + dz);
@@ -380,7 +401,7 @@ public final class PathSearch {
     }
     private boolean free2(int x, int y, int z) {
         Cells.Info a = w.info(x, y, z), b = w.info(x, y + 1, z);
-        return (open(a) || low(a)) && open(b) && !a.is(Cells.DOOR | Cells.SLOW) && !b.is(Cells.DOOR | Cells.SLOW);
+        return (open(a) || low(a)) && open(b) && !poked(x, y, z) && (!low(a) || a.height <= 0.2f || open(w.info(x, y + 2, z))) && !a.is(Cells.DOOR | Cells.SLOW) && !b.is(Cells.DOOR | Cells.SLOW);
     }
 
     /** Deep water, or wide water whose bottom does not show: a jump into it does not hurt. */
@@ -419,6 +440,7 @@ public final class PathSearch {
     private void gap(int x, int y, int z, int dx, int dz) {
         int nx = x + 2 * dx, nz = z + 2 * dz;
         if (!w.known(x + dx, y + 2, z + dz) || !open(w.info(x + dx, y + 2, z + dz))) return;
+        if (poked(x + dx, y, z + dz) || feetY(nx, y, nz) - feetY(x, y, z) > 0.6) return; // a running jump over a gap has little height left at the far side
         if (!free2(nx, y, nz) || !open(w.info(nx, y + 2, nz)) || floor(nx, y, nz) != 1 || wet(w.info(nx, y, nz))) return;
         start();
         // over a chasm only when there is no other way at all
