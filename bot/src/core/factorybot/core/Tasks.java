@@ -3129,6 +3129,8 @@ public final class Tasks {
                 long t = a.dayTime();
                 boolean night = a.hasSky() && t > 12700 && t < 23000;
                 if (night && a.health() <= 8) { note = "too weak and hungry for the night, off to find food at first light"; return false; }
+                // nothing heals in here, but walking back into them with three hearts is the end: until they have lost me
+                if (a.health() <= 10 && b.tick - startTick < 1600) for (Sighting q : b.vision.sightings.values()) if (q.hostile && !Threats.kind(q).neutral() && b.tick - q.seenTick < 400 && q.dist(a.x(), a.y(), a.z()) < 18) { note = "out of sight until they have gone"; return false; }
                 return true;
             }
             return a.health() >= a.maxHealth() - 2 || b.tick - healing > 900;

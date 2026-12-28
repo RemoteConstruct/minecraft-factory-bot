@@ -339,7 +339,7 @@ public final class Survival {
     }
     /** Shortest swim to a place where the head is in the open: through water I know, else through what I have not seen. */
     private double diveX, diveZ;
-    private long diveAt = -9999;
+    private long diveAt = -9999, pinAt; private double pinX, pinY, pinZ;
     private long[] breath() {
         Avatar a = b.me;
         long from = P.pack(P.floor(a.x()), a.footY(), P.floor(a.z()));
@@ -395,8 +395,18 @@ public final class Survival {
             out.jump = true;
             return true;
         }
-        if (b.tick - diveAt > 100) { diveX = a.x(); diveZ = a.z(); }
+        if (b.tick - diveAt > 100) { diveX = a.x(); diveZ = a.z(); pinAt = b.tick; pinX = a.x(); pinY = a.y(); pinZ = a.z(); }
         diveAt = b.tick;
+        if (Math.abs(a.x() - pinX) + Math.abs(a.y() - pinY) + Math.abs(a.z() - pinZ) > 0.45) { pinAt = b.tick; pinX = a.x(); pinY = a.y(); pinZ = a.z(); }
+        // swimming for two seconds and still in the same place: whatever the plan was, something holds me. Through the roof then, or through the side
+        long pinned = b.tick - pinAt;
+        if (pinned > 30) {
+            int px = P.floor(a.x()), pz = P.floor(a.z()), hy = P.floor(a.eyeY()), turn = (int) ((pinned - 30) / 90) % 5;
+            if (pinned == 31) { StringBuilder s = new StringBuilder("held under water, round me:"); for (int dy = 2; dy >= -2; dy--) { s.append(" | ").append(dy); for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) s.append(' ').append(b.mem.known(px + d[0], hy + dy, pz + d[1]) ? Names.path(b.mem.info(px + d[0], hy + dy, pz + d[1]).id) : "?"); } b.log(s + ", way " + wayAt + "/" + way.length + (wayAt < way.length ? " to " + P.str(way[wayAt]) : "")); }
+            int[] d = turn == 0 ? new int[] {0, 0} : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}[turn - 1];
+            for (int k = turn == 0 ? 1 : 0; k <= 2; k++) if (b.mem.info(px + d[0], hy + k, pz + d[1]).height > 0) { if (turn == 0) out.jump = true; b.hands.mine(out, px + d[0], hy + k, pz + d[1]); return true; }
+            if (turn > 0) { out.move(a, d[0], d[1]); out.jump = true; out.look = true; out.yaw = (float) Math.toDegrees(Math.atan2(-d[0], d[1])); out.pitch = -40; return true; }
+        }
         if (b.tick - wayWhen >= 12) { way = back(breath()); wayAt = 0; wayWhen = b.tick; }
         int fx = P.floor(a.x()), fy = a.footY(), fz = P.floor(a.z());
         while (wayAt < way.length && P.x(way[wayAt]) == fx && P.y(way[wayAt]) <= fy && P.z(way[wayAt]) == fz) wayAt++;
