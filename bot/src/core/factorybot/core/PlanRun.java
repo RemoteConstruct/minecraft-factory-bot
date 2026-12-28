@@ -558,7 +558,7 @@ public final class PlanRun extends Task {
         return false;
     }
     private long outAt, bedOut, chestAt, purgeAt, lampAt, kitAt;
-    static boolean stranded(Brain b) { return b.me.hasSky() && Tasks.Surface.deep(b) && P.y(b.skyPos) - b.me.y() > 9 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) == 0; }
+    static boolean stranded(Brain b) { return b.me.hasSky() && Tasks.Surface.deep(b) && P.y(b.skyPos) - b.me.y() > 9 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent() && i.left() > 4) == 0; }
     private final Map<String, Long> oldTool = new HashMap<>();
     private final Map<String, Integer> armTries = new HashMap<>();
     private int dresses; private long bareAt, armAt, farmAt, bedTry, ironAt, graveAt, toolAt, gearAt, dressAt, lookAt;

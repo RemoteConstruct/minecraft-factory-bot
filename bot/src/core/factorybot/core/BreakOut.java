@@ -43,7 +43,7 @@ public final class BreakOut extends Task {
     private R hop(Out out, double cx, double cz) {
         Avatar a = b.me;
         out.look = true; out.yaw = a.yaw(); out.pitch = 88; out.precise = true;
-        if (!b.bag.holdBuilding()) return b.bag.countBuilding() == 0 ? fail("nothing to stand on") : R.RUN;
+        if (!b.bag.holdBuilding()) { if (b.bag.countBuilding() > 0) return R.RUN; if (++flips > 2) return fail("nothing to stand on"); b.push(new Rise(b).within(600), "nothing to stand on, so stairs"); return R.RUN; }
         if (a.pitch() < 78) return R.RUN;
         if (a.onGround()) { base = a.y(); if (Math.hypot(cx, cz) < 0.25) { out.jump = true; out.sneak = false; } return R.RUN; }
         Avatar.Cross c = a.cross();

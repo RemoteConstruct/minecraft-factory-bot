@@ -240,6 +240,9 @@ public final class Brain {
     /** Killed by something not long ago and still with nothing on: no caves now, only my own tunnels with the end shut behind me. */
     boolean bare() { return me.armor() < 2 && !threats.shielded() && recentDeaths() > 0; }
     int recentDeaths() { long now = me.gameTime(); fell.removeIf(t -> now - t > 48000 || t > now + 100); return fell.size(); }
+    private final Map<String, List<Long>> killers = new HashMap<>();
+    /** It has killed me twice of late and I am no better dressed than before: that one is given a wide berth. */
+    boolean feared(String type) { List<Long> l = killers.get(type); return l != null && l.size() >= 2 && me.armor() < 10; }
     /** Game time of every death that was not meant. */
     private final List<Long> fell = new ArrayList<>();
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
@@ -714,7 +717,11 @@ public final class Brain {
         }
         t.because = because;
         nav.stop();
-        if (top != null && t.orderId == null && !(top instanceof PlanRun)) t.refused = jobs.tired(t);
+        if (top != null && t.orderId == null && !(top instanceof PlanRun)) {
+            t.refused = jobs.tired(t);
+            // to get a table I need a table: the same wish twice in one pile leads nowhere
+            if (t.refused == null && stack.size() > 6 && Set.of("get", "craft", "craft_step", "stow").contains(t.name)) { String k = JobLog.key(t); int same = 0; for (Task q : stack) if (q.name.equals(t.name) && JobLog.key(q).equals(k)) same++; if (same >= 2) t.refused = "I am at that already, further down"; }
+        }
         stack.push(t);
         if (t.refused == null) jobs.began(t, top); else log("not again: " + t.describe() + ": " + t.refused);
     }
@@ -784,6 +791,7 @@ public final class Brain {
         if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
             graves.add(g); }
         if (!leap) fell.add(me.gameTime());
+        { int k = cause.indexOf(" by "); if (k > 0) { String w = cause.substring(k + 4).trim(); long g = me.gameTime(); killers.computeIfAbsent(w, q -> new ArrayList<>()).add(g); killers.get(w).removeIf(t -> g - t > 48000); } }
         boolean own = leap;
         leap = false;
         if (cause.contains("drown") && !cause.contains(" by ") || me.eyesInWater() && me.air() <= 0) {

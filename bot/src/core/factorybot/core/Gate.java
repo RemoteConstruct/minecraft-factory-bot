@@ -43,7 +43,7 @@ public final class Gate {
                 if (at == null && looks >= 2 && !levelled) {
                     // hills all round: then a place is made for it
                     levelled = true;
-                    int[] q = Site.leastWork(b, 4, 5, 3, f, 160, Set.of());
+                    int[] q = Site.leastWork(b, 4, 5, 3, f, 600, Set.of());
                     if (q != null) { b.event("note", "no flat place for the portal, making one at " + q[0] + " " + q[1] + " " + q[2]); b.push(new Flatten(b, new int[] {q[0], q[2], q[0] + 3, q[2] + 2, q[1]}).wide(5).within(600), "a place for the portal"); return R.RUN; }
                 }
                 if (at == null) { if (++looks > 4) return fail("no flat clear place for a portal near home"); b.push(new Tasks.Survey(b, null, 4), "a place for the portal"); return R.RUN; }

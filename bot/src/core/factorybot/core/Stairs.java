@@ -46,7 +46,7 @@ final class Stairs extends Task {
             Cells.Info c = b.mem.info(nx, y + h, nz);
             if (b.mem.known(nx, y + h, nz) && c.height <= 0 && PathSearch.open(c)) continue;
             if (!b.mem.known(nx, y + h, nz) && looked < 12) { looked++; look(out, nx, y + h, nz); return R.RUN; }
-            if (!c.breakable() || c.is(Cells.CONTAINER | Cells.MACHINE | Cells.SPAWNER | Cells.BED) || !b.bag.canHarvest(b.mem.cell(nx, y + h, nz)) && c.needsTool) return fail("something in the way of the stairs");
+            if (!c.breakable() || c.is(Cells.CONTAINER | Cells.MACHINE | Cells.SPAWNER | Cells.BED) || !b.bag.canHarvest(b.mem.cell(nx, y + h, nz)) && c.needsTool) return fail(b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) == 0 ? "nothing to dig with" : "something in the way of the stairs");
             long p = P.pack(nx, y + h, nz);
             if (p != cellAt) { cellAt = p; since = b.tick; }
             if (b.tick - since > 240) return fail("this block will not go");

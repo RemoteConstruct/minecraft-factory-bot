@@ -11,7 +11,7 @@ final class JobLog {
     static final class Entry {
         final String key; int starts, done, fails, cuts; long ticks, lastFail = -999999; double gain;
         /** The last few tries that came to nothing, by the clock. */
-        final Deque<Long> misses = new ArrayDeque<>();
+        final Deque<Long> misses = new ArrayDeque<>(), calls = new ArrayDeque<>(); int doneThen; long banUntil;
         final Map<String, Integer> why = new HashMap<>();
         Entry(String key) { this.key = key; }
     }
@@ -69,10 +69,16 @@ final class JobLog {
     }
     /** Trips that cost minutes. Three of them for nothing within half a day, and the fourth is not started: something else first, then see again. */
     private static final Set<String> BIG = Set.of("gather", "recover_items", "descend", "explore", "hunt", "forage", "fish", "goto", "loot", "withdraw", "fetch", "into_cave", "farm", "kelp", "look_around");
+    private static final Set<String> LITTLE = Set.of("shelter", "sleep", "wear", "tidy", "torch", "surface");
     String tired(Task t) {
-        if (!BIG.contains(t.name)) return null;
         Entry e = all.get(key(t));
         if (e == null) return null;
+        // asked for thirty times in a minute and never got: two jobs that call each other round and round
+        if (b.tick < e.banUntil) return "round in circles with it";
+        e.calls.addLast(b.tick); while (e.calls.size() > 30) e.calls.removeFirst();
+        if (e.calls.size() == 30 && b.tick - e.calls.peekFirst() < 1200 && e.done == e.doneThen && !LITTLE.contains(t.name)) { e.banUntil = b.tick + 2400; e.calls.clear(); return "round in circles with it"; }
+        if (e.done != e.doneThen) { e.doneThen = e.done; e.calls.clear(); }
+        if (!BIG.contains(t.name)) return null;
         e.misses.removeIf(m -> b.tick - m > DAY / 2);
         if (e.misses.size() < 3 || b.tick - e.lastFail > 6000) return null;
         String most = ""; int n = 0; for (var w : e.why.entrySet()) if (w.getValue() > n) { n = w.getValue(); most = w.getKey(); }
