@@ -59,6 +59,7 @@ public final class Bench {
         started = true; since = System.nanoTime();
         LOG.info("bench ready: {} steps, {} modules", brain.plan.steps.size(), brain.stations.modules.size());
     }
+    private final Stage stage = new Stage();
     private String start() { try { return brain.order(Orders.fromChat("plan start")); } catch (Orders.Bad e) { return e.getMessage(); } }
     private boolean fighting; private String fight = "";
     private void arenaTick() {
@@ -109,6 +110,7 @@ public final class Bench {
         brain.perceive(102, 70, 128);
         brain.listen(null);
         if (ticks == 100) { LOG.info("plan: {}", start()); }
+        if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
         if (brain.run != Brain.Run.RUNNING) { out.clear(); body.release(); }
         else {
             out.clear();

@@ -5,6 +5,7 @@ on:
       seeds: {description: 'World seeds, as a JSON list', default: '[1001,1002,1003,1004]'}
       ticks: {description: 'Game ticks for each world (72000 is one hour of game time)', default: '216000'}
       minutes: {description: 'Stop after this many minutes', default: '60'}
+      stage: {description: 'Begin at this step of the plan, with what the bot would have by then', default: ''}
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -24,7 +25,7 @@ jobs:
           key: server-${{ hashFiles('bench/mods.txt', 'bench/get.sh', 'bench/mods.py') }}
       - run: bash bench/get.sh ~/server
       - run: bash bench/run.sh ~/server ${{ matrix.seed }} ${{ inputs.ticks }} result
-        env: {MINUTES: '${{ inputs.minutes }}', MEM: 9g}
+        env: {MINUTES: '${{ inputs.minutes }}', MEM: 9g, JO: '-Dstage=${{ inputs.stage }}'}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'run-${{ matrix.seed }}', path: result, retention-days: 14}

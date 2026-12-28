@@ -238,7 +238,9 @@ public final class Brain {
     boolean dares(Grave g) { return me.armor() >= 10 || g != null && g.worth && g.goes < 3 && armed() && threats.shielded() && me.health() >= 16; }
     /** Killed by something not long ago and still with nothing on: no caves now, only my own tunnels with the end shut behind me. */
     boolean bare() { return me.armor() < 2 && !threats.shielded() && recentDeaths() > 0; }
-    int recentDeaths() { int n = 0; long now = me.gameTime(); for (Zone q : deaths) if (q.until > now) n++; return n; }
+    int recentDeaths() { long now = me.gameTime(); fell.removeIf(t -> now - t > 48000 || t > now + 100); return fell.size(); }
+    /** Game time of every death that was not meant. */
+    private final List<Long> fell = new ArrayList<>();
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
     public boolean match(long p) {
         long now = me.gameTime(); int n = 0;
@@ -576,7 +578,7 @@ public final class Brain {
         store = dir == null ? null : new MemStore(dir.resolve(dimension.replaceAll("[^A-Za-z0-9_.-]", "_")), mem, io);
         if (store != null) store.loadNotable();
         vision.sightings.clear();
-        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
+        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); ways.clear(); fell.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; graves.clear(); trail.clear(); picks.clear();
         been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); herds.clear(); caves.clear(); zones.clear(); deaths.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
@@ -610,6 +612,7 @@ public final class Brain {
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
                         if (o.has("mine")) { JsonObject q = o.getAsJsonObject("mine"); mineDim = q.get("dimension").getAsString(); mine = new ArrayList<>(); for (JsonElement e : q.getAsJsonArray("way")) mine.add(e.getAsLong()); if (mine.size() < 2) mine = null; }
+                        if (o.has("fell")) for (JsonElement e : o.getAsJsonArray("fell")) fell.add(e.getAsLong());
                         if (o.has("ways")) for (JsonElement e : o.getAsJsonArray("ways")) { JsonObject q = e.getAsJsonObject(); List<Long> l = new ArrayList<>(); for (JsonElement x : q.getAsJsonArray("way")) l.add(x.getAsLong()); if (l.size() > 1) ways.add(new Way(q.get("dimension").getAsString(), l)); }
                         if (o.has("caves") && o.getAsJsonObject("caves").get("dimension").getAsString().equals(dim)) for (JsonElement e : o.getAsJsonObject("caves").getAsJsonArray("at")) caves.put(e.getAsLong(), 0L);
                         readZones(o, "zones", zones); readZones(o, "deaths", deaths);
@@ -660,6 +663,7 @@ public final class Brain {
         if (oldGear != null) o.add("old_gear", oldGear);
         if (mine != null) { JsonObject q = new JsonObject(); q.addProperty("dimension", mineDim); JsonArray w = new JsonArray(); for (long p : mine) w.add(p); q.add("way", w); o.add("mine", q); }
         if (!ways.isEmpty()) { JsonArray l = new JsonArray(); for (Way v : ways) { JsonObject q = new JsonObject(); q.addProperty("dimension", v.dim); JsonArray w = new JsonArray(); for (long p : v.at) w.add(p); q.add("way", w); l.add(q); } o.add("ways", l); }
+        if (!fell.isEmpty()) { JsonArray w = new JsonArray(); for (long t : fell) w.add(t); o.add("fell", w); }
         if (!zones.isEmpty()) o.add("zones", zonesJson(zones));
         if (!deaths.isEmpty()) o.add("deaths", zonesJson(deaths));
         if (farm != Long.MIN_VALUE) { JsonObject q = new JsonObject(); q.addProperty("at", farm); q.addProperty("dimension", farmDim); q.addProperty("when", reapedAt); o.add("farm", q); }
@@ -778,6 +782,7 @@ public final class Brain {
         // two bodies can lie side by side, so the older one stays on the list too
         if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
             graves.add(g); }
+        if (!leap) fell.add(me.gameTime());
         boolean own = leap;
         leap = false;
         if (cause.contains("drown") && !cause.contains(" by ") || me.eyesInWater() && me.air() <= 0) {

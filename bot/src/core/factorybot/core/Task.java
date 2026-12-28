@@ -30,6 +30,8 @@ public abstract class Task {
     /** Something else took over: let go of anything held open. */
     public void pause() {}
     public void childDone(Task child, boolean ok) {}
+    /** What this one is after, in words that stay the same from one try to the next. */
+    String wish() { return ""; }
     /** Standing still is part of the job right now: a furnace, a machine, the night. */
     public boolean patient() { return false; }
     protected R done(String n) { note = n; return R.DONE; }

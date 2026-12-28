@@ -865,6 +865,7 @@ public final class Tasks {
             this(b, block, n, item);
         }
         public Gather(Brain b, String what, int n) { this(b, what, n, null); }
+        String wish() { return want == null ? "" : String.valueOf(want.word); }
         private Gather(Brain b, String what, int n, String item) {
             super(b, "gather");
             want = item == null ? Names.want(what) : Names.want(what, item);

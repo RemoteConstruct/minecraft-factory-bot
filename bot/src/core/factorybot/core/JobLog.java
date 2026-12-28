@@ -26,6 +26,9 @@ final class JobLog {
 
     /** The same wish has the same name however far it has got: "gather: 5/24 raw_iron" and "gather: 1/24 raw_iron" are one. */
     static String key(Task t) {
+        String own = t.wish();
+        if (!own.isEmpty()) return t.name + " " + own;
+        if (t.name.equals("goto") || t.name.equals("explore")) return t.name + " " + t.note.replaceAll("([0-9])\\b", "x"); // ten blocks here or there is the same place
         String n = t.note.replaceAll("-?[0-9]+(\\.[0-9]+)?", "#").replace("minecraft:", "");
         int c = n.indexOf(','); if (c > 0) n = n.substring(0, c);
         c = n.indexOf(": "); if (c > 0) n = n.substring(0, c);
@@ -59,7 +62,7 @@ final class JobLog {
         else {
             if (how.equals("failed")) e.fails++; else e.cuts++;
             e.lastFail = b.tick; e.why.merge(how.equals("failed") ? plain(t.note) : "dropped", 1, Integer::sum);
-            if (gain <= 0 && !b.me.dead()) { e.misses.addLast(b.tick); while (e.misses.size() > 6) e.misses.removeFirst(); }
+            if (gain <= 0 && !b.me.dead() && !t.note.contains("full") && t.refused == null && how.equals("failed")) { e.misses.addLast(b.tick); while (e.misses.size() > 6) e.misses.removeFirst(); }
         }
         if (took > 40 || !how.equals("done")) line(how, t, ",\"s\":" + took / 20 + ",\"itself\":" + t.active / 20 + ",\"gain\":" + Math.round(gain * 10) / 10.0);
         if (open.size() > 200) open.clear();
