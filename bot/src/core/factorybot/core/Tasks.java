@@ -1450,9 +1450,10 @@ public final class Tasks {
         }
         private long stairBad;
         private int[] poked;
-        public void childDone(Task c, boolean ok) { if (c instanceof Dodge q) { if (q.way != null) { dirX = q.way[0]; dirZ = q.way[2]; } return; } if (c.name.equals("pokes")) return; if (c.name.equals("stairs")) { if (!ok && c.note.contains("water") && ++soaked == 4 && moved < 2 && b.me.dimension().equals("minecraft:overworld")) relocate = true; if (!ok) { stairBad = b.tick + 160; if (c.note.startsWith("water") || c.note.startsWith("lava")) { int t = dirX; dirX = -dirZ; dirZ = t; stairBad = b.tick + 20; } } return; }
-            gained = b.tick; storeAt = 0; if (newGround != 0) newGround = b.tick;
+        public void childDone(Task c, boolean ok) {
             if (ok && c.name.equals("stairs") && c.note.startsWith("into a cave") && want.ore && mode.equals("strip") && dressed() && b.me.dimension().equals("minecraft:overworld")) { mode = "ask"; caveLegs = 1; caveMiss = 0; }
+            if (c instanceof Dodge q) { if (q.way != null) { dirX = q.way[0]; dirZ = q.way[2]; } return; } if (c.name.equals("pokes")) return; if (c.name.equals("stairs")) { if (!ok && c.note.contains("water") && ++soaked == 4 && moved < 2 && b.me.dimension().equals("minecraft:overworld")) relocate = true; if (!ok) { stairBad = b.tick + 160; if (c.note.startsWith("water") || c.note.startsWith("lava")) { int t = dirX; dirX = -dirZ; dirZ = t; stairBad = b.tick + 20; } } return; }
+            gained = b.tick; storeAt = 0; if (newGround != 0) newGround = b.tick;
             if (caving && c.name.equals("explore")) { caving = false; if (!ok) caveMiss++; return; }
             if (!ok && c.name.equals("explore") && ++lost > 2) digs = 99; // nowhere left to go inside the leash
             else if (ok && c.name.equals("explore")) lost = 0;

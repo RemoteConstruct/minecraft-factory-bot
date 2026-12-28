@@ -20,8 +20,9 @@ final class Stage {
         int k = -1; for (int i = 0; i < b.plan.steps.size(); i++) if (b.plan.steps.get(i).id.equals(STEP)) k = i;
         if (k < 0) { log.warn("[stage] there is no step {}", STEP); return; }
         for (int i = 0; i < k; i++) b.plan.finished.add(b.plan.steps.get(i).id);
-        ServerGive(me, BASE);
-        ServerGive(me, k > at(b, "blaze") ? HOT + "," + NETHER : k > at(b, "food2") ? NETHER : CANNON);
+        boolean bare = STEP.equals("stock1"); // that step is about getting the iron
+        ServerGive(me, bare ? BASE.replace(",iron_ingot 64", "") : BASE);
+        ServerGive(me, k > at(b, "blaze") ? HOT + "," + NETHER : k > at(b, "food2") ? NETHER : bare ? CANNON.replace("iron_ingot 32,", "") : CANNON);
         var p = me.player();
         p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
