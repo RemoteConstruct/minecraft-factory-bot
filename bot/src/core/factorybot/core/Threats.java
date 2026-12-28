@@ -147,7 +147,7 @@ public final class Threats {
             boolean bad = s.id == attacker || s.hostile && !neutral || neutral && s.targetingMe;
             if (!bad || b.tick - s.seenTick > 200) continue;
             if (b.tick < ignoreUntil && a.health() > ignoreAbove && Names.path(s.type).equals(ignored)) continue;
-            if (shunned.getOrDefault(s.id, 0L) > b.tick && s.id != attacker && (s.dist(a.x(), a.y(), a.z()) > 7 || veiled(s) || walled.getOrDefault(s.id, 0L) > b.tick && s.dist(a.x(), a.y(), a.z()) > 2.5) && !s.swelling && !(k != null && k.explodes && b.tick - s.seenTick < 10 && s.dist(a.x(), a.y(), a.z()) < 7)) continue;
+            if (shunned.getOrDefault(s.id, 0L) > b.tick && s.id != attacker && (s.dist(a.x(), a.y(), a.z()) > 7 || veiled(s) || walled.getOrDefault(s.id, 0L) > b.tick && s.dist(a.x(), a.y(), a.z()) > (left.getOrDefault(s.id, 0) >= 3 ? 1.3 : 2.5)) && !s.swelling && !(k != null && k.explodes && b.tick - s.seenTick < 10 && s.dist(a.x(), a.y(), a.z()) < 7)) continue;
             // whatever can only hurt me up close matters when it comes closer. One that falls behind, stands in its water or behind a wall does not
             if (k != null && !k.explodes && !k.never && !shoots(s) && s.id != attacker && !struck(100) && s.dist(a.x(), a.y(), a.z()) > 4.5 && leaving(s)) { if (Names.path(s.type).equals("drowned")) drownedAt = b.tick; if (s.dist(a.x(), a.y(), a.z()) < 9) nearest = Math.min(nearest, s.dist(a.x(), a.y(), a.z())); continue; }
             hostile.add(s);
@@ -172,6 +172,9 @@ public final class Threats {
             if (b.tick - fightSince > (veiled(target) ? 90 : 400)) {
                 b.log("leaving " + target.type + " alone, neither of us can reach the other");
                 shunned.put(target.id, b.tick + 1200);
+                // the third time round: as good as a wall between us, and work goes on beside it
+                if (left.merge(target.id, 1, Integer::sum) >= 3) walled.put(target.id, b.tick + 2400);
+                if (left.size() > 200) left.clear();
                 for (Sighting q : hostile) if (q != target && !kind(q).explodes && veiled(q) && Math.abs(q.x - target.x) + Math.abs(q.y - target.y) + Math.abs(q.z - target.z) < 8) shunned.put(q.id, b.tick + 1200); // its friends stand behind the same wall
                 hostile.remove(target);
                 mode = Mode.NONE; target = null; fightSince = b.tick;
@@ -179,6 +182,7 @@ public final class Threats {
         }
         if (b.tick % 1200 == 0) shunned.values().removeIf(v -> v < b.tick);
     }
+    private final Map<Integer, Integer> left = new HashMap<>();
     private final Map<Integer, Long> shunned = new HashMap<>(), walled = new HashMap<>();
     /** No way leads to it. */
     void hopeless(Sighting s) { walled.put(s.id, b.tick + 600); shunned.put(s.id, b.tick + 600); b.log("no way leads to that " + s.type); }
@@ -297,7 +301,7 @@ public final class Threats {
             if (oneHit) { mode = Mode.FIGHT; target = s; reason = "one hit, then away"; return; }
             if (k.explodes && s.swelling && d < 7.6) { /* it only calms down when I am seven blocks off or out of its sight */ flee(s, "creeper about to blow"); return; }
             if (k.explodes && fuse.getOrDefault(s.id, 0) > 0 && d < 9.5 && b.tick - s.seenTick < 10 && !veiled(s)) { flee(s, "its fuse is still warm"); return; }
-            if (k.range >= 8 && d < 17 && b.tick - s.seenTick < 100 && !s.type.matches(".*(skeleton|stray|bogged).*") && b.feared(s.type) && !(a.effects().contains("slowness") && d < 9)) { flee(s, "that one has killed me twice"); return; }
+            if (k.range >= 8 && d < 17 && b.tick - s.seenTick < 100 && !s.type.matches(".*(skeleton|stray|bogged).*") && b.feared(s.type) && d > (dmg >= 4 ? 7 : 3) && !(a.effects().contains("slowness") && d < 9)) { flee(s, "that one has killed me twice"); return; }
             if (k.never && d < 20 && b.tick - s.seenTick < 100) { flee(s, "far too strong: " + s.type); return; }
         }
         // --- who counts

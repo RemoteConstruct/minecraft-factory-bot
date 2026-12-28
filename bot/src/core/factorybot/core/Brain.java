@@ -222,7 +222,7 @@ public final class Brain {
     final List<int[]> dryWater = new ArrayList<>(), lowGround = new ArrayList<>();
     final LongOpenHashSet been = new LongOpenHashSet();
     /** Where we died and left our things, newest last. */
-    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
+    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; String by = ""; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
     public final List<Grave> graves = new ArrayList<>();
     /** Where I died, the best trip first: what lies there against how far it is. The newest body is often the one with a stone pickaxe on it. */
     List<Grave> byWorth() {
@@ -248,6 +248,8 @@ public final class Brain {
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
     public boolean match(long p) {
         long now = me.gameTime(); int n = 0;
+        // the one that has killed me twice lives there: not before I wear something, or it has had time to go away
+        for (Grave g : graves) if (!g.by.isEmpty() && g.dim.equals(dim) && now - g.when < 24000 && P.dist(g.at, P.x(p), P.y(p), P.z(p)) < 30 && feared(g.by)) return false;
         int old = 0; for (Grave g : graves) if (g.dim.equals(dim) && P.dist(g.at, P.x(p), P.y(p), P.z(p)) < 30) { if (now - g.when < 48000) n++; else old++; }
         n += old / 3;
         // killed twice within a day, wherever it was: first something to wear, then the old things
@@ -788,7 +790,7 @@ public final class Brain {
         keepMine();
         if (leap) fetching = false; // meant to: there is nothing to fetch
         // two bodies can lie side by side, so the older one stays on the list too
-        if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
+        if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); { int k = cause.indexOf(" by "); if (k > 0) g.by = cause.substring(k + 4).trim(); } g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
             graves.add(g); }
         if (!leap) fell.add(me.gameTime());
         { int k = cause.indexOf(" by "); if (k > 0) { String w = cause.substring(k + 4).trim(); long g = me.gameTime(); killers.computeIfAbsent(w, q -> new ArrayList<>()).add(g); killers.get(w).removeIf(t -> g - t > 48000); } }

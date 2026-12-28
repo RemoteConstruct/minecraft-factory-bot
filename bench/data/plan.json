@@ -1023,6 +1023,34 @@
    "minutes": 20
   },
   {
+   "id": "burners",
+   "phase": 2,
+   "title": "Two empty blaze burners",
+   "why": "Made at home, so that nobody stands in the Nether looking for iron",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:empty_blaze_burner",
+     "count": 2
+    }
+   ],
+   "danger": "low",
+   "after": [
+    "nether_mine",
+    "build_press_1"
+   ],
+   "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done",
+   "status": "ready",
+   "hours": {
+    "game_low": 1,
+    "game": 3,
+    "game_high": 8,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
    "id": "blaze",
    "phase": 2,
    "title": "Catch 2 blazes",
@@ -1043,7 +1071,8 @@
    ],
    "danger": "high",
    "after": [
-    "nether_mine"
+    "nether_mine",
+    "burners"
    ],
    "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done",
    "status": "ready",
