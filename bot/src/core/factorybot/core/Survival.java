@@ -102,9 +102,15 @@ public final class Survival {
             doing = "digging my head free";
             if (a.menu() != null) { a.closeMenu(); return true; }
             int hx = P.floor(a.x()), hy = P.floor(a.eyeY()), hz = P.floor(a.z());
+            // it hurts when any corner of the head is in something, not only the middle of it
+            boolean side = false;
+            if (b.mem.info(hx, hy, hz).height <= 0) for (int k = 0; k < 4 && !side; k++) { int cx = P.floor(a.x() + (k < 2 ? 0.25 : -0.25)), cz = P.floor(a.z() + (k % 2 == 0 ? 0.25 : -0.25)); if (b.mem.info(cx, hy, cz).height > 0) { side = true; hx = cx; hz = cz; } }
+            if (b.tick - buriedAt > 100) b.log("my head is in " + b.mem.info(hx, hy, hz).id + (side ? " beside me" : "") + ", known " + b.mem.known(hx, hy, hz) + ", holding " + (a.selected() < 9 ? a.bag().get(a.selected()).id : ""));
+            buriedAt = b.tick;
             int tool = b.bag.toolFor(b.mem.cell(hx, hy, hz));
             if (tool >= 0 && tool < 9 && a.selected() != tool) a.select(tool);
             out.look = true; out.pitch = b.tick / 30 % 2 == 0 ? -60 : 0; out.yaw = a.yaw(); out.urgent = true;
+            if (side) { out.lookAt(a, hx + 0.5, hy + 0.5, hz + 0.5); out.urgent = true; }
             out.attackHold = true;
             // and away from under it, wherever there is room for a head: gravel comes down faster than it can be dug
             double bd = 9; double[] to = null;
@@ -685,7 +691,7 @@ public final class Survival {
         for (int r = 1; r <= 14; r++) { double bd = 1e9; double[] best = null; for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; for (int dy = -1; dy <= 2; dy++) if (!Double.isNaN(PathSearch.floorY(b.mem, x + dx, y + dy, z + dz)) && !PathSearch.wet(b.mem.info(x + dx, y + dy, z + dz))) { double d = dx * dx + dz * dz; for (Sighting s : b.threats.hostile) if (Math.hypot(s.x - x - dx, s.z - z - dz) < 3) d += 60; if (d < bd) { bd = d; best = new double[] {x + dx + 0.5, z + dz + 0.5, y + dy}; } } } if (best != null) return best; }
         return null;
     }
-    private long brinkAt, brinkOff;
+    private long brinkAt, brinkOff, buriedAt = -999;
     /** Nothing under this spot for so far that the fall would nearly kill me as I am now, or lava. */
     private boolean chasm(double px, double pz) {
         int x = P.floor(px), y = b.me.footY(), z = P.floor(pz);

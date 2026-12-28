@@ -247,11 +247,16 @@ public final class Brain {
     boolean feared(String type) { List<Long> l = killers.get(type); return l != null && l.size() >= 2 && me.armor() < 10; }
     /** Game time of every death that was not meant. */
     private final List<Long> fell = new ArrayList<>();
+    /** How often I died round there within two days, whatever the depth: mostly the same cave full of them, seen from another side. */
+    int deadly(long p) { long now = me.gameTime(); int n = 0; for (Zone q : deaths) if (q.until > now && q.dim.equals(dim) && Math.hypot(q.x - P.x(p), q.z - P.z(p)) < 42) n++; return n; }
+    /** Not worth another walk: there is ore and there are caves elsewhere. The ground at my own door does not count, there is no way round that. */
+    boolean cursed(long p) { return deaths.size() >= 3 && deadly(p) >= 3 && !(home != null && home.dim.equals(dim) && Math.hypot(P.x(home.pos) - P.x(p), P.z(home.pos) - P.z(p)) < 45); }
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
     public boolean match(long p) {
         long now = me.gameTime(); int n = 0;
         // the one that has killed me twice lives there: not before I wear something, or it has had time to go away
         for (Grave g : graves) if (!g.by.isEmpty() && g.dim.equals(dim) && now - g.when < 24000 && P.dist(g.at, P.x(p), P.y(p), P.z(p)) < 30 && feared(g.by)) return false;
+        if (cursed(p) && (deadly(p) >= 5 || me.armor() < 15)) return false;
         int old = 0; for (Grave g : graves) if (g.dim.equals(dim) && P.dist(g.at, P.x(p), P.y(p), P.z(p)) < 30) { if (now - g.when < 48000) n++; else old++; }
         n += old / 3;
         // killed twice within a day, wherever it was: first something to wear, then the old things
@@ -295,6 +300,8 @@ public final class Brain {
         boolean twice = false; int often = 0;
         for (Zone q : deaths) if (q.dim.equals(dim) && P.dist(P.pack(q.x, q.y, q.z), x, y, z) < 17) { twice = true; often++; }
         deaths.add(new Zone(x, y, z, dim, false, now + 48000));
+        long at = P.pack(x, y, z);
+        if (cursed(at)) { log("died " + deadly(at) + " times round " + x + " " + z + ": I look for ore somewhere else"); if (mine != null && mineDim.equals(dim) && mine.stream().anyMatch(this::cursed)) mine = null; ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::cursed)); }
         if (twice && !nearHome(x, z) || often >= 2 && home != null && Math.hypot(P.x(home.pos()) - x, P.z(home.pos()) - z) > 20) zones.add(new Zone(x, y, z, dim, false, now + 48000));
     }
     private static JsonArray zonesJson(List<Zone> l) { JsonArray w = new JsonArray(); for (Zone z : l) { JsonObject q = new JsonObject(); q.addProperty("x", z.x); q.addProperty("y", z.y); q.addProperty("z", z.z); q.addProperty("dimension", z.dim); q.addProperty("water", z.water); q.addProperty("until", z.until); w.add(q); } return w; }

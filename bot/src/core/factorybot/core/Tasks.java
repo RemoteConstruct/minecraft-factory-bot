@@ -182,6 +182,8 @@ public final class Tasks {
                 return R.RUN;
             }
             // the way I came; if that is blocked, up through natural ground beside me; last, straight up and higher each time
+            // twice no way through: water comes down it, or the digging leads nowhere. Dry stairs round it
+            if (tries == 3 || tries == 6) { b.grant(8000); b.push(new Rise(b).within(900), "stairs round it"); return R.RUN; }
             if (tries == 0 && b.crumbs.size() > 3) b.push(new WayBack(b), "up");
             else if (tries == 0) b.push(new Goto(b, P.x(aim), P.y(aim), P.z(aim), 2), "up");
             else if (tries <= 2) b.push(new Goto(b, x + (tries == 1 ? 6 : -6), P.y(aim) + 1, z, 5), "up");
@@ -1368,7 +1370,7 @@ public final class Tasks {
                     long p = e.getLongKey();
                     if (!want.block.test(b.mem.cells.info(e.getIntValue()))) continue;
                     double d = P.dist(p, a.x(), a.y(), a.z()) + Math.abs(P.y(p) - a.y()) * 1.5;
-                    if (d < 160) sc.put(p, d);
+                    if (d < 160 && (d < 12 || !b.cursed(p))) sc.put(p, d);
                 }
             } else {
                 b.scanNear(want.block, 32, (p, d) -> sc.put(p, d));
