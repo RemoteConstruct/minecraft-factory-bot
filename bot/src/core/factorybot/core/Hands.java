@@ -48,6 +48,9 @@ public final class Hands {
     public void mine(Out out, int x, int y, int z) { mine(out, x, y, z, Long.MIN_VALUE); }
 
     /** Ticks until the current block breaks: tool and hardness first, then corrected by how fast the cracks grow. */
+    /** For this tick this very tool and no other, a hammer for one. */
+    void with(int slot) { with = slot; withT = b.tick; }
+    private int with; private long withT = -1;
     double remaining() { return total - held; }
 
     /**
@@ -68,7 +71,7 @@ public final class Hands {
             else if (y >= P.floor(a.y())) out.jump = true;
         }
         else if (a.inWater() && Math.hypot(standX - a.x(), standZ - a.z()) > 0.12) out.move(a, standX - a.x(), standZ - a.z()); // the water pushes: lean against it
-        int tool = b.bag.toolFor(cell);
+        int tool = withT == b.tick ? with : b.bag.toolFor(cell);
         if (Double.isNaN(total)) total = a.digTicks(cell, tool);
         if (spot == null || off > 5) {
             double[] q = Goal.aim(b.mem, a.x(), a.eyeY(), a.z(), x, y, z, a.reach(), throughLeaves, Long.MIN_VALUE);

@@ -60,6 +60,8 @@ public final class PathSearch {
         public List<int[]> off = new ArrayList<>();
         /** Land of others, by chunk: nothing is dug or placed there and the way round is better. */
         public LongOpenHashSet foreign = new LongOpenHashSet();
+        /** The wheat: nothing is dug up or put down there on the way to somewhere. */
+        public int[] field;
         /** Where I drowned or was killed before. */
         public List<Brain.Zone> zones = List.of();
         public int[] home; // x, z, radius where nothing is dug
@@ -137,7 +139,7 @@ public final class PathSearch {
         return t + 12; // aiming and settling
     }
 
-    private boolean theirs(int x, int z) { return !o.foreign.isEmpty() && o.foreign.contains(P.pack(x >> 4, 0, z >> 4)); }
+    private boolean theirs(int x, int z) { if (o.field != null && x >= o.field[0] && x <= o.field[2] && z >= o.field[1] && z <= o.field[3]) return true; return !o.foreign.isEmpty() && o.foreign.contains(P.pack(x >> 4, 0, z >> 4)); }
     private double extras(int x, int y, int z) {
         double c = 0;
         for (Danger d : o.dangers) {

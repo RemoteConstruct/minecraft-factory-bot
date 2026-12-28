@@ -77,7 +77,8 @@ public interface Goal {
             int[] d = Avatar.FACE[face];
             // never from inside the very cell that is to be filled
             if (x == bx + d[0] && z == bz + d[2] && (y == by + d[1] || y + 1 == by + d[1])) return false;
-            return y + 1.62 > over && !not.contains(P.pack(x, y, z)) && spot(x + 0.5, y + 1.62, z + 0.5) != null; }
+            float g = w.info(x, y - 1, z).height; double eye = y + 1.62 - (g > 0.8f && g < 1 ? 1 - g : 0); // on a field I stand a little lower, and that is just what hides the ground
+            return y + 1.62 > over && !not.contains(P.pack(x, y, z)) && spot(x + 0.5, eye, z + 0.5) != null; }
         public boolean soft() { return true; }
         public double extra(int x, int y, int z) { return Math.abs(Math.hypot(bx - x, bz - z) - 1.5) * 2; }
         public double h(int x, int y, int z) { return Math.max(0, flat(bx - x, bz - z) + height(by - y) - 7 * TICKS * 1.5); }
@@ -87,7 +88,7 @@ public interface Goal {
         double[] spot(double ex, double ey, double ez, int skip) {
             int[] d = Avatar.FACE[face];
             for (double u : new double[] {0.8, 0.5, 0.93}) for (double v : new double[] {0.5, 0.2, 0.8}) {
-                double px = d[0] != 0 ? bx + 0.5 + d[0] * 0.499 : bx + v, py = d[1] != 0 ? by + 0.5 + d[1] * 0.499 : by + u, pz = d[2] != 0 ? bz + 0.5 + d[2] * 0.499 : bz + (d[0] != 0 ? v : 0.5);
+                double px = d[0] != 0 ? bx + 0.5 + d[0] * 0.499 : bx + v, py = d[1] != 0 ? by + 0.5 + d[1] * 0.499 : by + u, pz = d[2] != 0 ? bz + 0.5 + d[2] * 0.499 : bz + (d[0] != 0 ? v : u == 0.8 ? 0.5 : u == 0.5 ? 0.15 : 0.85);
                 double off = (ex - px) * d[0] + (ey - py) * d[1] + (ez - pz) * d[2];
                 double l = Math.sqrt((px - ex) * (px - ex) + (py - ey) * (py - ey) + (pz - ez) * (pz - ez));
                 // along the wall is no way to hit one tile of it

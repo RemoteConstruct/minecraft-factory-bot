@@ -9,7 +9,7 @@ import java.util.Random;
 
 /** Turns looking around into memory. Nothing behind an opaque block is ever recorded. */
 public final class Vision {
-    static final int MAX_SEMI = 2, MAX_WATER = 14;
+    static final int MAX_SEMI = 6, MAX_WATER = 14;
     private final WorldEye eye;
     private final Random rnd;
     private double seq = 0.5;

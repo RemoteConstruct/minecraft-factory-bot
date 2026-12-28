@@ -139,6 +139,7 @@ public final class Nav {
         o.maxNodes = b.cfg.pathNodes;
         for (Stations.Built q : b.stations.built) if (q.dim.equals(a.dimension()) && b.stations.modules.containsKey(q.id) && Math.hypot(q.x - a.x(), q.z - a.z()) < 60) o.off.add(b.stations.box(q));
         for (long k : b.foreign.keySet()) o.foreign.add(k);
+        if (b.farm != Long.MIN_VALUE && b.farmDim.equals(a.dimension()) && Math.abs(P.y(b.farm) - a.y()) < 5) o.field = new int[] {P.x(b.farm) - Farm.HALF - 1, P.z(b.farm) - Farm.HALF - 1, P.x(b.farm) + Farm.HALF + 1, P.z(b.farm) + Farm.HALF + 1};
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
         for (long p : b.leaks) o.keep.add(p);
         o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
@@ -317,6 +318,7 @@ public final class Nav {
         Avatar a = b.me;
         if (g instanceof Goal.Reach r) return Goal.aim(b.mem, a.x(), a.eyeY(), a.z(), r.bx(), r.by(), r.bz(), r.reach() + 0.2, r.leafy(), Long.MIN_VALUE) != null;
         if (g instanceof Goal.Face q) return q.spot(a.x(), a.eyeY(), a.z()) != null;
+        if (g instanceof Goal.At q) return P.floor(a.x()) == q.gx() && P.floor(a.z()) == q.gz() && Math.hypot(q.gx() + 0.5 - a.x(), q.gz() + 0.5 - a.z()) < 0.25;
         if (g instanceof Goal.Under u) return inSight(u.g());
         if (g instanceof Goal.Any y) { for (Goal x : y.gs()) if (inSight(x)) return true; return false; }
         return true;

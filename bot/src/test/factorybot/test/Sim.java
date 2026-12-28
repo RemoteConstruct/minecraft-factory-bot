@@ -190,6 +190,7 @@ final class Sim implements WorldEye, Avatar {
         switch (Names.path(id)) {
             case "stone_axe", "wooden_axe" -> { i.kind = "axe"; i.max = 1; i.maxDamage = 60; i.attack = 7; i.attackSpeed = 0.9; }
             case "stone_pickaxe", "iron_pickaxe", "wooden_pickaxe" -> { i.kind = "pickaxe"; i.max = 1; i.maxDamage = 200; i.attack = 3; i.attackSpeed = 1.2; }
+            case "stone_hammer" -> { i.kind = "hammer"; i.max = 1; i.maxDamage = 527; i.attack = 4; i.attackSpeed = 1; }
             case "iron_axe" -> { i.kind = "axe"; i.max = 1; i.maxDamage = 200; i.attack = 9; i.attackSpeed = 0.9; }
             case "stone_sword", "iron_sword" -> { i.kind = "sword"; i.max = 1; i.maxDamage = 200; i.attack = 6; i.attackSpeed = 1.6; }
             case "water_bucket", "lava_bucket" -> i.max = 1;
@@ -230,7 +231,8 @@ final class Sim implements WorldEye, Avatar {
         }
         return r[0];
     }
-    double speedOf(ItemView t, Cells.Info i) { return !t.empty() && t.kind.equals(i.tool) ? t.id.contains("diamond") ? 8 : t.id.contains("iron") ? 6 : t.id.contains("stone") ? 4 : 2 : 1; }
+    double speedOf(ItemView t, Cells.Info i) { return !t.empty() && (t.kind.equals(i.tool) || t.kind.equals("hammer") && i.tool.equals("pickaxe")) ? t.id.contains("diamond") ? 8 : t.id.contains("iron") ? 6 : t.id.contains("stone") ? 4 : 2 : 1; }
+    int nined, spoilt;
     public double digTicks(int cell, int slot) {
         Cells.Info i = cells.info(cell);
         ItemView t = slot < 0 ? ItemView.EMPTY : inv[slot];
@@ -240,7 +242,7 @@ final class Sim implements WorldEye, Avatar {
     java.util.function.LongPredicate unbreakable = p -> false;
     public double progress(int x, int y, int z) { return digAt != P.pack(x, y, z) || dig <= 0 ? 0 : dig / digTicks(get(x, y, z), sel); }
     public int cracks() { return digAt == Long.MIN_VALUE || dig <= 0 ? -1 : (int) (dig / digTicks(get(P.x(digAt), P.y(digAt), P.z(digAt)), sel) * 10); }
-    public boolean harvests(int cell, int slot) { return !cells.info(cell).needsTool || slot >= 0 && inv[slot].kind.equals(cells.info(cell).tool); }
+    public boolean harvests(int cell, int slot) { return !cells.info(cell).needsTool || slot >= 0 && (inv[slot].kind.equals(cells.info(cell).tool) || inv[slot].kind.equals("hammer") && cells.info(cell).tool.equals("pickaxe") && !cells.info(cell).id.contains("diamond")); }
     public boolean harvestsWith(int cell, String id) { return !cells.info(cell).needsTool || id.endsWith(cells.info(cell).tool) && !(cell == IRON && id.contains("wooden")); }
     public int attacker() { return attackerT > 0 ? attacker : -1; }
     public boolean blinded() { return false; }
@@ -436,6 +438,18 @@ final class Sim implements WorldEye, Avatar {
                 if (guarded != null && guarded.test(c.x(), c.z())) undo.put(p, cell);
                 { String broken = cells.info(get(c.x(), c.y(), c.z())).id;                 set(c.x(), c.y(), c.z(), broken.contains("kelp") || !flows && flood(c.x(), c.y(), c.z()) ? WATER : AIR); if (flows) opened.add(p); if (broken.endsWith("obsidian") && get(c.x(), c.y() - 1, c.z()) == LAVA) for (int lx = -6; lx <= 6; lx++) for (int lz = -6; lz <= 6; lz++) for (int ly = 0; ly <= 2; ly++) if (get(c.x() + lx, c.y() + ly, c.z() + lz) == WATER) set(c.x(), c.y() - 1, c.z(), OBSIDIAN); }
                 dug++;
+                if (inv[sel].kind.equals("hammer")) {
+                    // the eight round it, square to the way I look
+                    double[] look = Vision.dir(yaw, pitch); double ax = Math.abs(look[0]), ay = Math.abs(look[1]), az = Math.abs(look[2]);
+                    boolean flat = ay > ax && ay > az; boolean alongX = !flat && ax > az;
+                    for (int p1 = -1; p1 <= 1; p1++) for (int p2 = -1; p2 <= 1; p2++) if (p1 != 0 || p2 != 0) {
+                        int hx = c.x() + (flat ? p1 : alongX ? 0 : p1), hy = c.y() + (flat ? 0 : p2), hz = c.z() + (flat ? p2 : alongX ? p1 : 0), hc = get(hx, hy, hz); Cells.Info hi = cells.info(hc);
+                        if (hi.height <= 0 || hi.hardness < 0 || !hi.tool.equals("pickaxe")) continue;
+                        set(hx, hy, hz, AIR); nined++;
+                        if (hi.is(Cells.CONTAINER | Cells.MACHINE)) spoilt++;
+                        if (harvests(hc, sel)) drop(hx, hy, hz, drops.containsKey(hc) ? drops.get(hc) : hc == STONE ? "minecraft:cobblestone" : hc == IRON ? "minecraft:raw_iron" : hc == COAL ? "minecraft:coal" : hi.id, 1); else spoilt++;
+                    }
+                }
                 delay = 5; lastBreak = game;
                 if (cell == LEAVES) leavesDug++;
                 if (cell == LOG || cell == STONE || cell == IRON) { mineDist += Math.hypot(Math.max(0, Math.abs(c.x() + 0.5 - x) - 0.5), Math.max(0, Math.abs(c.z() + 0.5 - z) - 0.5)); mineN++; }

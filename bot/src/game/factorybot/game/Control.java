@@ -58,6 +58,22 @@ final class Control {
         }
         if (told != s) { told = s; StringBuilder l = new StringBuilder(); for (var c : s.children()) l.append(' ').append(c.getClass().getName()); FactoryBot.LOG.info("Factory Bot control: waiting at {} with{}", s.getClass().getName(), l); }
     }
+    /** The window back on the main monitor, wherever it has got to: hidden, minimised or parked far outside. */
+    private static String show(Minecraft mc) {
+        long w = mc.getWindow().getWindow();
+        if (mc.getWindow().isFullscreen()) { mc.getWindow().toggleFullScreen(); mc.options.fullscreen().set(false); }
+        org.lwjgl.glfw.GLFW.glfwShowWindow(w); org.lwjgl.glfw.GLFW.glfwRestoreWindow(w);
+        int[] x = new int[1], y = new int[1], wi = new int[1], he = new int[1];
+        org.lwjgl.glfw.GLFW.glfwGetMonitorWorkarea(org.lwjgl.glfw.GLFW.glfwGetPrimaryMonitor(), x, y, wi, he);
+        int a = Math.min(1600, wi[0] - 80), b = Math.min(900, he[0] - 80);
+        if (a > 300 && b > 200) { org.lwjgl.glfw.GLFW.glfwSetWindowSize(w, a, b); org.lwjgl.glfw.GLFW.glfwSetWindowPos(w, x[0] + 40, y[0] + 40); }
+        return where(w);
+    }
+    private static String where(long w) {
+        int[] x = new int[1], y = new int[1], a = new int[1], b = new int[1];
+        org.lwjgl.glfw.GLFW.glfwGetWindowPos(w, x, y); org.lwjgl.glfw.GLFW.glfwGetWindowSize(w, a, b);
+        return "window at " + x[0] + " " + y[0] + ", " + a[0] + " by " + b[0] + ", minimised " + org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w, org.lwjgl.glfw.GLFW.GLFW_ICONIFIED) + ", visible " + org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(w, org.lwjgl.glfw.GLFW.GLFW_VISIBLE);
+    }
     void tick(Minecraft mc, String linkDir) {
         if (hold) {
             if (!testWorld(mc)) release(mc);
@@ -88,6 +104,7 @@ final class Control {
                 }
                 case "unpause" -> { if (mine) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } if (mc.screen != null) mc.setScreen(null); } }
                 case "volume" -> { try { double v = Math.max(0, Math.min(100, Double.parseDouble(a.trim()))) / 100; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(v); mc.options.save(); FactoryBot.LOG.info("Factory Bot control: volume {}", v); } catch (NumberFormatException e) { FactoryBot.LOG.info("Factory Bot control: volume needs a number, 0 to 100"); } }
+                case "window" -> { String was = where(mc.getWindow().getWindow()); FactoryBot.LOG.info("Factory Bot control: {} -> {}", was, a.equals("where") ? "left alone" : show(mc)); }
                 case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
                 case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
                 case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }

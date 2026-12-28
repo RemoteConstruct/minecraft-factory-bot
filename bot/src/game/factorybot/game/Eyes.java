@@ -145,6 +145,11 @@ final class Eyes implements WorldEye {
         try { return describe(s, g, at, text); }
         catch (RuntimeException | LinkageError e) { return new Cells.Info(text, Cells.FULL | Cells.OPAQUE | Cells.MACHINE, 1, -1, "", true); } // odd modded block: treat as a wall
     }
+    /** A picture with holes in it or one that light goes through: bars, doors with windows, plants, scaffolding. */
+    @SuppressWarnings("deprecation")
+    private static boolean holes(BlockState s) {
+        try { return net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(s) != net.minecraft.client.renderer.RenderType.solid(); } catch (RuntimeException | LinkageError e) { return false; }
+    }
     private static Cells.Info describe(BlockState s, BlockGetter g, BlockPos at, String text) {
         Block b = s.getBlock();
         var key = BuiltInRegistries.BLOCK.getKey(b);
@@ -167,7 +172,7 @@ final class Eyes implements WorldEye {
         if (b instanceof FenceGateBlock) f |= Cells.DOOR;
         if (HURT.contains(id) || (id.equals("campfire") || id.equals("soul_campfire")) && text.contains("lit=true")) f |= Cells.HURT;
         if (SLOW.contains(id)) f |= Cells.SLOW;
-        boolean leaves = s.is(BlockTags.LEAVES), glassy = b instanceof HalfTransparentBlock || b instanceof IronBarsBlock || id.contains("glass");
+        boolean leaves = s.is(BlockTags.LEAVES), glassy = b instanceof HalfTransparentBlock || b instanceof IronBarsBlock || id.contains("glass") || holes(s);
         if (leaves) f |= Cells.LEAVES | Cells.SEMI;
         if (!opaque && !leaves && !glassy && !col.isEmpty()) f |= Cells.PARTIAL;
         if (b instanceof FallingBlock) f |= Cells.GRAVITY;

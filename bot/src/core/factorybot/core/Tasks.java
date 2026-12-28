@@ -628,7 +628,9 @@ public final class Tasks {
             if (b.bag.count(item) == 0) return fail("I have no " + item);
             double d = P.dist(P.pack(x, y, z), b.me.x(), b.me.eyeY(), b.me.z());
             boolean inside = Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 0.8 && y - b.me.y() > -0.9 && y - b.me.y() < 1.8;
-            if (inside && i.height <= 0 && !(floorOnly && item.endsWith("_sapling"))) {
+            boolean seed = floorOnly && (item.endsWith("_seeds") || item.equals("minecraft:carrot") || item.equals("minecraft:potato"));
+            if (seed && b.mem.known(x, y - 1, z) && !b.mem.info(x, y - 1, z).id.endsWith("farmland")) return fail("the ground is not tilled");
+            if (inside && i.height <= 0 && !seed && !(floorOnly && item.endsWith("_sapling"))) {
                 if (++aside > 160) return fail("I am standing in the way");
                 Nav.State s = walk(b, out, new Goal.Away(new double[][] {{x + 0.5, z + 0.5}}, 1.6), new Nav.Style().dig(tries > 0 || aside > 60));
                 if (s == Nav.State.FAILED && ++tries > 3) return fail("I am standing in the way");
@@ -661,9 +663,10 @@ public final class Tasks {
                 Cells.Info n = b.mem.info(x - q[0], y - q[1], z - q[2]);
                 if (n.is(Cells.FULL) && !n.is(Cells.DOOR) || f == 1 && (!b.mem.known(x, y - 1, z) || n.height > 0.8f)) gs.add(new Goal.Face(x - q[0], y - q[1], z - q[2], f, 3.9, b.mem, -999));
             }
+            if (seed) gs.add(new Goal.At(x, y, z)); // among tall wheat only from right on top of it
             if ((gs.isEmpty() || !b.mem.known(x, y - 1, z)) && d < 7 && peek < 15) { peek++; out.lookAt(b.me, x + 0.5, y, z + 0.5); return R.RUN; } // have a look at the spot first
             Nav.State s = walk(b, out, gs.isEmpty() || tries > 2 ? new Goal.Near(x, y, z, tries == 0 ? 3 : 2) : new Goal.Any(gs), travel(b));
-            if (s != Nav.State.MOVING) { if (++tries > 3) return fail(s == Nav.State.FAILED ? b.nav.why : "nothing to place it against"); b.log("place: at " + b.me.x() + " " + b.me.y() + " " + b.me.z() + " " + s + ", sides " + gs.size() + ", target known " + b.mem.known(x, y, z) + ", floor " + b.mem.info(x, y - 1, z).id); b.nav.stop(); }
+            if (s != Nav.State.MOVING) { if (++tries > 3) return fail(s == Nav.State.FAILED ? b.nav.why : "nothing to place it against"); b.log("place " + x + " " + y + " " + z + ": " + (s == Nav.State.FAILED ? b.nav.why : "") + " at " + b.me.x() + " " + b.me.y() + " " + b.me.z() + " " + s + ", sides " + gs.size() + ", target known " + b.mem.known(x, y, z) + ", floor " + b.mem.info(x, y - 1, z).id); b.nav.stop(); }
             return R.RUN;
         }
     }
@@ -1399,6 +1402,7 @@ public final class Tasks {
                     return R.RUN;
                 }
             }
+            if (want.crop && leash[2] <= 16) return done("got " + got() + " " + want.word + ", no more of it is ripe"); // my own field: no wandering off for the last stalk
             if (!surveyed) { surveyed = true; b.push(new Survey(b, other == null ? main : main.or(other)), "looking for " + want.word); return R.RUN; }
             if (want.ore && mode.equals("ask") && b.me.dimension().equals("minecraft:overworld")) {
                 // caves show the most ore for the least digging. With none about, stairs down to where the ore lies
@@ -1460,11 +1464,12 @@ public final class Tasks {
             b.push(far, "looking for " + want.word);
             return R.RUN;
         }
-        private long stairBad;
+        private long stairBad, boreBad;
+        private boolean bored, hammered;
         private int[] poked;
         public void childDone(Task c, boolean ok) {
             if (ok && c.name.equals("stairs") && c.note.startsWith("into a cave") && want.ore && mode.equals("strip") && dressed() && b.me.dimension().equals("minecraft:overworld")) { mode = "ask"; caveLegs = 1; caveMiss = 0; }
-            if (c instanceof Dodge q) { if (q.way != null) { dirX = q.way[0]; dirZ = q.way[2]; } return; } if (c.name.equals("pokes")) return; if (c.name.equals("stairs")) { if (!ok && c.note.contains("water") && ++soaked == 4 && moved < 2 && b.me.dimension().equals("minecraft:overworld")) relocate = true; if (!ok) { stairBad = b.tick + 160; if (c.note.startsWith("water") || c.note.startsWith("lava")) { int t = dirX; dirX = -dirZ; dirZ = t; stairBad = b.tick + 20; } } return; }
+            if (c instanceof Dodge q) { if (q.way != null) { dirX = q.way[0]; dirZ = q.way[2]; } return; } if (c.name.equals("pokes")) return; if (c instanceof Bore) { if (!ok) boreBad = b.tick + 200; else turns = 0; return; } if (c.name.equals("stairs")) { if (!ok && c.note.contains("water") && ++soaked == 4 && moved < 2 && b.me.dimension().equals("minecraft:overworld")) relocate = true; if (!ok) { stairBad = b.tick + 160; if (c.note.startsWith("water") || c.note.startsWith("lava")) { int t = dirX; dirX = -dirZ; dirZ = t; stairBad = b.tick + 20; } } return; }
             gained = b.tick; storeAt = 0; if (newGround != 0) newGround = b.tick;
             if (caving && c.name.equals("explore")) { caving = false; if (!ok) caveMiss++; return; }
             if (!ok && c.name.equals("explore") && ++lost > 2) digs = 99; // nowhere left to go inside the leash
@@ -1596,6 +1601,15 @@ public final class Tasks {
                 if (meals < 6) for (String q : PlanRun.FOOD) if (b.chests.total(q, b.me.dimension()) > 0) { l.put(q, Math.min(8 - meals, b.chests.total(q, b.me.dimension()))); break; }
                 if (!l.isEmpty() && b.chests.all.values().stream().anyMatch(r -> r.dim.equals(b.me.dimension()) && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 90)) { b.push(new Fetch(b, l).within(150), "for the mine"); return true; }
             }
+            // three smooth stones and three sticks for five hundred blows that take nine blocks each
+            if (!hammered && want.ore) {
+                hammered = true;
+                if (Bore.hammer(b) < 0 && b.recipes != null) {
+                    if (b.chests.total(HAMMER, b.me.dimension()) > 0) { b.push(new Withdraw(b, HAMMER, 1, null).within(200), "for the mine"); return true; }
+                    Recipes.Plan p = b.recipes.solve(HAMMER, 1, own);
+                    if (p.complete()) { b.push(new Craft(b, HAMMER, 1, 1).within(240), "a hammer for the mine"); return true; }
+                }
+            }
             while (kit < 4) {
                 String id = switch (kit) { case 0 -> "minecraft:crafting_table"; case 1 -> "minecraft:stick"; case 2 -> "minecraft:stone_pickaxe"; default -> "minecraft:torch"; };
                 int need = switch (kit) { case 0 -> 1; case 1 -> want.ore ? 24 : 16; case 2 -> want.ore || n > 32 ? 3 : 2; default -> 12; };
@@ -1620,6 +1634,7 @@ public final class Tasks {
         /** Where lanes have run already, in steps of four blocks. */
         private final Set<Long> lanes = new HashSet<>();
         /** Inside the area, and rock to look at. */
+        static final String HAMMER = "justhammers:stone_hammer";
         private boolean goodWay(int[] f, int dx, int dz) {
             double then = Math.hypot(f[0] + dx * 8 - leash[0], f[2] + dz * 8 - leash[1]);
             if (then > leash[2] && then > Math.hypot(f[0] - leash[0], f[2] - leash[1]) + 3) return false; // along the edge is fine, further out is not
@@ -1773,6 +1788,14 @@ public final class Tasks {
                 g = new Goal.Near(f[0] + dirX * k, f[1] - k, f[2] + dirZ * k, 1.5);
             } else {
                 aim(a);
+                if (sideStep != null && bored && Math.hypot(f[0] - sideStep[0], f[2] - sideStep[1]) >= 7) { dirX = -mainX; dirZ = -mainZ; sideStep = null; }
+                if (want.ore && b.tick > boreBad && !b.me.openSky() && b.me.onGround() && !b.me.inWater() && Math.abs(dirX) + Math.abs(dirZ) == 1 && b.threats.nearest() > 9 && b.bag.free() > 2 && Bore.hammer(b) >= 0
+                        && (b.home == null || !b.home.dim().equals(b.me.dimension()) || P.y(b.home.pos()) - f[1] > 12 || Math.hypot(P.x(b.home.pos()) - f[0], P.z(b.home.pos()) - f[2]) > 40) && goodWay(f, dirX, dirZ)) {
+                    bored = true;
+                    b.nav.stop();
+                    b.push(new Bore(b, dirX, dirZ, main), "wide and fast");
+                    return R.RUN;
+                }
                 if (want.ore && !b.me.openSky() && b.me.onGround() && !b.me.inWater() && Math.abs(dirX) + Math.abs(dirZ) == 1 && (poked == null || Math.hypot(f[0] - poked[0], f[2] - poked[2]) + Math.abs(f[1] - poked[1]) >= 3)
                         && b.threats.nearest() > 9 && b.bag.free() > 1 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.cheap() && i.left() > 40) > 0) {
                     poked = f.clone();

@@ -64,7 +64,7 @@ public final class Bag {
 
     public double bestDigTicks(int cell, List<ItemView> bag) {
         double t = b.me.digTicks(cell, -1);
-        for (int s = 0; s < 36; s++) if (!bag.get(s).empty() && bag.get(s).maxDamage > 0) t = Math.min(t, b.me.digTicks(cell, s));
+        for (int s = 0; s < 36; s++) if (!bag.get(s).empty() && bag.get(s).maxDamage > 0 && !bag.get(s).kind.equals("hammer")) t = Math.min(t, b.me.digTicks(cell, s));
         return t;
     }
     /** Slot of the best tool, or -1 for a bare hand. Sticks with the hotbar unless the bag has something much better. */
@@ -75,7 +75,7 @@ public final class Bag {
         double bt = b.me.digTicks(cell, -1) * (must && !b.me.harvests(cell, -1) ? 20 : 1);
         for (int s = 0; s < 36; s++) {
             ItemView i = l.get(s);
-            if (i.empty() || i.maxDamage == 0 || i.spent()) continue;
+            if (i.empty() || i.maxDamage == 0 || i.spent() || i.kind.equals("hammer")) continue;
             double t = b.me.digTicks(cell, s) * (s < 9 ? 1 : 1.4) * (must && !b.me.harvests(cell, s) ? 20 : 1);
             // two of the same: finish the worn one first
             if (t < bt - 0.5 || best >= 0 && i.cheap() && i.id.equals(l.get(best).id) && i.left() < l.get(best).left() && (s < 9 || best >= 9)) { bt = Math.min(t, bt); best = s; }
@@ -90,14 +90,14 @@ public final class Bag {
     public boolean canHarvest(int cell) {
         if (!b.mem.cells.info(cell).needsTool || b.me.harvests(cell, -1)) return true;
         List<ItemView> l = b.me.bag();
-        for (int s = 0; s < 36; s++) if (!l.get(s).empty() && !l.get(s).spent() && b.me.harvests(cell, s)) return true;
+        for (int s = 0; s < 36; s++) if (!l.get(s).empty() && !l.get(s).spent() && !l.get(s).kind.equals("hammer") && b.me.harvests(cell, s)) return true;
         return false;
     }
     public ItemView weapon() {
         ItemView w = ItemView.EMPTY;
         for (int s = 0; s < 36; s++) {
             ItemView i = b.me.bag().get(s);
-            if (!i.empty() && i.left() > 1 && i.attack * Math.min(i.attackSpeed, 2) > w.attack * Math.min(w.attackSpeed, 2) && i.attack > 1.5) w = i;
+            if (!i.empty() && i.left() > 1 && !i.kind.equals("hammer") && i.attack * Math.min(i.attackSpeed, 2) > w.attack * Math.min(w.attackSpeed, 2) && i.attack > 1.5) w = i;
         }
         return w;
     }

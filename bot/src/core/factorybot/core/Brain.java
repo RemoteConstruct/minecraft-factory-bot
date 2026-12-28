@@ -322,11 +322,11 @@ public final class Brain {
     void grant(int ticks) { for (Task t : stack) if (t.deadline != Long.MAX_VALUE) t.deadline += ticks; }
     long anyWood, noShort;
     /** The cell over the water in the middle of our wheat field, and when it was last looked after. */
-    long farm = Long.MIN_VALUE, farmed;
+    public long farm = Long.MIN_VALUE, farmed;
     /** How many blocks of its ground have to be changed for earth. */
     int farmEarth;
     long noField = -1, noFish = -1;
-    String farmDim = "";
+    public String farmDim = "";
     /** The bed that is set as the place to wake up. */
     long bedAt = Long.MIN_VALUE;
     public final Worth worths = new Worth(this);
@@ -1182,7 +1182,7 @@ public final class Brain {
     private Trips trips;
     public void act(Out out) {
         decide(out);
-        if (survival != null && run == Run.RUNNING) { if (trips == null) trips = new Trips(this); trips.tick(); }
+        if (survival != null && run == Run.RUNNING) { if (trips == null) trips = new Trips(this); trips.tick(out); }
         // out of its depth with nothing to swim for: keep afloat rather than sink while thinking
         if (run == Run.RUNNING && me.inWater() && stack.stream().noneMatch(t -> t instanceof Tasks.Kelp || t.name.equals("mine") || t.name.equals("way_back")) && !hands.busy() && !out.sneak && !out.jump && !out.attackHold && me.menu() == null && (nav.state != Nav.State.MOVING || nav.path.isEmpty()) && me.y() - P.floor(me.y()) < 0.95 && PathSearch.wet(mem.info(P.floor(me.x()), P.floor(me.y() - 0.4), P.floor(me.z())))) out.jump = true;
         respect(out);

@@ -1549,7 +1549,8 @@ public final class Work {
             if (!item.isEmpty() && b.bag.count(item) == 0) return fail("I have no " + item);
             if (!there) {
                 work = b.tick;
-                Nav.State s = Tasks.walk(b, out, faceIndex() < 0 || y < b.me.y() - 1 ? new Goal.Any(List.of(new Goal.Reach(x, y, z, 3.8, b.mem), new Goal.Reach(x, y, z, 4.2, b.mem))) : new Goal.Face(x, y, z, faceIndex(), 4.35, b.mem, -999, Set.copyOf(no)), new Nav.Style().place(tries > 0));
+                boolean till = item.endsWith("_hoe") && face.equals("up");
+                Nav.State s = Tasks.walk(b, out, till ? new Goal.Any(List.of(new Goal.Face(x, y, z, 1, 3.9, b.mem, -999, Set.copyOf(no)), new Goal.At(x, y + 1, z))) : faceIndex() < 0 || y < b.me.y() - 1 ? new Goal.Any(List.of(new Goal.Reach(x, y, z, 3.8, b.mem), new Goal.Reach(x, y, z, 4.2, b.mem))) : new Goal.Face(x, y, z, faceIndex(), 4.35, b.mem, -999, Set.copyOf(no)), new Nav.Style().place(tries > 0));
                 if (s == Nav.State.ARRIVED) { there = true; b.nav.stop(); work = b.tick; }
                 if (s == Nav.State.FAILED) { b.nav.stop(); if (++tries > 3) return fail("cannot get to " + x + " " + y + " " + z + ": " + b.nav.why); }
                 return R.RUN;
