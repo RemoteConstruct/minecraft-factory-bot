@@ -224,15 +224,23 @@ public final class Hands {
         return true;
     }
     /** Right click a block. True on the tick it is clicked. */
+    private static final double[][] PAST = {{0.5, 0.92, 0.5}, {0.5, 0.5, 0.5}, {0.5, 0.75, 0.5}, {0.5, 0.2, 0.5}, {0.25, 0.9, 0.5}, {0.75, 0.9, 0.5}, {0.5, 0.9, 0.25}, {0.5, 0.9, 0.75}, {0.5, 0.05, 0.5}};
+    private long pastAt = Long.MIN_VALUE, pastT; private int past;
     public boolean click(Out out, int x, int y, int z) {
         Avatar a = b.me;
         double[] p = Goal.aim(b.mem, a.x(), a.eyeY(), a.z(), x, y, z, a.reach());
         if (p == null) p = new double[] {x + 0.5, y + 0.45, z + 0.5};
         if (b.mem.info(x, y, z).id.equals("create:basin")) { double[] q = side(x, y, z); if (q != null) p = q; }
+        // a thing with a thin leg is not a block: where the crosshair goes past it, other points of it, one after the other
+        long me = P.pack(x, y, z);
+        if (me != pastAt || b.tick - pastT > 20) { pastAt = me; past = 0; }
+        pastT = b.tick;
+        if (past > 30) { double[] q = PAST[(past - 30) / 22 % PAST.length]; p = new double[] {x + q[0], y + q[1], z + q[2]}; }
         out.lookAt(a, p[0], p[1], p[2]);
         out.precise = true;
         b.attend(x + 0.5, y + 0.5, z + 0.5);
         Avatar.Cross c = a.cross();
+        if (c == null || !c.block() || c.x() != x || c.y() != y || c.z() != z) past++;
         // a click lands a moment later: with the hand still moving it would hit the block next to it
         if (b.tick > cool && c != null && c.block() && c.x() == x && c.y() == y && c.z() == z && steady(out)) {
             cool = b.tick + 15;

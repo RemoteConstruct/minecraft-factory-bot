@@ -172,6 +172,15 @@ public final class Brain {
     boolean foreign(long p) { return !(foreign.isEmpty() && barred.isEmpty()) && whose(P.x(p), P.z(p)) != null; }
     /** The team whose land this is, or null when we may work here. */
     String whose(int x, int z) { long k = chunk(x, z); String t = foreign.get(k); return t != null || !multiplayer ? t : barred.get(k); }
+    /**
+     * What I built and live off comes before anything that lies about: the field with its water, and every machine with what belongs to it.
+     * Nothing is taken from there for something else.
+     */
+    boolean kept(int x, int y, int z) {
+        if (farm != Long.MIN_VALUE && farmDim.equals(dim) && Math.abs(x - P.x(farm)) <= Farm.HALF + 1 && Math.abs(z - P.z(farm)) <= Farm.HALF + 1 && y >= P.y(farm) - 2 && y <= P.y(farm) + 1) return true;
+        return stations.inside(dim, x, y, z);
+    }
+    boolean kept(long p) { return kept(P.x(p), P.y(p), P.z(p)); }
     /** Not now, or not ours. */
     boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p); }
     private void mention(String team) { if (told.add(dim + team)) { diary("claimed by " + team + ", going around"); log("claimed by " + team + ", going around"); } }

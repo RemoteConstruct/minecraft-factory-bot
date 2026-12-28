@@ -1091,7 +1091,7 @@ public final class Work {
             Predicate<Cells.Info> src = i -> i.is(flag) && i.height <= 0 && Names.path(i.id).equals(what) && (i.prop("level").equals("0") || i.prop("level").isEmpty());
             if (spot == Long.MIN_VALUE) {
                 double[] bd = {1e9};
-                b.scanNear(src, b.cfg.searchRadius, (p, d) -> { if (d < bd[0] && b.avoid.getOrDefault(p, 0L) <= b.tick && b.mem.info(P.x(p), P.y(p) + 1, P.z(p)).is(Cells.AIR)) { bd[0] = d; spot = p; } });
+                b.scanNear(src, b.cfg.searchRadius, (p, d) -> { if (d < bd[0] && !b.kept(p) && b.avoid.getOrDefault(p, 0L) <= b.tick && b.mem.info(P.x(p), P.y(p) + 1, P.z(p)).is(Cells.AIR)) { bd[0] = d; spot = p; } });
                 watch = null;
                 if (spot == Long.MIN_VALUE) {
                     if (++tries > (deep > 0 ? 4 : 8)) return fail("I have not found any " + what);

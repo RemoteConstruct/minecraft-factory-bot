@@ -590,6 +590,14 @@ public final class Tasks {
             if (b.foreign(x, z)) return fail("claimed by " + b.whose(x, z));
             if (b.mem.known(x, y, z) && (i.is(Cells.AIR) || i.is(Cells.WATER) && i.height <= 0)) return done("broken");
             if (b.me.inWater() && !b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 5 && b.hands.perch(out, x, y, z)) { b.nav.stop(); return R.RUN; }
+            // one stalk among many: the others are in front of it, so right into its place and straight down
+            if (i.is(Cells.CROP) && there && !into && work > 20 && b.hands.idle() > 15) { into = true; there = false; work = 0; }
+            if (into && i.is(Cells.CROP) && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) > 0.3) {
+                if (walk(b, out, new Goal.At(x, y, z), new Nav.Style()) == Nav.State.FAILED) return fail("cannot get to that stalk");
+                if (b.nav.state == Nav.State.ARRIVED) { b.nav.stop(); out.move(b.me, x + 0.5 - b.me.x(), z + 0.5 - b.me.z()); out.sneak = true; }
+                return R.RUN;
+            }
+            if (into && i.is(Cells.CROP)) { b.nav.stop(); b.hands.mine(out, x, y, z); return ++work > 100 ? fail("cannot break it") : R.RUN; }
             boolean can = Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.2);
             if (there && !can) there = false;
             if (!there && can && b.me.onGround() && b.scaffold.contains(P.pack(x, y, z))) { there = true; b.nav.stop(); } // my own steps, also from on top
@@ -604,7 +612,7 @@ public final class Tasks {
             return R.RUN;
         }
         private int blind;
-        private boolean there;
+        private boolean there, into;
         public void pause() { there = false; }
     }
 
@@ -1295,7 +1303,7 @@ public final class Tasks {
         private void skip(long p) { b.avoid.put(p, b.tick + 3600); }
         private boolean ok(long p) {
             int x = P.x(p), y = P.y(p), z = P.z(p);
-            if (b.shut(p)) return false;
+            if (b.shut(p) || !want.crop && b.kept(p)) return false;
             // down in the mine a piece up on the hill, or half a map away, is no reason to leave
             if (want.ore && !b.me.openSky() && Surface.deep(b) && P.dist(p, b.me.x(), b.me.y(), b.me.z()) > (haul > 0 ? 22 : 30)) return false;
             if (green() && b.hollow(x, y, z)) return false; // not down a hole with empty hands
@@ -2302,7 +2310,7 @@ public final class Tasks {
             if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.AIR)) { b.chests.forget(b.me.dimension(), box); b.stations.lost(b.me.dimension(), x, y, z); unreachable("it is gone"); return true; }
             if (b.foreign(x, z)) { unreachable("claimed by " + b.whose(x, z)); return true; }
             // buried, or under our own feet: walking round it for ever helps nobody
-            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 200) { if (freeUp()) return false; if (near > 400) { unreachable("I cannot get at it"); return true; } }
+            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 200) { if (freeUp()) return false; if (near == 201 || near == 301) { Avatar.Cross q = b.me.cross(); b.log("not open yet: " + b.mem.info(x, y, z).id + " " + x + " " + y + " " + z + " from " + String.format(Locale.ROOT, "%.2f %.2f %.2f", b.me.x(), b.me.y(), b.me.z()) + ", there " + there + ", clicks " + clicks + ", way " + b.nav.state + " " + b.nav.why + ", crosshair " + (q == null ? "nothing" : q.block() ? b.mem.info(q.x(), q.y(), q.z()).id + " " + q.x() + " " + q.y() + " " + q.z() : "a creature") + ", holding " + b.bag.held().id + ", from the other side then"); there = false; back = true; b.nav.stop(); } if (near > 400) { unreachable("I cannot get at it"); return true; } }
             if (there && b.me.y() > y + 0.3 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 1.0) there = false;
             if (there && !Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.3)) there = false;
             if (there) {
@@ -2770,6 +2778,7 @@ public final class Tasks {
             for (int dy : new int[] {0, -1, 1}) {
                 Cells.Info i = b.mem.info(f[0] + dx, f[1] + dy, f[2] + dz);
                 if (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.CONTAINER)) continue; // never on the lid of a chest
+                if (b.kept(f[0] + dx, f[1] + dy, f[2] + dz)) continue;
                 if (b.mem.known(f[0] + dx, f[1] + dy, f[2] + dz) && i.is(Cells.AIR | Cells.REPLACEABLE) && !i.is(Cells.WATER) && (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.FULL) || b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).height > 0.8 /* mud, paths, farmland, soul sand */)
                         && b.hands.support(f[0] + dx, f[1] + dy, f[2] + dz, true) != null) return new int[] {f[0] + dx, f[1] + dy, f[2] + dz};
             }

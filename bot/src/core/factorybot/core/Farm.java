@@ -112,6 +112,10 @@ final class Farm {
                 // one hole in the middle for the water
                 if (b.mem.info(x, y, z).height <= 0 && !b.mem.info(x, y, z).is(Cells.AIR) && b.mem.known(x, y, z) && looks++ < 6) { b.push(new Tasks.Mine(b, x, y, z), "clearing the ground"); return R.RUN; }
                 if (mid.height > 0) { b.push(new Tasks.Mine(b, x, y - 1, z), "a hole for the water"); return R.RUN; }
+                // wheat on all four sides hides the hole: one stalk out of the way, there I stand and pour
+                boolean hidden = true; long stalk = Long.MIN_VALUE; double sd = 1e9;
+                for (int[] d : Avatar.FACE) if (d[1] == 0) { if (!b.mem.info(x + d[0], y, z + d[2]).is(Cells.CROP)) hidden = false; else { double q = P.dist(P.pack(x + d[0], y, z + d[2]), b.me.x(), b.me.y(), b.me.z()); if (q < sd) { sd = q; stalk = P.pack(x + d[0], y, z + d[2]); } } }
+                if (hidden && looks++ < 6) { b.push(new Tasks.Mine(b, P.x(stalk), P.y(stalk), P.z(stalk)), "a place to pour from"); return R.RUN; }
                 b.push(new Work.Pour(b, "minecraft:water_bucket", x, y - 1, z), "water for the field");
                 return R.RUN;
             }
