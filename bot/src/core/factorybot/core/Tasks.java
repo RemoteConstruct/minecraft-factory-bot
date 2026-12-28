@@ -1604,6 +1604,9 @@ public final class Tasks {
         private boolean worked;
         private int shift;
         private int[] sideStep;
+        private long levelAt = -999;
+        /** Where lanes have run already, in steps of four blocks. */
+        private final Set<Long> lanes = new HashSet<>();
         /** Inside the area, and rock to look at. */
         private boolean goodWay(int[] f, int dx, int dz) {
             double then = Math.hypot(f[0] + dx * 8 - leash[0], f[2] + dz * 8 - leash[1]);
@@ -1626,6 +1629,17 @@ public final class Tasks {
             else {
                 sideways = -sideways;
                 if (++blockedSides >= 2) {
+                    // two ways shut is not the end of it: any other way that still leads into rock I have not seen will do
+                    int[] best = null; double bs = 0;
+                    for (int k = 0; k < 4; k++) {
+                        int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                        if (!goodWay(f, dx, dz) || lanes.contains(P.pack(f[0] + dx * 6 >> 2, f[1] >> 2, f[2] + dz * 6 >> 2))) continue;
+                        int fresh = 0; for (int s = 2; s <= 14; s++) if (!b.mem.known(f[0] + dx * s, f[1], f[2] + dz * s)) fresh++;
+                        if (fresh > bs) { bs = fresh; best = new int[] {dx, dz}; }
+                    }
+                    if (best != null) { mainX = dirX = best[0]; mainZ = dirZ = best[1]; sideStep = null; blockedSides = 0; return; }
+                    if (b.tick - levelAt < 100) return; // one level at a time
+                    levelAt = b.tick;
                     // hemmed in: another level, starting back the way we came
                     deeper();
                     return;
@@ -1723,6 +1737,7 @@ public final class Tasks {
                 b.nav.stop();
                 if (f[1] > want.bestY + 2) { int t = dirX; dirX = -dirZ; dirZ = t; } else turn(f);
             }
+            lanes.add(P.pack(f[0] >> 2, f[1] >> 2, f[2] >> 2));
             if (walked.add(P.pack(f[0], f[1], f[2])) || newGround == 0) newGround = b.tick;
             else if (b.tick - newGround > 700 && f[1] <= want.bestY + 3) {
                 // to and fro in the same tunnel: this level is done
