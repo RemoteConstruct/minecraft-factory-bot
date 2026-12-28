@@ -22,6 +22,9 @@ final class JobLog {
     private final Map<String, Integer> cut = new HashMap<>();
     private final StringBuilder lines = new StringBuilder();
     private long told;
+    /** Little jobs at one exact spot: how often failed running, and when last. */
+    private final Map<String, long[]> spots = new HashMap<>();
+    private static String spot(Task t) { return t.name + " " + P.floor(t.target[0]) + " " + P.floor(t.target[1]) + " " + P.floor(t.target[2]); }
     JobLog(Brain b) { this.b = b; }
 
     /** The same wish has the same name however far it has got: "gather: 5/24 raw_iron" and "gather: 1/24 raw_iron" are one. */
@@ -56,6 +59,7 @@ final class JobLog {
         if (o == null) return;
         Entry e = o.e;
         long took = b.tick - o.at;
+        if (t.target != null && t.refused == null) { if (how.equals("done")) spots.remove(spot(t)); else if (how.equals("failed")) { long[] s = spots.computeIfAbsent(spot(t), k -> new long[2]); s[0]++; s[1] = b.tick; if (spots.size() > 800) spots.values().removeIf(v -> b.tick - v[1] > 6000); } }
         double gain = b.carried() - o.had;
         e.ticks += took; e.gain += gain;
         if (how.equals("done")) { e.done++; if (took > 100 || gain > 0) e.misses.clear(); }
@@ -80,8 +84,8 @@ final class JobLog {
         if (e.done != e.doneThen) { e.doneThen = e.done; e.calls.clear(); }
         if (!BIG.contains(t.name)) {
             // a little job at one spot that failed six times running is not going to work now
-            if (LITTLE.contains(t.name) || e.misses.size() < 6 || b.tick - e.lastFail > 6000 || b.tick - e.misses.peekFirst() > DAY / 2) return null;
-            return "that failed six times running";
+            long[] s = t.target == null ? null : spots.get(spot(t));
+            return s == null || LITTLE.contains(t.name) || s[0] < 6 || b.tick - s[1] > 6000 ? null : "that failed six times running at this spot";
         }
         e.misses.removeIf(m -> b.tick - m > DAY / 2);
         if (e.misses.size() < 3 || b.tick - e.lastFail > 6000) return null;

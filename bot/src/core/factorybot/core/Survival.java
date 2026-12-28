@@ -670,11 +670,12 @@ public final class Survival {
         return null;
     }
     private long brinkAt, brinkOff;
-    /** Nothing under this spot for five blocks or more, or lava. */
+    /** Nothing under this spot for so far that the fall would nearly kill me as I am now, or lava. */
     private boolean chasm(double px, double pz) {
         int x = P.floor(px), y = b.me.footY(), z = P.floor(pz);
         if (b.mem.info(x, y, z).height > 0 || b.mem.info(x, y + 1, z).height > 0.6) return false;
-        for (int d = 1; d <= 5; d++) { if (!b.mem.known(x, y - d, z)) return d > 2; Cells.Info i = b.mem.info(x, y - d, z); if (i.is(Cells.LAVA)) return true; if (i.height > 0 || i.is(Cells.WATER)) return false; }
+        int far = (int) Math.max(5, Math.min(12, b.me.health() * 0.6 + 3)); // a drop that costs two hearts is no reason to break off a fight or a flight
+        for (int d = 1; d <= far; d++) { if (!b.mem.known(x, y - d, z)) return d > 3; Cells.Info i = b.mem.info(x, y - d, z); if (i.is(Cells.LAVA)) return true; if (i.height > 0 || i.is(Cells.WATER)) return false; }
         return true;
     }
     /** One hit is enough to throw me over an edge, and that kills more surely than the hit. With anybody about who can do that: two steps back from it first, whatever the fight is like. */
