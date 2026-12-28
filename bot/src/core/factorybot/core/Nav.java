@@ -230,8 +230,11 @@ public final class Nav {
         if (a.menu() == null) window = 0; else if (++window > 8) { window = 0; a.closeMenu(); }
         int[] f = feet(a, b.mem);
         if (!goal.soft() && (a.onGround() || a.inWater() || a.climbing()) && goal.done(f[0], f[1], f[2])) {
+            // hanging over the edge of the block that holds me up is not yet standing on it: the view and the reach are counted from its middle
+            if (centring == 0 && (f[0] != P.floor(a.x()) || f[2] != P.floor(a.z())) && a.onGround()) centring = 25;
+            else if (centring == 0) {
             path = List.of();
-            return state = State.ARRIVED;
+            return state = State.ARRIVED; }
         }
         // to and fro over the same few blocks is no way to get anywhere
         if (ways.add(P.pack(f[0] >> 2, f[1] >> 2, f[2] >> 2)) || newAt == 0 || b.hands.gaining()) newAt = b.tick;
@@ -251,7 +254,7 @@ public final class Nav {
         padTicks = 0;
         if (centring > 0) {
             // the search thinks in whole blocks: from the edge of this one the thing cannot be seen, so step to the middle
-            double cx = P.floor(a.x()) + 0.5 - a.x(), cz = P.floor(a.z()) + 0.5 - a.z();
+            double cx = f[0] + 0.5 - a.x(), cz = f[2] + 0.5 - a.z();
             if (--centring == 0 || Math.hypot(cx, cz) < 0.07 || inSight(goal)) { centring = 0; path = List.of(); return state = State.ARRIVED; }
             out.move(a, cx, cz); out.sneak = true;
             return state;
