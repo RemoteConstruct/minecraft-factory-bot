@@ -1392,7 +1392,7 @@ public final class Tasks {
                 // caves show the most ore for the least digging. With none about, stairs down to where the ore lies
                 // the nearest way in that I have seen, unless I am in a cave already
                 boolean own = b.mine != null && b.mineDim.equals(b.me.dimension());
-                if (!own && b.me.openSky() && (caveMiss > 0 || caveLegs == 0) && caveTrips < 1 && b.me.health() > 14) {
+                if ((!own || dressed()) && b.me.openSky() && (caveMiss > 0 || caveLegs == 0) && caveTrips < (dressed() ? 3 : 1) && b.me.health() > 14) {
                     long c = b.cave(45);
                     if (c != Long.MIN_VALUE) {
                         caveTrips++; caveMiss = 0; caveLegs = 1;
@@ -1405,7 +1405,7 @@ public final class Tasks {
                         return R.RUN;
                     }
                 }
-                if (!own && caveMiss < 1 && caveLegs < 4 && !b.me.openSky() && b.me.health() > 12 && (b.bag.count(i -> i.kind.equals("sword")) > 0 || b.bag.count(i -> i.kind.equals("axe")) > 0)) { caveLegs++; caving = true; b.push(new Explore(b, 90, 1, null, main).caves().within(leash), "looking for " + want.word + " in caves"); return R.RUN; }
+                if ((!own || dressed()) && caveMiss < (dressed() ? 3 : 1) && caveLegs < (dressed() ? 18 : 4) && !b.me.openSky() && b.me.health() > 12 && (b.bag.count(i -> i.kind.equals("sword")) > 0 || b.bag.count(i -> i.kind.equals("axe")) > 0)) { caveLegs++; caving = true; b.push(new Explore(b, 90, 1, null, main).caves().within(leash), "looking for " + want.word + " in caves"); return R.RUN; }
                 if (false && b.me.openSky() && pits < 3 && b.chart.ready()) {
                     // no way in seen yet: holes and steep rock on the map are where caves open
                     for (int[] q : b.chart.rough(110)) {
@@ -1452,6 +1452,7 @@ public final class Tasks {
         private int[] poked;
         public void childDone(Task c, boolean ok) { if (c instanceof Dodge q) { if (q.way != null) { dirX = q.way[0]; dirZ = q.way[2]; } return; } if (c.name.equals("pokes")) return; if (c.name.equals("stairs")) { if (!ok && c.note.contains("water") && ++soaked == 4 && moved < 2 && b.me.dimension().equals("minecraft:overworld")) relocate = true; if (!ok) { stairBad = b.tick + 160; if (c.note.startsWith("water") || c.note.startsWith("lava")) { int t = dirX; dirX = -dirZ; dirZ = t; stairBad = b.tick + 20; } } return; }
             gained = b.tick; storeAt = 0; if (newGround != 0) newGround = b.tick;
+            if (ok && c.name.equals("stairs") && c.note.startsWith("into a cave") && want.ore && mode.equals("strip") && dressed() && b.me.dimension().equals("minecraft:overworld")) { mode = "ask"; caveLegs = 1; caveMiss = 0; }
             if (caving && c.name.equals("explore")) { caving = false; if (!ok) caveMiss++; return; }
             if (!ok && c.name.equals("explore") && ++lost > 2) digs = 99; // nowhere left to go inside the leash
             else if (ok && c.name.equals("explore")) lost = 0;
@@ -1460,6 +1461,13 @@ public final class Tasks {
         private boolean extras, charted, fed;
         private int blades, pits, lost, caveMiss, caveLegs, caveTrips;
         private boolean caving;
+        static final boolean CAVES = Boolean.getBoolean("CAVE");
+        /** Iron from head to foot, a shield and something to eat: then a cave is the better mine. Its walls show more ore in a minute than a tunnel does in ten. */
+        private boolean dressed() {
+            if (!CAVES || b.me.armor() < 12 || !b.threats.shielded() || !b.armed() || b.me.health() < 14 || b.me.food() < 8) return false;
+            int meals = 0; for (ItemView i : b.me.bag()) if (!i.empty() && i.nutrition > 3 && !i.riskyFood) meals += i.count;
+            return meals >= 3;
+        }
         private long gained = b.tick;
         private void aim(Avatar a) {
             if (dirX != 0 || dirZ != 0) return;
