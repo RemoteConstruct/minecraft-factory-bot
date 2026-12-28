@@ -332,7 +332,7 @@ public final class Tasks {
         private boolean up;
         /** For things that only live under the sky. */
         Explore outside() { outside = true; return this; }
-        private boolean outside;
+        private boolean outside; private int strides;
         /** Only into caves, for ore. Gives up at once when none is known. */
         Explore caves() { caves = true; return this; }
         private boolean caves, peered, mapped, toMap;
@@ -409,6 +409,18 @@ public final class Tasks {
                 l = new ArrayList<>(l);
                 l.removeIf(s -> b.shut(P.pack(s.x(), s.y(), s.z())));
                 if (b.green() && b.me.openSky()) l.removeIf(s -> b.hollow(s.x(), s.y(), s.z()));
+                if (outside && !caves && b.me.dimension().equals("minecraft:overworld")) {
+                    // animals, trees and grass are not down in a hole
+                    l.removeIf(s -> { int top = b.chart.ready() ? b.chart.height(s.x(), s.z()) : Integer.MIN_VALUE; return top != Integer.MIN_VALUE ? s.y() < top - 6 : b.me.openSky() && s.y() < b.me.y() - 14; });
+                    if (l.isEmpty() && b.me.openSky() && strides < 4) {
+                        // all of it seen round here: a good stretch over land, the way I was going, bent a little each time
+                        double an = Math.toRadians(heading + strides * 70); int far = 55; strides++; misses = 0; looks = 3;
+                        Goto to = new Goto(b, P.floor(b.me.x() - Math.sin(an) * far), null, P.floor(b.me.z() + Math.cos(an) * far), 5);
+                        to.stopOn = stopOn; to.stopSee = stopSee;
+                        b.push(to.within(60), "new land to look at");
+                        return R.RUN;
+                    }
+                }
                 if (l.isEmpty() && caves) {
                     // one look round first: in the dark only what I look at from close by shows
                     if (!peered && !b.me.openSky()) { peered = true; round = new Sweep(b, 260, 80, 18); looks = 1; return R.RUN; }

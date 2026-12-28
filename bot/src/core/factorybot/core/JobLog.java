@@ -15,7 +15,15 @@ final class JobLog {
         final Map<String, Integer> why = new HashMap<>();
         Entry(String key) { this.key = key; }
     }
-    private record Open(Entry e, long at, double had) {}
+    private record Open(Entry e, long at, double had, double x, double z) {}
+    /** Where a look round ended, and when: the same corner again and again is no exploring. */
+    private final ArrayDeque<long[]> ends = new ArrayDeque<>();
+    private boolean stale(Open o) {
+        long c = P.pack(P.floor(b.me.x()) >> 4, P.floor(b.me.y()) >> 4, P.floor(b.me.z()) >> 4); int n = 0;
+        for (long[] q : ends) if (q[0] == c && b.tick - q[1] < 7000) n++;
+        ends.addLast(new long[] {c, b.tick}); while (ends.size() > 40) ends.removeFirst();
+        return n >= 2 || Math.hypot(b.me.x() - o.x, b.me.z() - o.z) < 8;
+    }
     private final Brain b;
     private final Map<String, Entry> all = new HashMap<>();
     private final Map<Task, Open> open = new IdentityHashMap<>();
@@ -61,7 +69,7 @@ final class JobLog {
     void began(Task t, Task under) {
         Entry e = all.computeIfAbsent(key(t), Entry::new);
         e.starts++;
-        open.put(t, new Open(e, b.tick, b.carried())); sames.put(t, same(t)); if (sames.size() > 300) sames.clear();
+        open.put(t, new Open(e, b.tick, b.carried(), b.me.x(), b.me.z())); sames.put(t, same(t)); if (sames.size() > 300) sames.clear();
         if (under != null && t.side) cut.merge(under.name + " by " + t.name, 1, Integer::sum);
         line(t.side ? "cuts_in" : "starts", t, ",\"for\":" + q(under == null ? "" : under.name) + ",\"because\":" + q(t.because));
     }
@@ -76,7 +84,7 @@ final class JobLog {
         e.ticks += took; e.gain += gain;
         String it = sames.remove(t);
         if (it != null && !how.equals("dropped") && t.refused == null && !b.me.dead() && !LITTLE.contains(t.name) && !t.name.equals("plan") && !t.name.equals("collect")) {
-            boolean nothing = how.equals("failed") ? gain <= 0 && !t.note.contains("full") : BIG.contains(t.name) && !t.name.equals("goto") && !t.name.equals("look_around") && gain <= 0 && took <= 100;
+            boolean nothing = how.equals("failed") ? gain <= 0 && !t.note.contains("full") : BIG.contains(t.name) && !t.name.equals("goto") && !t.name.equals("look_around") && gain <= 0 && (t.name.equals("explore") ? stale(o) && !t.note.startsWith("spotted") : took <= 100);
             if (!nothing) streaks.remove(it);
             else {
                 Streak s = streaks.computeIfAbsent(it, k -> new Streak());
