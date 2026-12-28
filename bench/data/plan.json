@@ -1,6 +1,6 @@
 {
  "version": 2,
- "note": "Steps run top to bottom. \"status\" says how sure we are. \"hours\" are estimates in game hours and real hours; only six early steps are measured.",
+ "note": "Steps run top to bottom. \"status\" says how sure we are. \"hours\" are estimates in game hours and real hours; only six early steps are measured. Items come first; the castle is built in three parts between the long item steps, and the machines stay in the yard.",
  "phases": {
   "0": "Survive",
   "1": "First machines",
@@ -1961,6 +1961,44 @@
    "new_code": "use the enchanting infuser; choose the right tool per block"
   },
   {
+   "id": "claim",
+   "phase": 4,
+   "title": "Claim the castle land",
+   "why": "24 chunks is exactly one player's limit",
+   "needs": [],
+   "do": [
+    {
+     "order": {
+      "task": "claim",
+      "area": "castle",
+      "chunks": [
+       6,
+       4
+      ]
+     }
+    }
+   ],
+   "after": [
+    "everything"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.1,
+    "game_high": 0.2,
+    "real_1x": 0.1,
+    "real_3_8x": 0.0,
+    "basis": "guess: setup 0.1 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
    "id": "build_spout_any_1",
    "phase": 3,
    "title": "Build SPOUT_ANY_1",
@@ -2115,196 +2153,6 @@
    "new_code": "build a dark tower (schematic to make), stand and collect, breed animals"
   },
   {
-   "id": "nether_gather",
-   "phase": 5,
-   "title": "One big Nether pass",
-   "why": "All plants, trees, ores and stones of the Nether in one list, five biomes",
-   "needs": [],
-   "do": [
-    {
-     "collect_all": "collect_nether_gather.csv",
-     "count": 1
-    },
-    {
-     "collect_all": "collect_nether_gather_4.csv",
-     "count": 4
-    },
-    {
-     "collect_all": "collect_nether_gather_8.csv",
-     "count": 8
-    },
-    {
-     "collect_all": "collect_nether_gather_16.csv",
-     "count": 16
-    },
-    {
-     "note": "New bot code needed first: biome search in the Nether, piglin and lava rules for long trips"
-    }
-   ],
-   "after": [
-    "silk",
-    "hand_skills"
-   ],
-   "status": "designed, not proven",
-   "danger": "high",
-   "ask": "Go for the big Nether pass? Fire resistance potions first.",
-   "unlocks": {
-    "items_makeable_after": 13733,
-    "new_items": 704,
-    "adds": [
-     "GATHER_NETHER",
-     "MOB_NETHER"
-    ],
-    "stocked_kinds": 163
-   },
-   "hours": {
-    "game_low": 13.3,
-    "game": 24.2,
-    "game_high": 44.4,
-    "real_1x": 24.2,
-    "real_3_8x": 6.4,
-    "basis": "guess: setup 8.0 h + stocking 16.2 h (calculated amounts x assumed speeds)"
-   },
-   "new_code": "biome search in the Nether, piglin and lava rules for long trips"
-  },
-  {
-   "id": "build_mix_super_1",
-   "phase": 3,
-   "title": "Build MIX_SUPER_1",
-   "why": "Blaze cakes make the burner blue: titanium alloy and other top alloys",
-   "needs": [],
-   "do": [
-    {
-     "build_module": "MIX_SUPER_1",
-     "yard": [
-      0,
-      4
-     ]
-    },
-    {
-     "collect_all": "collect_build_mix_super_1.csv",
-     "count": 1
-    }
-   ],
-   "after": [
-    "mob_farm"
-   ],
-   "status": "ready",
-   "danger": "low",
-   "done": {
-    "module": "MIX_SUPER_1"
-   },
-   "unlocks": {
-    "items_makeable_after": 13755,
-    "new_items": 22,
-    "adds": [
-     "MIX_SUPER"
-    ],
-    "stocked_kinds": 2
-   },
-   "hours": {
-    "game_low": 1.0,
-    "game": 1.7,
-    "game_high": 3.3,
-    "real_1x": 1.7,
-    "real_3_8x": 0.4,
-    "basis": "guess: setup 1.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"
-   },
-   "materials": {
-    "minecraft:polished_andesite": 36,
-    "minecraft:andesite": 11,
-    "minecraft:chest": 2,
-    "create:gearbox": 1,
-    "create:water_wheel": 1,
-    "create:chute": 1,
-    "create:blaze_burner": 1,
-    "create:shaft": 2,
-    "minecraft:hopper": 1,
-    "create:basin": 1,
-    "create:cogwheel": 1,
-    "create:large_cogwheel": 2,
-    "create:mechanical_mixer": 1
-   }
-  },
-  {
-   "id": "build_seq_any_1",
-   "phase": 3,
-   "title": "Build SEQ_ANY_1",
-   "why": "Sequenced parts by themselves on a loop. The bot no longer carries the half made part from machine to machine",
-   "needs": [],
-   "do": [
-    {
-     "build_module": "SEQ_ANY_1",
-     "yard": [
-      1,
-      4
-     ]
-    }
-   ],
-   "after": [
-    "build_saw_1",
-    "build_spout_any_1"
-   ],
-   "status": "designed, not proven",
-   "danger": "low",
-   "done": {
-    "module": "SEQ_ANY_1"
-   },
-   "ask": "This part is not proven yet. Continue by hand or skip?",
-   "unlocks": {
-    "items_makeable_after": 13755,
-    "new_items": 0,
-    "adds": [],
-    "stocked_kinds": 0
-   },
-   "hours": {
-    "game_low": 1,
-    "game": 2,
-    "game_high": 4,
-    "real_1x": 2,
-    "real_3_8x": 0.5,
-    "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
-   }
-  },
-  {
-   "id": "claim",
-   "phase": 4,
-   "title": "Claim the castle land",
-   "why": "24 chunks is exactly one player's limit",
-   "needs": [],
-   "do": [
-    {
-     "order": {
-      "task": "claim",
-      "area": "castle",
-      "chunks": [
-       6,
-       4
-      ]
-     }
-    }
-   ],
-   "after": [
-    "everything"
-   ],
-   "status": "ready",
-   "danger": "low",
-   "unlocks": {
-    "items_makeable_after": 13755,
-    "new_items": 0,
-    "adds": [],
-    "stocked_kinds": 0
-   },
-   "hours": {
-    "game_low": 0.1,
-    "game": 0.1,
-    "game_high": 0.2,
-    "real_1x": 0.1,
-    "real_3_8x": 0.0,
-    "basis": "guess: setup 0.1 h + stocking 0.0 h (calculated amounts x assumed speeds)"
-   }
-  },
-  {
    "id": "castle_stock",
    "phase": 4,
    "title": "Castle materials",
@@ -2426,6 +2274,59 @@
    }
   },
   {
+   "id": "nether_gather",
+   "phase": 5,
+   "title": "One big Nether pass",
+   "why": "All plants, trees, ores and stones of the Nether in one list, five biomes",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_nether_gather.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_nether_gather_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_nether_gather_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_nether_gather_16.csv",
+     "count": 16
+    },
+    {
+     "note": "New bot code needed first: biome search in the Nether, piglin and lava rules for long trips"
+    }
+   ],
+   "after": [
+    "silk",
+    "hand_skills"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Go for the big Nether pass? Fire resistance potions first.",
+   "unlocks": {
+    "items_makeable_after": 13733,
+    "new_items": 704,
+    "adds": [
+     "GATHER_NETHER",
+     "MOB_NETHER"
+    ],
+    "stocked_kinds": 163
+   },
+   "hours": {
+    "game_low": 13.3,
+    "game": 24.2,
+    "game_high": 44.4,
+    "real_1x": 24.2,
+    "real_3_8x": 6.4,
+    "basis": "guess: setup 8.0 h + stocking 16.2 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "biome search in the Nether, piglin and lava rules for long trips"
+  },
+  {
    "id": "castle_2",
    "phase": 4,
    "title": "Castle: Upper floor",
@@ -2459,107 +2360,89 @@
    }
   },
   {
-   "id": "castle_3",
-   "phase": 4,
-   "title": "Castle: Roofs and towers",
-   "why": "Printed by the cannon",
+   "id": "build_mix_super_1",
+   "phase": 3,
+   "title": "Build MIX_SUPER_1",
+   "why": "Blaze cakes make the burner blue: titanium alloy and other top alloys",
    "needs": [],
    "do": [
     {
-     "build": "castle_3_roofs",
-     "at": "castle",
-     "up": 17
+     "build_module": "MIX_SUPER_1",
+     "yard": [
+      0,
+      4
+     ]
+    },
+    {
+     "collect_all": "collect_build_mix_super_1.csv",
+     "count": 1
     }
    ],
    "after": [
-    "castle_2"
+    "mob_farm"
    ],
    "status": "ready",
    "danger": "low",
+   "done": {
+    "module": "MIX_SUPER_1"
+   },
    "unlocks": {
     "items_makeable_after": 13755,
-    "new_items": 0,
-    "adds": [],
-    "stocked_kinds": 0
+    "new_items": 22,
+    "adds": [
+     "MIX_SUPER"
+    ],
+    "stocked_kinds": 2
    },
    "hours": {
-    "game_low": 0.4,
-    "game": 0.7,
-    "game_high": 1.5,
-    "real_1x": 0.7,
-    "real_3_8x": 0.2,
-    "basis": "guess: setup 0.7 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+    "game_low": 1.0,
+    "game": 1.7,
+    "game_high": 3.3,
+    "real_1x": 1.7,
+    "real_3_8x": 0.4,
+    "basis": "guess: setup 1.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:polished_andesite": 36,
+    "minecraft:andesite": 11,
+    "minecraft:chest": 2,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:chute": 1,
+    "create:blaze_burner": 1,
+    "create:shaft": 2,
+    "minecraft:hopper": 1,
+    "create:basin": 1,
+    "create:cogwheel": 1,
+    "create:large_cogwheel": 2,
+    "create:mechanical_mixer": 1
    }
   },
   {
-   "id": "move_in",
-   "phase": 4,
-   "title": "Machines inside the castle",
-   "why": "The workshop outside keeps running. The castle gets its own set, which also doubles the speed",
+   "id": "build_seq_any_1",
+   "phase": 3,
+   "title": "Build SEQ_ANY_1",
+   "why": "Sequenced parts by themselves on a loop. The bot no longer carries the half made part from machine to machine",
    "needs": [],
    "do": [
     {
-     "build_module": "PRESS_1",
-     "room": "PRESS"
-    },
-    {
-     "build_module": "MIX_1",
-     "room": "MIX"
-    },
-    {
-     "build_module": "MIX_HOT_1",
-     "room": "HMIX"
-    },
-    {
-     "build_module": "MILL_1",
-     "room": "MILL"
-    },
-    {
-     "build_module": "CRUSH_1",
-     "room": "CRUSH"
-    },
-    {
-     "build_module": "WASH_1",
-     "room": "WASH"
-    },
-    {
-     "build_module": "HAUNT_1",
-     "room": "HAUNT"
-    },
-    {
-     "build_module": "DEPLOY_1",
-     "room": "DEPLOY"
-    },
-    {
-     "build_module": "SEQ_1",
-     "room": "SEQ"
-    },
-    {
-     "build_module": "CRAFT5_1",
-     "room": "BIGCRAFT"
-    },
-    {
-     "build_module": "SPOUT_1",
-     "room": "SPOUT"
-    },
-    {
-     "build_module": "PACK_1",
-     "room": "PACK"
-    },
-    {
-     "build_module": "SMOKE_1",
-     "room": "SMOKE"
-    },
-    {
-     "build_module": "STONE_1",
-     "room": "STONE"
+     "build_module": "SEQ_ANY_1",
+     "yard": [
+      1,
+      4
+     ]
     }
    ],
    "after": [
-    "castle_3"
+    "build_saw_1",
+    "build_spout_any_1"
    ],
-   "status": "ready",
+   "status": "designed, not proven",
    "danger": "low",
+   "done": {
+    "module": "SEQ_ANY_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
    "unlocks": {
     "items_makeable_after": 13755,
     "new_items": 0,
@@ -2567,43 +2450,12 @@
     "stocked_kinds": 0
    },
    "hours": {
-    "game_low": 4,
-    "game": 7,
-    "game_high": 13,
-    "real_1x": 7,
-    "real_3_8x": 1.8,
-    "basis": "guess: setup 7.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
-   }
-  },
-  {
-   "id": "storage",
-   "phase": 4,
-   "title": "Sorted storage",
-   "why": "Every kind in one place. About 1,500 kinds in stock need only 3 vaults or 45 double chests",
-   "needs": [],
-   "do": [
-    {
-     "sort_storage": "storage_map.csv"
-    }
-   ],
-   "after": [
-    "move_in"
-   ],
-   "status": "chests ready, vaults untested",
-   "danger": "low",
-   "unlocks": {
-    "items_makeable_after": 13755,
-    "new_items": 0,
-    "adds": [],
-    "stocked_kinds": 0
-   },
-   "hours": {
-    "game_low": 0.5,
-    "game": 1,
-    "game_high": 2,
-    "real_1x": 1,
-    "real_3_8x": 0.3,
-    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+    "game_low": 1,
+    "game": 2,
+    "game_high": 4,
+    "real_1x": 2,
+    "real_3_8x": 0.5,
+    "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
    }
   },
   {
@@ -2622,8 +2474,7 @@
     }
    ],
    "after": [
-    "build_mix_fluid_1",
-    "castle_3"
+    "build_mix_fluid_1"
    ],
    "status": "ready",
    "danger": "low",
@@ -2850,8 +2701,7 @@
     }
    ],
    "after": [
-    "build_pack_hot_1",
-    "castle_3"
+    "build_pack_hot_1"
    ],
    "status": "designed, not proven",
    "danger": "low",
@@ -3223,6 +3073,70 @@
    "new_code": "none beyond the module entry in modules.json"
   },
   {
+   "id": "castle_3",
+   "phase": 4,
+   "title": "Castle: Roofs and towers",
+   "why": "Printed by the cannon",
+   "needs": [],
+   "do": [
+    {
+     "build": "castle_3_roofs",
+     "at": "castle",
+     "up": 17
+    }
+   ],
+   "after": [
+    "castle_2"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.4,
+    "game": 0.7,
+    "game_high": 1.5,
+    "real_1x": 0.7,
+    "real_3_8x": 0.2,
+    "basis": "guess: setup 0.7 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "storage",
+   "phase": 4,
+   "title": "Sorted storage",
+   "why": "Every kind in one place. About 1,500 kinds in stock need only 3 vaults or 45 double chests",
+   "needs": [],
+   "do": [
+    {
+     "sort_storage": "storage_map.csv"
+    }
+   ],
+   "after": [
+    "castle_3"
+   ],
+   "status": "chests ready, vaults untested",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.5,
+    "game": 1,
+    "game_high": 2,
+    "real_1x": 1,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
    "id": "nuclear",
    "phase": 6,
    "title": "NUKE_FAN_1",
@@ -3260,6 +3174,69 @@
     "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
    },
    "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "restock",
+   "phase": 6,
+   "title": "Automatic restock",
+   "why": "Factory gauges and packagers refill the shared parts while nobody is there",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:stock_ticker",
+     "count": 1
+    },
+    {
+     "get": "create:stock_link",
+     "count": 8
+    },
+    {
+     "get": "create:packager",
+     "count": 8
+    },
+    {
+     "get": "create:package_frogport",
+     "count": 8
+    },
+    {
+     "get": "create:factory_gauge",
+     "count": 16
+    },
+    {
+     "get": "create:chain_conveyor",
+     "count": 4
+    },
+    {
+     "note": "Optional: without it the bot refills by walking (order \"restock\" from stock_plan.csv)"
+    },
+    {
+     "note": "Packagers need cardboard, which needs MIX_FLUID_1"
+    },
+    {
+     "note": "New bot code needed first: place gauges and set levels, or do it by hand"
+    }
+   ],
+   "after": [
+    "desk",
+    "build_mix_fluid_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 15578,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 3,
+    "game": 6,
+    "game_high": 14,
+    "real_1x": 6,
+    "real_3_8x": 1.6,
+    "basis": "guess: setup 6.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
   },
   {
    "id": "loot",
@@ -3352,70 +3329,6 @@
     "basis": "guess: setup 12.0 h + stocking 0.1 h (calculated amounts x assumed speeds)"
    },
    "new_code": "rocket building and flight. Nobody has tried it"
-  },
-  {
-   "id": "restock",
-   "phase": 6,
-   "title": "Automatic restock",
-   "why": "Factory gauges and packagers refill the shared parts while nobody is there",
-   "needs": [],
-   "do": [
-    {
-     "get": "create:stock_ticker",
-     "count": 1
-    },
-    {
-     "get": "create:stock_link",
-     "count": 8
-    },
-    {
-     "get": "create:packager",
-     "count": 8
-    },
-    {
-     "get": "create:package_frogport",
-     "count": 8
-    },
-    {
-     "get": "create:factory_gauge",
-     "count": 16
-    },
-    {
-     "get": "create:chain_conveyor",
-     "count": 4
-    },
-    {
-     "note": "Optional: without it the bot refills by walking (order \"restock\" from stock_plan.csv)"
-    },
-    {
-     "note": "Packagers need cardboard, which needs MIX_FLUID_1"
-    },
-    {
-     "note": "New bot code needed first: place gauges and set levels, or do it by hand"
-    }
-   ],
-   "after": [
-    "desk",
-    "build_mix_fluid_1",
-    "storage"
-   ],
-   "status": "designed, not proven",
-   "danger": "low",
-   "ask": "This part is not proven yet. Continue by hand or skip?",
-   "unlocks": {
-    "items_makeable_after": 15578,
-    "new_items": 0,
-    "adds": [],
-    "stocked_kinds": 0
-   },
-   "hours": {
-    "game_low": 3,
-    "game": 6,
-    "game_high": 14,
-    "real_1x": 6,
-    "real_3_8x": 1.6,
-    "basis": "guess: setup 6.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
-   }
   },
   {
    "id": "luxury",
