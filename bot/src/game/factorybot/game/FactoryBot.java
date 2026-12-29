@@ -225,6 +225,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             // not our place: no memory, no actions
             if (brain.run != Brain.Run.STOPPED) { brain.stop(blocked); say("Stopped: " + blocked); }
             letGo();
+            looking();
             brain.listen(blocked);
             return;
         }
@@ -402,7 +403,22 @@ public final class FactoryBot implements factorybot.shell.Live {
         n = n.replaceAll("[^A-Za-z0-9 _.-]", "_").trim();
         return n.isEmpty() || n.startsWith(".") ? "world_" + n : n;
     }
-    private void left() { speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
+    private long lidAt = Long.MIN_VALUE; private MenuView lid; private boolean told;
+    /** On a server that is only to be looked at: eyes open, hands in the pockets. What the player opens there is noted as well. */
+    private void looking() {
+        String ip = mc.getCurrentServer() == null ? "" : mc.getCurrentServer().ip;
+        if (ip.isEmpty() || SafetyGate.check(true, false, ip, cfg.watchServers) != null || cfg.watchServers.contains("*") || body.dead()) return;
+        String w = worldName(), key = w + "|" + eyes.dimension();
+        if (!key.equals(worldKey)) { brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
+        if (!told) { told = true; say("I only look here: what you see is remembered, I press nothing."); }
+        brain.perceive(125, 80, mc.options.getEffectiveRenderDistance() * 16);
+        MenuView m = body.menu();
+        if (m == null) {
+            if (lid != null && lidAt != Long.MIN_VALUE) { brain.noteChest(lidAt, lid); }
+            lid = null; Avatar.Cross c = body.cross(); lidAt = c != null && c.block() ? P.pack(c.x(), c.y(), c.z()) : Long.MIN_VALUE;
+        } else if (m.own > 0 && (m.kind.equals("chest") || m.kind.equals("other"))) lid = m;
+    }
+    private void left() { told = false; lid = null; speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
         if (brain == null || worldKey.isEmpty()) return;
         worldKey = "";
         letGo();

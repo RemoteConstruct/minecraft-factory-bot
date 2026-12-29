@@ -6,7 +6,7 @@ import java.util.*;
 
 /** Plain "key = value" settings file with a comment above every key. */
 public final class Config {
-    public List<String> allowedServers = new ArrayList<>();
+    public List<String> allowedServers = new ArrayList<>(), watchServers = new ArrayList<>();
     public String linkDir = "factory-bot/bot-link";
     public String routesFile = "factory-bot/item_routes.json";
     public boolean linkCommands = true, watchWhilePlaying = true, runUnfocused = true, protectHome = true, travelDig = true, travelPlace = true,
@@ -29,6 +29,8 @@ public final class Config {
         k.add(new Key("link_dir", "Folder used to talk to Claude (state.json, commands.jsonl and so on).", () -> linkDir, v -> linkDir = v));
         k.add(new Key("link_commands", "Take orders from commands.jsonl in that folder. false = report only.", () -> "" + linkCommands, v -> linkCommands = bool(v)));
         k.add(new Key("routes_file", "Recipe data for /bot need and /bot craft.", () -> routesFile, v -> routesFile = v));
+        k.add(new Key("watch_servers", "Servers where I only look: what is in view while you play is remembered, no key is ever pressed.", () -> String.join(", ", watchServers),
+                v -> { watchServers = new ArrayList<>(); for (String s : v.split(",")) if (!s.isBlank()) watchServers.add(s.trim()); }));
         k.add(new Key("watch_while_playing", "Remember what you look at while you play yourself. Same rule as the bot: only what is really in view.", () -> "" + watchWhilePlaying, v -> watchWhilePlaying = bool(v)));
         k.add(new Key("run_unfocused", "Keep working when the game window is not in front. Turns off pause-on-lost-focus only while the bot is running.", () -> "" + runUnfocused, v -> runUnfocused = bool(v)));
         k.add(new Key("auto_resume_seconds", "After you touch the mouse or keys the bot pauses. Resume by itself after this many quiet seconds. 0 = wait for /bot resume or the resume key.", () -> "" + autoResumeSeconds, v -> autoResumeSeconds = num(v, 0, 3600)));
