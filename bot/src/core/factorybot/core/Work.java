@@ -434,7 +434,7 @@ public final class Work {
         private static Map<String, Integer> need(Resolver.Act a, int runs) { Map<String, Integer> m = new LinkedHashMap<>(); for (int i = 0; i < a.pick.size(); i++) m.merge(a.pick.get(i), (int) Math.ceil(a.way.in.get(i).n() * runs - 1e-9), Integer::sum); return m; }
     }
 
-    static final boolean BATCH = !Boolean.getBoolean("NOBATCH");
+    static final boolean BATCH = Boolean.getBoolean("BATCH"); // tried over 16 worlds: 9.2 steps with it and 9.2 without, and more time spent on iron
     // ---------------------------------------------------------------- storage
 
     /** Empty the bag into chests with room, adding a chest to the storage area when there is none. */
@@ -851,6 +851,8 @@ public final class Work {
             if (ripe[0] && bread++ < 2) { b.push(new Get(b, Map.of("minecraft:bread", own.getOrDefault("minecraft:bread", 0) + Math.min(8, n - have)), false).within(300), "bread"); return R.RUN; }
             if (have >= n * 3 / 5 && have >= 4 && fished > 0) return done(have + " meals will do");
             if (fished < 4 && Fish.can(b)) { fished++; b.grant(9000); b.push(new Fish(b, Math.max(10, n - have - raw)).within(560), "fish, there is water near by"); return R.RUN; }
+            // twice round and not one: they do not live here
+            if (hunts >= 4 && have == 0 && raw == 0 && b.plan.on && b.me.dimension().equals("minecraft:overworld") && Trek.none(b) && ++b.barrenLand >= 2 && b.tick > b.trekAt) { b.barrenLand = 0; b.trekAt = b.tick + 24000; hunts = 1; tries = 0; fished = 0; b.grant(60000); b.push(new Trek(b).within(2400), "no animals live here"); return R.RUN; }
             if (hunts >= 4) return fail(have > 0 ? "only " + have + " meals, there are no animals about" : "there are no animals about");
             hunts++;
             b.push(new Tasks.Hunt(b, Math.max(2, (n - have - raw + 1) / 2)).within(420), "meat");

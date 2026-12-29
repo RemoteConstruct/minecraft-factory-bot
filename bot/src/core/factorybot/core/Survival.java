@@ -1761,6 +1761,12 @@ public final class Survival {
             lastNight = b.tick;
             if (Tasks.Shelter.canMine(b)) { b.push(new Tasks.Shelter(b), "at night I work under ground"); return true; }
         }
+        if (night && b.bareNight() && b.outdoors() && t < 21500 && b.tick - lastNight > 900 && a.onGround() && !a.inWater() && a.menu() == null
+                && Set.of("shelter", "sleep", "wait_for_dawn", "start_afresh", "forage", "hunt", "food", "perch", "trek").stream().noneMatch(b::hasTask)) {
+            lastNight = b.tick;
+            b.push(new Tasks.Shelter(b), "no armour on and it is night: under ground");
+            return true;
+        }
         if (night && !b.nightWork() && b.outdoors() && !b.hasTask("sleep") && !b.hasTask("shelter") && (lastNight == 0 || b.tick - lastNight > (a.armor() < 8 || b.bag.weapon().empty() ? 200 : 1200))) {
             lastNight = b.tick;
             b.push(b.cfg.night.equals("shelter") || b.tick < b.stayUp ? new Tasks.Shelter(b) : new Tasks.Sleep(b), "it is night");

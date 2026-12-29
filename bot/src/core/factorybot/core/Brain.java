@@ -628,6 +628,8 @@ public final class Brain {
         return best;
     }
     /** Where animals worth hunting were seen, one spot for every 24 blocks or so, and when. */
+    /** How often a whole round of hunting found nothing alive, and when I may walk off for good again. */
+    int barrenLand; long trekAt;
     final Map<Long, Long> herds = new HashMap<>();
     private int puzzles; private long puzzledAt = -99999;
     /** What I know of the place where nothing worked, put on file for whoever looks into it: the last six of them. */
@@ -1659,7 +1661,9 @@ public final class Brain {
     boolean armed() { return bag.count(i -> (i.kind.equals("sword") || i.kind.equals("axe")) && i.left() > 1) > 0; }
     /** Working through the night is for those who can defend themselves. */
     /** Out in the open at night only in armour. 32 of 51 deaths up there came at night, most of them with next to nothing on, on the way to a furnace or a chest. Under ground the night is as good as the day. */
-    boolean nightWork() { return cfg.night.equals("work") && armed() && me.health() > 8 && (me.armor() >= BARE || !me.openSky()); }
+    boolean nightWork() { return cfg.night.equals("work") && armed() && me.health() > 8; }
+    /** Next to nothing on: whatever there is to do up there waits for the light, or is done from a hole in the ground. */
+    boolean bareNight() { return nightWork() && me.armor() < BARE; }
     static final int BARE = Integer.getInteger("BARE", 8);
     /** Not ready for anything below the surface yet: no weapon, or nothing better than a wooden pickaxe. */
     boolean green() { return !armed() || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 1) == 0; }
