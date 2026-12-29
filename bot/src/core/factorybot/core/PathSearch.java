@@ -235,6 +235,8 @@ public final class PathSearch {
         }
         return n;
     }
+    /** I stand in the middle of a machine. Out of there comes first, on a stone if there is no other way: it is cleared out again before the machine is started. */
+    private boolean fell;
     private void relax(int x, int y, int z, Kind k, double cost) {
         if (!(cost < 1e6)) return;
         if (y < -64 || y > o.maxY) return;
@@ -246,7 +248,7 @@ public final class PathSearch {
         if (down > 0) cost += o.dive > 11 ? 7 : 25; // who can swim gets through it twice as fast as he digs
         if (!o.off.isEmpty() && !inside && on(x, y, z)) return;
         // not one stone of mine goes into a machine: it stands in the way of what has to run or flow there
-        if ((k == Kind.PILLAR || k == Kind.BRIDGE) && o.care != null && o.care.inTheWay(x, y - 1, z) > 0) return;
+        if ((k == Kind.PILLAR || k == Kind.BRIDGE) && o.care != null && o.care.inTheWay(x, y - 1, z) > 0) { if (!fell || k != Kind.PILLAR) return; cost += 400; }
         double ng = g[cur] + cost;
         long p = P.pack(x, y, z);
         int i = at.get(p);
@@ -272,6 +274,7 @@ public final class PathSearch {
         this.goal = goal;
         at.defaultReturnValue(-1);
         Result res = new Result();
+        fell = o.care != null && o.care.inTheWay(sx, sy, sz) >= Care.MACHINE;
         inside = on(sx, sy, sz); // already up there: any way down will do
         pos[0] = P.pack(sx, sy, sz);
         at.put(pos[0], 0);
@@ -412,7 +415,8 @@ public final class PathSearch {
         if (!swim) for (int i = 0; i < 4; i++) {
             int dx = (i & 1) == 0 ? 1 : -1, dz = (i & 2) == 0 ? 1 : -1;
             if (!free2(x + dx, y, z) || !free2(x, y, z + dz) || !free2(x + dx, y, z + dz)) continue;
-            if (feet > y + 0.2 && !(open(w.info(x + dx, y + 2, z)) && open(w.info(x, y + 2, z + dz)) && open(w.info(x + dx, y + 2, z + dz)))) continue;
+            // a step up under a low ceiling, at either end or on the corner between: the head does not fit
+            if (Math.max(feet, low(w.info(x + dx, y, z + dz)) ? feetY(x + dx, y, z + dz) : y) > y + 0.2 && !(open(w.info(x, y + 2, z)) && open(w.info(x + dx, y + 2, z)) && open(w.info(x, y + 2, z + dz)) && open(w.info(x + dx, y + 2, z + dz)))) continue;
             if (o.unknownIsRock && !(w.known(x + dx, y, z) && w.known(x, y, z + dz) && w.known(x + dx, y, z + dz) && w.known(x + dx, y + 1, z + dz))) continue;
             start();
             clear(x + dx, y, z + dz);
