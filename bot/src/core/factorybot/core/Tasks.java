@@ -2621,6 +2621,11 @@ public final class Tasks {
             }
             if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.AIR)) { b.chests.forget(b.me.dimension(), box); b.stations.lost(b.me.dimension(), x, y, z); unreachable("it is gone"); return true; }
             if (b.foreign(x, z)) { unreachable("claimed by " + b.whose(x, z)); return true; }
+            // straight below me, deep in the rock: no path search gets there, and turning in circles above it does not either. Stairs, once
+            if (dug != box && b.me.onGround() && b.tick % 20 == 0 && b.nav.state != Nav.State.ARRIVED && Descend.fits(b, x + 1, y, z) && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7) {
+                dug = box; near = 0; walkFails = 0; there = false; b.nav.stop(); b.grant(3000);
+                b.push(new Descend(b, x + 1, y, z).within(420), "down to the chest"); return false;
+            }
             // buried, or under our own feet: walking round it for ever helps nobody
             if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 200) { if (freeUp()) return false; if (near == 201 || near == 301) { Avatar.Cross q = b.me.cross(); b.log("not open yet: " + b.mem.info(x, y, z).id + " " + x + " " + y + " " + z + " from " + String.format(Locale.ROOT, "%.2f %.2f %.2f", b.me.x(), b.me.y(), b.me.z()) + ", there " + there + ", clicks " + clicks + ", way " + b.nav.state + " " + b.nav.why + ", crosshair " + (q == null ? "nothing" : q.block() ? b.mem.info(q.x(), q.y(), q.z()).id + " " + q.x() + " " + q.y() + " " + q.z() : "a creature") + ", holding " + b.bag.held().id + ", from the other side then"); there = false; back = true; b.nav.stop(); } if (near > 400) { unreachable("I cannot get at it"); return true; } }
             if (there && b.me.y() > y + 0.3 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 1.0) there = false;
@@ -2669,7 +2674,7 @@ public final class Tasks {
             }
             return false;
         }
-        private boolean there, back;
+        private boolean there, back; private long dug = Long.MIN_VALUE;
         private int blind, barred, cleared;
         private int near;
         private long lastTry = b.tick;
@@ -2822,7 +2827,7 @@ public final class Tasks {
             return R.RUN;
         }
         private void finish(MenuView m) { MenuView now = b.me.menu(); b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, now != null ? now : m); stall = 0; }
-        void unreachable(String why) { skip.add(box); b.chestOff.put(box, b.tick + 4000); }
+        void unreachable(String why) { skip.add(box); b.missed(box); }
         public void pause() { super.pause(); split = null; }
         public R tick(Out out) {
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }
@@ -2893,7 +2898,7 @@ public final class Tasks {
             }
             return R.RUN;
         }
-        void unreachable(String why) { skip.add(box); b.chestOff.put(box, b.tick + 4000); }
+        void unreachable(String why) { skip.add(box); b.missed(box); }
         public void pause() { super.pause(); split = null; }
         private int shortcuts, count = -1;
         /** A tree or a rock on the way may be a good deal closer than the chest. */
@@ -2978,7 +2983,7 @@ public final class Tasks {
             finish(m);
             return R.DONE;
         }
-        void unreachable(String why) { skip.add(box); b.chestOff.put(box, b.tick + 4000); note = why; }
+        void unreachable(String why) { skip.add(box); b.missed(box); note = why; }
         public void pause() { super.pause(); split = null; dropped = false; }
         public R tick(Out out) {
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }

@@ -468,6 +468,12 @@ public final class Brain {
     }
     /** Chests I could not get to just now: what is in them does not count until then. */
     final Map<Long, Long> chestOff = new HashMap<>();
+    /** I was there and did not get it open. The next time it is left alone for longer, or I walk there for nothing every few minutes. */
+    void missed(long box) {
+        chestOff.put(box, tick + 4000);
+        Chests.Rec r = chests.get(me.dimension(), box);
+        if (r != null) { r.missed++; r.missAt = me.gameTime(); chests.dirty = true; log("no way into the chest at " + P.str(box) + ", time " + r.missed + ": leaving it alone for a good while"); }
+    }
     /** I slept in another bed and took it along: the one at home has to be clicked once more. */
     boolean bedStale;
     long bedFail;
@@ -711,8 +717,8 @@ public final class Brain {
         stations.dim = dimension;
         stations.barred = (x, z) -> foreign(x, z) || room != null && room.dim.equals(dim) && room.inside(x, z, 2);
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
-        chests.closed = r -> r.dim.equals(dim) && (room != null && room.isDesk(r.dim, r.pos) || foreign(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick);
-        chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())); // down a mine is further than it looks
+        chests.closed = r -> r.dim.equals(dim) && (room != null && room.isDesk(r.dim, r.pos) || foreign(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
+        chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.value = worths::value;
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
         chests.buried = r -> me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r);
@@ -1543,6 +1549,7 @@ public final class Brain {
             Orders.Order o = queue.poll();
             if (o == null && plan.on && !plan.steps.isEmpty() && recipes != null) { push(new PlanRun(this), "the big plan"); return; }
             if (o == null) { // no job: stand by, still looking after ourselves
+                aliveAt = tick; // standing about with nothing to do is not being stuck: the next order starts fresh
                 rest(out);
                 if (!idle) { idle = true; event("idle", "nothing left to do, standing by"); }
                 return;
@@ -1594,7 +1601,7 @@ public final class Brain {
         catch (RuntimeException | StackOverflowError | LinkageError e) { log("job " + t.name + " broke: " + e + " at " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?")); t.note = "internal error: " + e; r = Task.R.FAIL; }
         if (r == Task.R.RUN) return;
         // walked for ages and still not there: what is in that chest does not count for a good while
-        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && P.dist(q.box, me.x(), me.y(), me.z()) > 12) chestOff.put(q.box, tick + 12000);
+        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && P.dist(q.box, me.x(), me.y(), me.z()) > 12) { missed(q.box); chestOff.put(q.box, tick + 12000); }
         if (stack.peek() == t) stack.pop();
         if (after != null) { Task n = after; after = null; if (stack.size() < 12) push(n, "on the same trip"); }
         // anything that took long is written down with its reason: that is where time can be won
@@ -1706,6 +1713,7 @@ public final class Brain {
         }
         if (tick - aliveAt < cfg.stuckSeconds * 20L) return false;
         aliveAt = tick;
+        if (t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && me.menu() == null) missed(q.box);
         t.note = "stuck: nothing happened for " + cfg.stuckSeconds + " seconds while " + t.describe() + (nav.why.isEmpty() ? "" : " (" + nav.why + ")");
         String g = "" + nav.goal();
         log("stuck details: target " + (t.target == null ? "none" : Math.round(t.target[0]) + " " + Math.round(t.target[1]) + " " + Math.round(t.target[2])) + ", walking " + nav.state + " to " + g.replaceAll(", w=[^,\\]]*", "").substring(0, Math.min(160, g.replaceAll(", w=[^,\\]]*", "").length())) + ", path " + nav.at + "/" + nav.path.size() + (nav.at < nav.path.size() ? " " + nav.path.get(nav.at) : "") + ", I am at " + String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", me.x(), me.y(), me.z()) + (goes ? " pressing on" : " not walking") + ", window " + (me.menu() == null ? "none" : me.menu().kind) + (survival.doing.isEmpty() ? "" : ", " + survival.doing));

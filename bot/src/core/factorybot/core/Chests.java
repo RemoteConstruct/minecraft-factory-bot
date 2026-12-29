@@ -9,6 +9,9 @@ public final class Chests {
         public long pos;
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
+        /** How often I stood there and never got it open, and when that was last (game time): each time I leave it alone for longer. */
+        int missed; long missAt;
+        boolean shut(long now, boolean home) { return missed > 0 && now - missAt < (home ? 4000 : 4000L * (long) Math.pow(6, Math.min(missed, 4) - 1)); }
         public final Map<String, Integer> items = new TreeMap<>();
         /** Tools in it with little life left: two of them make a good one. Known from the last look inside. */
         final Map<String, Integer> worn = new TreeMap<>();
@@ -126,6 +129,7 @@ public final class Chests {
             c.addProperty("dimension", r.dim);
             c.addProperty("x", P.x(r.pos)); c.addProperty("y", P.y(r.pos)); c.addProperty("z", P.z(r.pos));
             c.addProperty("block", r.block); c.addProperty("title", r.title);
+            if (r.missed > 0) { c.addProperty("missed", r.missed); c.addProperty("miss_at", r.missAt); }
             c.addProperty("slots", r.slots); c.addProperty("free", r.free); c.addProperty("seen", r.when);
             JsonObject it = new JsonObject();
             r.items.forEach(it::addProperty);
@@ -144,6 +148,7 @@ public final class Chests {
             r.dim = c.get("dimension").getAsString();
             r.block = c.get("block").getAsString(); r.title = c.get("title").getAsString();
             r.slots = c.get("slots").getAsInt(); r.free = c.get("free").getAsInt(); r.when = c.get("seen").getAsString();
+            if (c.has("missed")) { r.missed = c.get("missed").getAsInt(); r.missAt = c.get("miss_at").getAsLong(); }
             c.getAsJsonObject("items").entrySet().forEach(x -> r.items.put(x.getKey(), x.getValue().getAsInt()));
             all.put(key(r.dim, r.pos), r);
         }
