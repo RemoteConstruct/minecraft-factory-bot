@@ -16,7 +16,7 @@ e=e.replace('    /** Call at the start of each tick','''    /** How light the sk
     /** Call at the start of each tick''',1)
 e=e.replace('    @Override public int blockAt(','    /** For the hands: about the block under the crosshair. */\n    float speed(BlockPos b) { return mc.level().getBlockState(b).getDestroyProgress(mc.player(), mc.level(), b); }\n    String name(BlockPos b) { return mc.level().getBlockState(b).toString(); }\n    boolean air(BlockPos b) { return mc.level().getBlockState(b).isAir(); }\n\n    @Override public int blockAt(',1)
 open(D+'Eyes.java','w').write(e)
-for f in ('Kinetics','Book'): open(D+f+'.java','w').write(open(S+f+'.java').read().replace('package factorybot.game;','package factorybot.bench;').replace('FactoryBot.LOG','Bench.LOG'))
+for f in ('Kinetics','Book','Rebuild'): open(D+f+'.java','w').write(open(S+f+'.java').read().replace('package factorybot.game;','package factorybot.bench;').replace('FactoryBot.LOG','Bench.LOG'))
 c=open(S+'Chipped.java').read(); i=c.index('    /** The stack has been clicked'); j=c.index('    /** What turns into what')
 open(D+'Chipped.java','w').write((c[:i]+c[j:]).replace('package factorybot.game;','package factorybot.bench;').replace('FactoryBot.LOG','Bench.LOG').replace('import net.minecraft.client.gui.screens.Screen;\n',''))
 b=open(S+'Body.java').read()

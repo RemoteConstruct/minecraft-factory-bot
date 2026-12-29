@@ -487,6 +487,17 @@ public final class AllTests {
             engine(s, "DEPLOY_1", (a, i) -> { String b = a.in(0, half) ? half : a.in(0, base) ? base : null; String h = ch.in.get(ch.steps.get(0)[1]).any().stream().filter(z -> a.in(1, z)).findFirst().orElse(null); if (b != null && h != null) { a.take(0, b); a.take(1, h); a.put(half); step[0]++; } }); Runnable d = s.machine;
             s.brain.stations.built.add(0, s.brain.stations.built.remove(1)); engine(s, "PRESS_1", (a, i) -> { if (a.in(0, half)) { a.take(0, half); step[0]++; a.put(step[0] >= all ? "create:track" : half); } }); Runnable e = s.machine; s.machine = () -> { d.run(); e.run(); };
             for (var i : ch.in) s.give(i.any().get(0), (int) Math.ceil(i.n())); s.brain.order(chat("get create:track 1")); s.finish(40000); check(s.count("create:track") == 1, step[0] + " of " + all + " " + where(s)); info = all + " steps, " + s.ticks + " ticks"; });
+        TESTS.put("copy: a place to a file and back", () -> {
+            Sim s = plan("{\"steps\":[]}"); s.brain.order(chat("idle 1")); s.run(40);
+            Chests.Rec r = new Chests.Rec(); r.dim = s.brain.dimension(); r.pos = P.pack(3, 64, 3); r.block = "minecraft:chest"; r.items.put("minecraft:iron_ingot", 76); s.brain.chests.all.put(r.dim + "|copytest", r);
+            Copy a = Copy.of(s.brain, "server_x y"); Path f = Files.createTempDirectory("copy").resolve("copies/place-1.copy.gz"); a.save(f);
+            Copy c = Copy.load(Copy.find(f.getParent(), ""));
+            check(a.blocks > 500 && c.blocks == a.blocks && c.palette.equals(a.palette) && c.parts.size() == a.parts.size(), "blocks " + a.blocks + " " + c.blocks);
+            for (int i = 0; i < a.parts.size(); i++) check(Arrays.equals(a.parts.get(i).cells(), c.parts.get(i).cells()), "part " + i);
+            check(c.world.equals("server_x y") && c.dim.equals(a.dim) && c.x == a.x && c.boxes.equals(a.boxes) && c.bag.equals(a.bag), "the rest");
+            Sim t = plan("{\"steps\":[]}"); t.brain.order(chat("idle 1")); t.run(5); c.tell(t.brain, 0);
+            check(t.brain.chests.all.values().stream().anyMatch(q -> q.items.getOrDefault("minecraft:iron_ingot", 0) == 76), "knows the chest");
+        });
         TESTS.put("plan: the real file, and saving", () -> {
             Plan p = new Plan(); p.load(Path.of(HOMEDIR + "/plan.json")); check(p.problem.isEmpty() && p.steps.size() >= 40, p.steps.size() + " steps, " + p.problem); check(p.open(p.steps.get(0)) && !p.open(p.steps.get(1)), "order"); check((p.step("logistics") == null || !p.step("logistics").ready()) && p.step("storage").ready(), "ready"); check(p.step("blaze").high, "danger"); p.finished.add("tools"); p.parts.add("home/1"); p.castle = new int[] {16, 63, -32}; p.fails.put("iron", 2); p.on = true; Plan q = new Plan(); q.fromJson(p.toJson()); check(q.on && q.finished.contains("tools") && q.parts.contains("home/1") && q.castle[2] == -32 && q.fails.get("iron") == 2, "saved " + q.toJson());
             p.read("{\"steps\":[{\"id\":\"a\",\"do\":[{\"order\":{\"task\":\"stop\"}}]},{\"id\":\"b\",\"do\":[{\"run\":\"x\"}]},{\"id\":\"c\",\"after\":[\"zz\"],\"do\":[]}]}"); check(p.steps.size() == 1 && p.problem.contains("not allowed") && p.problem.contains("unknown kind") && p.problem.contains("zz"), "bad file: " + p.problem); });

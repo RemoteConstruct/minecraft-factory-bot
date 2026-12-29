@@ -71,7 +71,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private <T extends net.neoforged.bus.api.Event> void on(EventPriority p, Class<T> k, java.util.function.Consumer<T> c) { hooks.add(c); NeoForge.EVENT_BUS.addListener(p, false, k, c); }
     private boolean closed;
     @Override public void command(String line) { guard("command", () -> chat(line)); }
-    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
+    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "copy", "rebuild", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
     @Override public void close() {
         if (closed) return;
         closed = true;
@@ -242,6 +242,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             double v = Math.max(30, Math.min(100, mc.options.fov().get())), aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
             double h = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(v / 2)) * Math.min(2.4, aspect)));
             lids();
+            rebuildTick();
             brain.perceive(Math.min(150, h * 1.25), v, mc.options.getEffectiveRenderDistance() * 16);
         }
         if (brain.run == Brain.Run.PAUSED && (cfg.autoResumeSeconds > 0 || control.holding()) && brain.pauseWhy.startsWith("you") && mc.screen == null && System.currentTimeMillis() - lastInput > (cfg.autoResumeSeconds > 0 ? cfg.autoResumeSeconds : 40) * 1000L) { brain.resume(); say("Carrying on."); }
@@ -489,6 +490,69 @@ public final class FactoryBot implements factorybot.shell.Live {
         return s;
     }
     private final Control control = new Control(speed);
+    private volatile Rebuild rebuilding; private Copy copied; private Path chosen; private long chosenAt; private volatile String rebuilt;
+    private Path copies() { return Path.of(cfg.linkDir, "copies"); }
+    /** What I have seen of this place goes into a file, so that it can be put up again in a test world. Works anywhere, only looks. */
+    private String copy() {
+        if (cfg.linkDir == null || cfg.linkDir.isBlank()) return "No link folder to write to.";
+        try {
+            Copy c = Copy.of(brain, worldName());
+            if (c.blocks == 0) return "I have not seen anything here yet.";
+            Path f = copies().resolve("place-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")) + ".copy.gz");
+            c.save(f);
+            int full = 0, boxes = 0; Set<Long> known = new HashSet<>(); for (Copy.Box q : c.boxes) known.add(q.pos());
+            StringBuilder l = new StringBuilder();
+            for (var e : brain.mem.notable.long2IntEntrySet()) if (brain.mem.cells().info(e.getIntValue()).is(Cells.CONTAINER) && P.dist(e.getLongKey(), body.x(), body.y(), body.z()) < 48) { boxes++; if (known.contains(e.getLongKey())) full++; else if (l.length() < 90) l.append(l.isEmpty() ? "" : "; ").append(P.str(e.getLongKey())); }
+            return "Copied " + c.blocks + " blocks I have seen within " + Copy.AROUND + " blocks. I know what is in " + full + " of " + boxes + " chests and machines near you" + (l.isEmpty() ? "." : ", not opened yet: " + l + ".") + " Walk round, open them, type /bot copy again.";
+        } catch (java.io.IOException | RuntimeException e) { LOG.warn("Factory Bot copy", e); return "That did not work: " + e.getMessage(); }
+    }
+    /** Puts the copied place up in this world, over whatever is there. Only in a world of one's own, and only when it was asked for twice. */
+    private String rebuild(String name) {
+        var s = mc.getSingleplayerServer();
+        if (s == null) return "Only in your own world.";
+        if (rebuilding != null) return "At it: " + rebuilding.progress();
+        boolean yes = name.equals("yes");
+        try {
+            if (!yes) {
+                Path f = Copy.find(copies(), name);
+                if (f == null) return "No copy found. Type /bot copy at the place first.";
+                chosen = f; chosenAt = System.currentTimeMillis();
+                Copy c = copied = Copy.load(f);
+                return "This puts " + c.blocks + " blocks from " + c.world + " into \"" + worldName() + "\" round " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", over what is there, and gives you what you carried then instead of what you carry now. It cannot be undone. Best in a new world of the same kind. /bot rebuild yes does it.";
+            }
+            if (chosen == null || copied == null || System.currentTimeMillis() - chosenAt > 120000) return "First /bot rebuild, then yes.";
+            Copy c = copied; chosen = null;
+            if (brain.run == Brain.Run.RUNNING) brain.order(Orders.fromChat("stop"));
+            var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(c.dim));
+            java.util.UUID me = mc.player.getUUID();
+            s.execute(() -> {
+                try {
+                    var w = s.getLevel(key); if (w == null) { rebuilt = "This world has no " + c.dim + "."; return; }
+                    rebuilding = new Rebuild(c, w, 0);
+                    var pl = s.getPlayerList().getPlayer(me); if (pl != null) { pl.teleportTo(w, c.x, w.getMaxBuildHeight() + 5, c.z, 0, 0); pl.setNoGravity(true); }
+                } catch (RuntimeException e) { LOG.warn("Factory Bot rebuild", e); rebuilding = null; rebuilt = "That did not work: " + e.getMessage(); }
+            });
+            return "Building it up, stay here.";
+        } catch (java.io.IOException | RuntimeException | Orders.Bad e) { LOG.warn("Factory Bot rebuild", e); return "That did not work: " + e.getMessage(); }
+    }
+    /** Once a tick on the client: the next pieces on the server side, and at the end the player to their place. */
+    private void rebuildTick() {
+        String r = rebuilt; if (r != null) { rebuilt = null; say(r); if (r.startsWith("It stands")) { copied.tell(brain, 0); copied = null; } }
+        var s = mc.getSingleplayerServer(); Rebuild q = rebuilding;
+        if (q == null || rebuildBusy) return;
+        if (s == null || mc.player == null) { rebuilding = null; return; }
+        java.util.UUID me = mc.player.getUUID(); rebuildBusy = true;
+        s.execute(() -> {
+            try {
+                if (!q.step(6)) return;
+                var pl = s.getPlayerList().getPlayer(me); if (pl != null) { pl.setNoGravity(false); q.player(pl); }
+                rebuilding = null;
+                rebuilt = "It stands: " + q.put + " blocks set, " + q.filled + " things in the chests" + (q.lost > 0 ? ", " + q.lost + " found no room" : "") + (q.odd > 0 ? ", " + q.odd + " blocks this game does not know" : "") + ". /bot plan start begins from here.";
+            } catch (RuntimeException e) { LOG.warn("Factory Bot rebuild", e); rebuilding = null; rebuilt = "That did not work: " + e.getMessage(); }
+            finally { rebuildBusy = false; }
+        });
+    }
+    private volatile boolean rebuildBusy;
 
     /** Orders typed by the player at this keyboard. Messages from other people never come through here. */
     private void chat(String line) {
@@ -497,6 +561,8 @@ public final class FactoryBot implements factorybot.shell.Live {
         switch (p[0].toLowerCase(Locale.ROOT)) {
             case "help" -> { say("Jobs: " + String.join(", ", Orders.names()) + ". Also: debug, reload, link, answer <choice>. Example: /bot gather logs 16"); return; }
             case "record" -> { say(record(p.length > 1 ? p[1].trim().toLowerCase(Locale.ROOT) : "")); return; }
+            case "copy" -> { say(copy()); return; }
+            case "rebuild" -> { say(rebuild(p.length > 1 ? p[1].trim() : "")); return; }
             case "speed" -> { say(speed.set(mc, p.length > 1 ? p[1] : "")); return; }
             case "bright" -> { cfg.fullbright = !cfg.fullbright; say("Full brightness " + (cfg.fullbright ? "on" : "off")); return; }
             case "phantoms" -> { say(Control.phantoms(mc, p.length > 1 && p[1].trim().equals("on"))); return; }

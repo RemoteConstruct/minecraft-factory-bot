@@ -90,6 +90,27 @@ public final class Bench {
         head.sync(body.yaw(), body.pitch());
         body.apply(out);
     }
+    private final int copyAt = Integer.getInteger("copyat", 0); private Rebuild rebuild; private int stood;
+    /** What it has seen of its own place by then, written, read again, and put up 3000 blocks further on: does it come out the same, also after a while? */
+    private void copyTest() {
+        if (copyAt == 0 || ticks < copyAt) return;
+        try {
+            if (ticks == copyAt) {
+                // things a player would have there, put in and looked at
+                String[] l = {"minecraft:chest", "create:mechanical_press[facing=north]", "create:basin", "create:shaft[axis=x]", "create:item_vault", "create:deployer[facing=down]", "minecraft:crafting_table", "minecraft:white_bed[part=head]", "minecraft:oak_door[half=lower]"};
+                int bx = me.player().getBlockX() + 2, by = me.player().getBlockY() + 12, bz = me.player().getBlockZ();
+                for (int i = 0; i < l.length; i++) {
+                    me.level().setBlock(new net.minecraft.core.BlockPos(bx + 2 * i, by, bz), net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(me.level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), l[i], false).blockState(), 18);
+                    brain.mem.see(bx + 2 * i, by, bz, eyes.blockAt(bx + 2 * i, by, bz), 15, me.level().getGameTime());
+                }
+                for (int x = 185; x < 200; x++) for (int z = -5; z < 5; z++) me.level().setChunkForced(x + (bx >> 4) - 190 + 187, z + (bz >> 4), true);
+                Copy c = Copy.of(brain, world); c.boxes.add(new Copy.Box(P.pack(bx, by, bz), "minecraft:chest", Map.of("minecraft:iron_ingot", 76, "minecraft:diamond_pickaxe", 2, "create:andesite_alloy", 104))); Path f = Path.of("copies/place.copy.gz").toAbsolutePath(); c.save(f); Copy d = Copy.load(f);
+                LOG.info("[bench] copy: {} blocks, {} kinds, {} chests, {} things carried, {} bytes; read again {} blocks", c.blocks, c.palette.size(), c.boxes.size(), c.bag.size(), Files.size(f), d.blocks);
+                rebuild = new Rebuild(d, me.level(), 3000);
+            } else if (rebuild != null && stood == 0) { if (rebuild.step(20)) { stood = (int) ticks; LOG.info("[bench] rebuilt: {} set, {} unknown {}, {} things in chests, {} lost. {}", rebuild.put, rebuild.odd, rebuild.strange, rebuild.filled, rebuild.lost, rebuild.check()); } }
+            else if (rebuild != null && ticks == stood + 1200) LOG.info("[bench] rebuilt, a minute later: {}", rebuild.check());
+        } catch (Exception e) { LOG.error("[bench] copy", e); rebuild = null; }
+    }
     private void tick() {
         if (arena != null) { arenaTick(); return; }
         long t0 = System.nanoTime();
@@ -111,6 +132,7 @@ public final class Bench {
         brain.listen(null);
         if (ticks == 100) { LOG.info("plan: {}", start()); }
         if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
+        copyTest();
         if (brain.run != Brain.Run.RUNNING) { out.clear(); body.release(); }
         else {
             out.clear();

@@ -867,6 +867,8 @@ public final class Brain {
         event("home_set", P.str(home.pos));
     }
 
+    void homeAt(String where, long at) { home = new Home(where, at); event("home_set", P.str(at)); }
+
     // ---------------------------------------------------------------- control
 
     private boolean pushSide;
