@@ -863,6 +863,8 @@ public final class Brain {
     // ---------------------------------------------------------------- control
 
     private boolean pushSide;
+    /** Right now it is the instincts that move, not a job. */
+    boolean minding() { return pushSide; }
     public void push(Task t, String because) {
         t.side = pushSide;
         Task top = stack.peek();

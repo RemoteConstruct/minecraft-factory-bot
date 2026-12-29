@@ -108,6 +108,23 @@ public final class Hands {
     private int with; private long withT = -1;
     double remaining() { return total - held; }
 
+    private long sandAt = Long.MIN_VALUE, sandOff; private double sandGone;
+    private final java.util.Map<Long, Long> sandy = new java.util.HashMap<>();
+    /** Is more of it coming down than I want to dig? Then the trick with the torch. */
+    private boolean sand(long me, int x, int y, int z) {
+        boolean loose = Sand.loose(b, x, y, z);
+        double q = b.me.progress(x, y, z);
+        long ago = b.tick - sandy.getOrDefault(me, -9999L);
+        boolean again = loose && (ago > 3 && ago < 100 || me == sandAt && q >= 0 && q < sandGone - 0.4);
+        if (loose) { if (sandy.size() > 60) sandy.clear(); sandy.put(me, b.tick); sandAt = me; sandGone = q; }
+        if (b.tick < sandOff || b.minding() || b.hasTask("torch_trick") || !again && !Sand.loose(b, x, y + 1, z)) return false;
+        while (y > b.me.footY() && Sand.loose(b, x, y - 1, z)) y--; // from the lowest one
+        if (!Sand.worth(b, x, y, z, again)) return false;
+        sandOff = b.tick + 40;
+        b.push(new Sand(b, x, y, z).within(30), "it comes down from above");
+        return true;
+    }
+
     /**
      * Look at a block and hold attack once it is really under the crosshair.
      * @param next the block we mean to take after this one, already seen, or MIN_VALUE
@@ -116,6 +133,7 @@ public final class Hands {
         Avatar a = b.me;
         int cell = b.mem.cell(x, y, z);
         long me = P.pack(x, y, z);
+        if (sand(me, x, y, z)) return;
         if (me != on && held > 0 && b.me.dimension().equals("minecraft:the_nether") && b.mem.known(P.x(on), P.y(on), P.z(on)) && b.mem.info(P.x(on), P.y(on), P.z(on)).height <= 0) b.burrow.dug(on);
         if (me != on || b.tick - lastMine > 10) { on = me; held = 0; lastCracks = 0; lead = 3 + b.rnd.nextInt(4); total = Double.NaN; spot = null; leaning = false; off = 0; grown = b.tick; done = 0; doneAt = 0; }
         lastMine = b.tick;

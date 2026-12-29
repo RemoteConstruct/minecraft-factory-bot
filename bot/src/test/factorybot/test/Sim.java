@@ -101,7 +101,22 @@ final class Sim implements WorldEye, Avatar {
     // --- blocks
     int get(int x, int y, int z) { Integer b = blocks.get(P.pack(x, y, z)); return b != null ? b : y < groundTop ? STONE : y == groundTop ? GRASS : AIR; }
     final Set<Long> torches = new HashSet<>();
-    void set(int x, int y, int z, int b) { long p = P.pack(x, y, z); blocks.put(p, b); if (b == TORCH) torches.add(p); else if (!torches.isEmpty()) torches.remove(p); }
+    /** Sand and gravel as in the game: two ticks after its support is gone it lets go, falls, and breaks on anything that is no room for a block. */
+    final Map<Long, Long> slip = new HashMap<>(); final List<double[]> sand = new ArrayList<>(); int sandBroke;
+    private boolean room(int x, int y, int z) { int b = get(x, y, z); return b == AIR || b == WATER || b == LAVA || cells.info(b).is(Cells.REPLACEABLE); }
+    void slide() {
+        for (long p : new ArrayList<>(slip.keySet())) if (slip.get(p) <= game) {
+            slip.remove(p); int a = P.x(p), b = P.y(p), c = P.z(p), k = get(a, b, c);
+            if (!cells.info(k).is(Cells.GRAVITY) || !room(a, b - 1, c)) continue;
+            set(a, b, c, AIR); sand.add(new double[] {a, b, c, 0, k});
+        }
+        for (double[] s : new ArrayList<>(sand)) {
+            s[3] = (s[3] - 0.04) * 0.98; double to = s[1] + s[3]; int a = (int) s[0], c = (int) s[2], f = P.floor(to);
+            if (in(a, f, c).height > 0) { to = f + 1; int at = f + 1; sand.remove(s); if (room(a, at, c)) set(a, at, c, (int) s[4]); else { sandBroke++; drop(a, at, c, cells.info((int) s[4]).id, 1); } }
+            s[1] = to;
+        }
+    }
+    void set(int x, int y, int z, int b) { long p = P.pack(x, y, z); blocks.put(p, b); if (cells.info(b).height <= 0) { int up = blocks.getOrDefault(P.pack(x, y + 1, z), AIR); if (cells.info(up).is(Cells.GRAVITY)) slip.putIfAbsent(P.pack(x, y + 1, z), game + 2); } if (b == TORCH) torches.add(p); else if (!torches.isEmpty()) torches.remove(p); }
     void box(int x0, int y0, int z0, int x1, int y1, int z1, int b) { for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(x, y, z, b); }
     Cells.Info in(int x, int y, int z) { return cells.info(get(x, y, z)); }
     double top(int x, int y, int z) { int b = get(x, y, z); return b == DOOR_OPEN ? 0 : cells.info(b).height; }
@@ -395,6 +410,7 @@ final class Sim implements WorldEye, Avatar {
         gaze.add(new float[] {(float) (gaze.isEmpty() ? yaw : gaze.get(gaze.size() - 1)[0] + Head.wrap(yaw - py)), pitch, out.attackHold ? 1 : 0, out.fwd ? 1 : 0});
         if (menu != null) out.clear();
         hands();
+        if (!slip.isEmpty() || !sand.isEmpty()) slide();
         move();
         mobs();
         if (fake != null) fake.step();
