@@ -1013,14 +1013,27 @@ public final class Brain {
             if (siege >= 4 && bedAt != Long.MIN_VALUE && P.dist(bedAt, me.x(), me.y(), me.z()) < 6) { log("breaking my bed, waking up here is no good"); push(new Tasks.Mine(this, P.x(bedAt), P.y(bedAt), P.z(bedAt)).within(8), "no more waking up here"); bedAt = Long.MIN_VALUE; }
             return;
         }
+        // died at the portal over there: the body falls through it often enough, and this side of it is next to my bed
+        Grave slipped = null;
+        if (cfg.recoverAfterDeath && plan.on && graves.stream().anyMatch(o -> o.at == deathPos && o.dim.equals(deathDim)) && deathDim.equals("minecraft:the_nether") && dim.equals("minecraft:overworld") && !lavaDeath && (useful >= 3 || worth)) {
+            Long p = portals.get("minecraft:overworld"), q = portals.get("minecraft:the_nether");
+            if (p != null && q != null && P.dist(q, P.x(deathPos), P.y(deathPos), P.z(deathPos)) < 9 && Math.hypot(P.x(p) - me.x(), P.z(p) - me.z()) < 64) {
+                slipped = new Grave(p, dim, worth, 0); slipped.moved = true;
+                for (Grave o : graves) if (o.at == deathPos && o.dim.equals(deathDim)) { slipped.value = o.value; slipped.when = o.when; }
+                graves.add(slipped); save();
+                event("note", "I died at the portal: a look on this side of it first");
+            }
+        }
         // it lies a short way behind the portal: that is a walk of two minutes, everything else would take an hour to make again
         if (cfg.recoverAfterDeath && plan.on && deathDim.equals("minecraft:the_nether") && dim.equals("minecraft:overworld") && raidable()) {
             Grave g = Gate.Raid.next(this);
             event("note", "my things lie " + Math.round(P.dist(g.at, P.x(portals.get("minecraft:the_nether")), P.y(portals.get("minecraft:the_nether")), P.z(portals.get("minecraft:the_nether")))) + " blocks behind the portal: straight back" + (lavaDeath || !g.by.isEmpty() ? ", with a few things for the way" : ""));
             fetching = false; run = Run.RUNNING;
             push(new Gate.Raid(this).ready(lavaDeath || !g.by.isEmpty()).within(1500), "straight back for my things");
+            if (slipped != null) push(new Tasks.Recover(this, slipped).peek().within(200), "it may lie on this side of the portal");
             return;
         }
+        if (slipped != null) { fetching = false; run = Run.RUNNING; push(new Tasks.Recover(this, slipped).peek().within(200), "it may lie on this side of the portal"); return; }
         if (fetching && cfg.recoverAfterDeath) {
             boolean day = me.dayTime() < 12000;
             // my own tools a walk away are quicker than making new ones. Up on the land nearly always, down a hole when it was worth something and near

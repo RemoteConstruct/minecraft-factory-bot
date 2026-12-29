@@ -2212,7 +2212,7 @@ public final class Tasks {
         private boolean peek; private int backs; private long lastHot = -9999;
         /** I am standing next to it: none of the questions about a trip back there matter any more. */
         Recover beside() { told = true; return this; }
-        private R over(R r) { if (grave != null) { if (r == R.DONE && (seen || taken > 0) || ++grave.tries > 2) b.graves.remove(grave); b.save(); } return r; }
+        private R over(R r) { if (grave != null) { if (r == R.DONE && (seen || taken > 0) || ++grave.tries > 2) b.graves.remove(grave); if (taken > 0) b.graves.removeIf(g -> g != grave && g.when == grave.when && !g.dim.equals(grave.dim) && (g.moved || grave.moved)); b.save(); } return r; }
         protected R fail(String w) { return over(super.fail(w)); }
         protected R done(String w) {
             R r = over(super.done(w)); next();
@@ -2340,7 +2340,7 @@ public final class Tasks {
                 }
             }
             // killed at the portal: the body may have gone through it without me
-            if (!seen && taken == 0 && grave != null && !grave.moved) for (String o : new String[] {"minecraft:overworld", "minecraft:the_nether"}) {
+            if (!seen && taken == 0 && grave != null && !grave.moved && b.graves.stream().noneMatch(g -> g.moved && g.when == grave.when)) for (String o : new String[] {"minecraft:overworld", "minecraft:the_nether"}) {
                 Long here = b.portals.get(dim), there = b.portals.get(o);
                 if (o.equals(dim) || here == null || there == null || P.dist(at, P.x(here), P.y(here), P.z(here)) > 9) continue;
                 Brain.Grave g = new Brain.Grave(there, o, grave.worth, 0); g.moved = true; g.value = grave.value; g.when = grave.when; b.graves.add(g); b.save();

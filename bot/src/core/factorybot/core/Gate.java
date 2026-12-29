@@ -136,6 +136,8 @@ public final class Gate {
         Raid(Brain b) { super(b, "raid"); note = "my things on the other side"; }
         /** Take along what lies in the chests at the door; and where it was lava or a fight, blocks to build with and something to hit with, come what may. */
         Raid ready(boolean hard) { ready = true; this.hard = hard; return this; }
+        private boolean barred;
+        public void childDone(Task c, boolean good) { if (phase == 0 && !good && c instanceof Tasks.Recover) barred = true; }
         private boolean pack() {
             String here = b.me.dimension();
             if (kit == 0) {
@@ -171,6 +173,8 @@ public final class Gate {
         }
         public R tick(Out out) {
             boolean there = b.me.dimension().equals("minecraft:the_nether");
+            if (phase == 0 && ready && !there && barred) return fail("something still stands at the portal");
+            if (phase == 0 && ready && !there && next(b) == null) return done("I have it already");
             if (phase == 0 && ready && !there && pack()) return R.RUN;
             if (phase == 0) { phase = 1; if (!there) { Go g = new Go(b, "minecraft:the_nether"); g.bare = true; b.push(g.within(300), ready ? "back to my things" : "nothing to lose"); return R.RUN; } }
             if (!there) return went > 0 ? done("back with it") : fail("I did not get there");
@@ -188,16 +192,16 @@ public final class Gate {
         }
     }
     /** Walk into a portal and wait until the world changes. */
-    static final class Go extends Task {
+    public static final class Go extends Task {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean near, covered, retraced, meal; private long rested;
+        private boolean near, covered, retraced, meal, hunted; private long rested;
         boolean bare;
         /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
         private boolean out, calm; private long hurtAt; private float was = 99;
         Go flee(boolean calm) { out = true; this.calm = calm; hurtAt = b.tick; return this; }
-        Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
+        public Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
         /** In front of it or behind it, never beside the frame: from there it cannot be walked into. */
         private Goal front(int x, int y, int z) {
@@ -257,6 +261,11 @@ public final class Gate {
                 boolean food = b.hands.hasFood(false);
                 if (!food && !meal && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension())) { meal = true; b.push(Work.obtain(b, "minecraft:bread", 8).within(400), "something to eat before I go"); return R.RUN; }
                 if (food || b.me.food() >= 18) { note = "getting well before I go through"; b.nav.stop(); if (food && b.me.food() < 19) b.hands.eat(out, false); return R.RUN; }
+                // with next to no health and nothing to eat it is not a trip but a second death
+                if (!bare && b.me.health() < 10) {
+                    if (!hunted && b.recipes != null) { hunted = true; rested = b.tick; b.push(new Work.Food(b, 4).within(500), "something to eat before I go"); return R.RUN; }
+                    return fail("too hurt to go through there, and nothing to eat");
+                }
             }
             if (gate == Long.MIN_VALUE) {
                 gate = find(b);
