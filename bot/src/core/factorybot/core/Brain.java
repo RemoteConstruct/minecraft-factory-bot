@@ -1042,8 +1042,8 @@ public final class Brain {
             // whatever lies in the chests at the door goes on first
             else if (run == Run.RUNNING && !stack.isEmpty() && home != null && home.dim().equals(dim) && P.dist(home.pos(), me.x(), me.y(), me.z()) < 40) {
                 Map<String, Integer> kit = new LinkedHashMap<>();
-                for (String[] g : new String[][] {{"diamond_sword", "iron_sword", "stone_sword"}, {"shield"}, {"diamond_chestplate", "iron_chestplate", "chainmail_chestplate", "leather_chestplate"}, {"diamond_leggings", "iron_leggings", "chainmail_leggings", "leather_leggings"}, {"diamond_helmet", "iron_helmet", "chainmail_helmet", "golden_helmet"}, {"diamond_boots", "iron_boots", "chainmail_boots", "leather_boots"}, {"iron_pickaxe", "stone_pickaxe"}, {"bread", "cooked_cod", "cooked_beef"}})
-                    for (String q : g) if (chests.all.values().stream().anyMatch(r -> r.dim.equals(dim) && P.dist(r.pos, me.x(), me.y(), me.z()) < 40 && r.items.getOrDefault("minecraft:" + q, 0) > 0)) { kit.put("minecraft:" + q, g[0].equals("bread") ? 6 : 1); break; }
+                for (String[] g : new String[][] {{"diamond_sword", "iron_sword", "stone_sword"}, {"shield"}, {"cobblestone"}, {"diamond_chestplate", "iron_chestplate", "chainmail_chestplate", "leather_chestplate"}, {"diamond_leggings", "iron_leggings", "chainmail_leggings", "leather_leggings"}, {"diamond_helmet", "iron_helmet", "chainmail_helmet", "golden_helmet"}, {"diamond_boots", "iron_boots", "chainmail_boots", "leather_boots"}, {"iron_pickaxe", "stone_pickaxe"}, {"bread", "cooked_cod", "cooked_beef"}})
+                    for (String q : g) if (chests.all.values().stream().anyMatch(r -> r.dim.equals(dim) && P.dist(r.pos, me.x(), me.y(), me.z()) < 40 && r.items.getOrDefault("minecraft:" + q, 0) > 0)) { kit.put("minecraft:" + q, g[0].equals("bread") ? 6 : g[0].equals("cobblestone") ? 16 : 1); break; }
                 if (kit.size() > (kit.containsKey("minecraft:bread") ? 1 : 0)) push(new Tasks.Fetch(this, kit).within(120), "something to put on first");
             }
         }
