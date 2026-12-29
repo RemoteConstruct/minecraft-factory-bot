@@ -70,10 +70,10 @@ public final class PathSearch {
         /** Land of others, by chunk: nothing is dug or placed there and the way round is better. */
         public LongOpenHashSet foreign = new LongOpenHashSet();
         /** The wheat: nothing is dug up or put down there on the way to somewhere. */
-        public int[] field;
         /** Where I drowned or was killed before. */
         public List<Brain.Zone> zones = List.of();
-        public int[] home; // x, z, radius where nothing is dug
+        /** How much each block matters where it is. */
+        public Care care;
     }
 
     static final double NO = Double.POSITIVE_INFINITY;
@@ -135,7 +135,9 @@ public final class PathSearch {
         if (!o.dig || !i.breakable() || i.is(Cells.LAVA | Cells.WATER | Cells.CONTAINER | Cells.MACHINE | Cells.BED | Cells.WORKBENCH | Cells.FURNACE | Cells.SPAWNER | Cells.DOOR)) return NO;
         long p = P.pack(x, y, z);
         if (o.keep.contains(p) || theirs(x, z)) return NO;
-        if (o.home != null && Math.hypot(x - o.home[0], z - o.home[1]) <= o.home[2]) return NO;
+        // what matters where it is costs what it is worth to me, what should go anyway is dug on the way
+        double care = o.care == null ? 0 : o.care.at(x, y, z, i);
+        if (care >= Care.NEVER) return NO;
         double risk = o.shut.contains(p) ? 150 : 0;
         for (int d = 0; d < 5; d++) {
             int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = z + (d == 2 ? 1 : d == 3 ? -1 : 0), ny = y + (d == 4 ? 1 : 0);
@@ -145,6 +147,7 @@ public final class PathSearch {
         }
         double t = o.digCost.ticks(i);
         if (t < 0) return NO;
+        t = care < 0 ? Math.max(t * 0.4, t + care) : t + care;
         t += risk;
         if (o.lavaSea && y >= 15 && y <= 33) t += 70;
         // over there lava stands behind every other wall: any open way I know, however long, before a hole into the unknown
@@ -155,7 +158,7 @@ public final class PathSearch {
         return t + 12; // aiming and settling
     }
 
-    private boolean theirs(int x, int z) { if (o.field != null && x >= o.field[0] && x <= o.field[2] && z >= o.field[1] && z <= o.field[3]) return true; return !o.foreign.isEmpty() && o.foreign.contains(P.pack(x >> 4, 0, z >> 4)); }
+    private boolean theirs(int x, int z) { return !o.foreign.isEmpty() && o.foreign.contains(P.pack(x >> 4, 0, z >> 4)); }
     private double extras(int x, int y, int z) {
         double c = 0;
         for (Danger d : o.dangers) {
@@ -241,7 +244,7 @@ public final class PathSearch {
         if (down > 0) cost += 25;
         if (!o.off.isEmpty() && !inside && on(x, y, z)) return;
         // not one stone of mine goes into a machine: it stands in the way of what has to run or flow there
-        if ((k == Kind.PILLAR || k == Kind.BRIDGE) && !o.off.isEmpty()) for (int[] q : o.off) if (x >= q[0] && x <= q[3] && z >= q[2] && z <= q[5] && y - 1 >= q[1] && y - 1 <= q[4]) return;
+        if ((k == Kind.PILLAR || k == Kind.BRIDGE) && o.care != null && o.care.inTheWay(x, y - 1, z) > 0) return;
         double ng = g[cur] + cost;
         long p = P.pack(x, y, z);
         int i = at.get(p);

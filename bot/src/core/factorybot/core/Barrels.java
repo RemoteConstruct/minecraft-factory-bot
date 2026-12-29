@@ -118,6 +118,7 @@ public final class Barrels {
     }
     private static double cost(Brain b, int x, int y, int z, double most) {
         double n = 0; int seen = 0;
+        if (!b.care().taken(x - 3, z - 3, x + 3, z + 4, 2).isEmpty()) return 9999;
         for (Stations.Built q : b.stations.built) { if (!b.stations.modules.containsKey(q.id) || !q.dim.equals(b.me.dimension())) continue; int[] w = b.stations.box(q); if (x + 5 >= w[0] && x - 5 <= w[3] && z + 6 >= w[2] && z - 5 <= w[5]) return 9999; }
         for (int dz = -3; dz <= 4; dz++) for (int dx = -3; dx <= 3; dx++) {
             if (dz == 4 && Math.abs(dx) > 1) continue;

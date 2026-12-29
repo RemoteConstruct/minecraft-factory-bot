@@ -1397,7 +1397,7 @@ public final class Tasks {
         private int asides; private long asideFor = Long.MIN_VALUE;
         private boolean fine(long p) {
             int x = P.x(p), y = P.y(p), z = P.z(p);
-            if (b.shut(p) || !want.crop && b.kept(p)) return false;
+            if (b.shut(p) || !want.crop && b.care().at(x, y, z, b.mem.info(x, y, z)) > (want.tree ? 299 : Care.gain(b.mem.info(x, y, z)))) return false;
             // down in the mine a piece up on the hill, or half a map away, is no reason to leave
             if (want.ore && !b.me.openSky() && Surface.deep(b) && P.dist(p, b.me.x(), b.me.y(), b.me.z()) > (haul > 0 ? 22 : 30)) return false;
             if (green() && b.hollow(x, y, z)) return false; // not down a hole with empty hands
@@ -1407,8 +1407,7 @@ public final class Tasks {
                 String o = b.mem.info(x, y, z).id;
                 if (P.dist(p, b.me.x(), b.me.eyeY(), b.me.z()) > (o.contains("diamond") ? 16 : o.contains("iron") ? 11 : o.contains("coal") ? 6.5 : 4)) return false;
             }
-            // real trees may go anywhere, the ground only a little way off from the house
-            if (!want.crop && !want.tree && b.nearHome(x, z, Math.min(b.cfg.homeRadius, 14))) return false;
+            // real trees may go anywhere
             if (inTree() ? !tree.contains(p) : want.tree && (b.scaffold.contains(p) || realTree(x, y, z) == 0)) return false;
             if (!want.crop && sunken(p)) return false;
             // breaking it would let the water in on me: not for something that is only in passing

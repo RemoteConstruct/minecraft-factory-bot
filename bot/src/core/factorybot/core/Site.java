@@ -153,6 +153,7 @@ public final class Site {
     static boolean taken(int x, int z, int sx, int sz, Stations st, int[] near) {
         if (near[0] >= x - 4 && near[0] <= x + sx + 3 && near[2] >= z - 4 && near[2] <= z + sz + 3) return true; // not on our own doorstep
         for (int i = x - 1; i <= x + sx; i += Math.max(1, Math.min(8, sx))) for (int k = z - 1; k <= z + sz; k += Math.max(1, Math.min(8, sz))) if (st.barred.test(i, k) || st.barred.test(x + sx, z + sz)) return true;
+        if (st.care != null && !st.care.get().taken(x, z, x + sx - 1, z + sz - 1, WALK).isEmpty()) return true;
         for (Stations.Built b : st.built) { if (!st.modules.containsKey(b.id)) continue; int[] q = st.box(b); if (x - WALK <= q[3] && x + sx - 1 + WALK >= q[0] && z - WALK <= q[5] && z + sz - 1 + WALK >= q[2]) return true; }
         return false;
     }

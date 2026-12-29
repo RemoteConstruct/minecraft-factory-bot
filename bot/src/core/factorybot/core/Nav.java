@@ -147,11 +147,10 @@ public final class Nav {
         if (s.underground) { o.wetCost = 150; o.unknownCost = 0.5; o.rockTicks = 18; o.maxMillis = 120; o.maxNodes = 15000; } // short hops only
         o.maxFall = a.health() > 12 ? 3 : 2;
         o.dangers = b.threats.dangers();
-        o.home = !boxed(b) && b.cfg.protectHome && b.home != null && b.home.dim().equals(a.dimension()) ? new int[] {P.x(b.home.pos()), P.z(b.home.pos()), Math.min(b.cfg.homeRadius, 14)} : null;
+        o.care = b.care();
         o.maxNodes = b.cfg.pathNodes;
         for (Stations.Built q : b.stations.built) if (q.dim.equals(a.dimension()) && b.stations.modules.containsKey(q.id) && Math.hypot(q.x - a.x(), q.z - a.z()) < 60) o.off.add(b.stations.box(q));
         for (long k : b.foreign.keySet()) o.foreign.add(k);
-        if (b.farm != Long.MIN_VALUE && b.farmDim.equals(a.dimension()) && Math.abs(P.y(b.farm) - a.y()) < 5) o.field = new int[] {P.x(b.farm) - Farm.HALF - 1, P.z(b.farm) - Farm.HALF - 1, P.x(b.farm) + Farm.HALF + 1, P.z(b.farm) + Farm.HALF + 1};
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
         // the same dead ends again and again: other ends first, and a longer think, for the whole way may be one that a short look does not find
         if (!s.flee && !s.brief && goal != null) {
@@ -163,7 +162,6 @@ public final class Nav {
         // shut in behind the holes I closed myself: the lava that ran in there may be long gone, only its source stays shut
         o.bold = hopeless >= 2 && s.dig;
         o.lavaSea = a.dimension().equals("minecraft:the_nether");
-        if (!o.bold) for (long p : b.steps()) o.keep.add(p);
         for (long p : b.leaks) (o.bold ? o.shut : o.keep).add(p);
         o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
         o.deep = b.me.eyesInWater() ? b.under / 11 : 0;

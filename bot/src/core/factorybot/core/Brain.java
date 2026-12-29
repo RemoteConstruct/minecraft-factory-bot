@@ -93,7 +93,7 @@ public final class Brain {
     int benchFails;
     /** The way down into the last mine, from the top. */
     public List<Long> mine;
-    String mineDim = "";
+    public String mineDim = "";
     /** I woke up in the middle of my old mine: the way up is the one I came down by. */
     void crumbsOfMine() {
         if (crumbs.size() > 3 || mine == null || !dim.equals(mineDim)) return;
@@ -209,10 +209,11 @@ public final class Brain {
      * What I built and live off comes before anything that lies about: the field with its water, and every machine with what belongs to it.
      * Nothing is taken from there for something else.
      */
-    boolean kept(int x, int y, int z) {
-        if (farm != Long.MIN_VALUE && farmDim.equals(dim) && Math.abs(x - P.x(farm)) <= Farm.HALF + 1 && Math.abs(z - P.z(farm)) <= Farm.HALF + 1 && y >= P.y(farm) - 2 && y <= P.y(farm) + 1) return true;
-        return stations.inside(dim, x, y, z) || steps().contains(P.pack(x, y, z));
-    }
+    /** How much every block matters where it is, worked out afresh every second. */
+    private Care care; private long careAt = -999; private String careDim = "";
+    public Care care() { if (care == null || tick - careAt > 20 || tick < careAt || !careDim.equals(dim)) { care = Care.of(this); careAt = tick; careDim = dim; } return care; }
+    /** More than a common stone is worth, whatever the reason. */
+    boolean kept(int x, int y, int z) { return care().at(x, y, z, mem.info(x, y, z)) >= 300; }
     boolean kept(long p) { return kept(P.x(p), P.y(p), P.z(p)); }
     /** Not now, or not ours. */
     boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p); }
@@ -633,7 +634,7 @@ public final class Brain {
     final Map<Long, Long> avoid = new HashMap<>();
     final List<Long> freshSeen = new ArrayList<>();
     /** Blocks placed only to stand on, in order. */
-    final LinkedHashSet<Long> scaffold = new LinkedHashSet<>();
+    public final LinkedHashSet<Long> scaffold = new LinkedHashSet<>();
     /** The barrel room, once there is one. */
     public Barrels room;
     long roomAt, wallAt, moveAt;
@@ -660,7 +661,7 @@ public final class Brain {
     boolean later;
 
     public Brain(Avatar me, WorldEye eye, Cells cells, Config cfg, Executor pool, Executor io, Random rnd) {
-        this.me = me; this.eye = eye; this.cells = cells; this.cfg = cfg; this.pool = pool; this.io = io; this.rnd = rnd;
+        this.me = me; this.eye = eye; stations.care = this::care; this.cells = cells; this.cfg = cfg; this.pool = pool; this.io = io; this.rnd = rnd;
         mem = new Mem(cells);
         vision = new Vision(eye, rnd);
         threats = new Threats(this);

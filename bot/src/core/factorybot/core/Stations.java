@@ -70,6 +70,8 @@ public final class Stations implements Resolver.Ready {
     public final List<Built> built = new ArrayList<>();
     public String problem = "";
     /** Land where nothing may be built. */
+    /** What else is spoken for besides machines. */
+    java.util.function.Supplier<Care> care;
     public java.util.function.BiPredicate<Integer, Integer> barred = (x, z) -> false;
 
     private static int[] pos(JsonObject o) { JsonArray a = o.getAsJsonArray("pos"); return new int[] {a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()}; }

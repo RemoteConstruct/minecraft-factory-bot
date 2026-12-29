@@ -25,7 +25,7 @@ final class Descend extends Task {
             look = 1; asked = b.tick; found = null;
             Remembered snap = b.mem.snapshot();
             PathSearch.Opts o = b.nav.opts(new Nav.Style());
-            o.maxNodes = 60000; o.maxMillis = 700; o.unknownCost = 100000; o.home = null;
+            o.maxNodes = 60000; o.maxMillis = 700; o.unknownCost = 100000;
             int[] f = Nav.feet(a, b.mem);
             // from down there up to me: below the ground there are few ways to go, on top there are thousands
             b.pool.execute(() -> {
