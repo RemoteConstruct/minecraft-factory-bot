@@ -254,6 +254,8 @@ public final class PlanRun extends Task {
                 for (; k < step.acts.size(); k++) { Plan.Act q = step.acts.get(k); if (!q.kind.equals("get") || Work.meal(q.what)) break; if (!have(q)) m.merge(q.what, q.count, Math::max); if (single) { k++; break; } }
                 group = k - i;
                 String there = dimensionFor(m.keySet());
+                // it lies with one of my bodies: that is a walk, and not another hour of making it again
+                { Map<String, Integer> w = new TreeMap<>(m); int e = m.getOrDefault("create:blaze_burner", 0) - total("create:blaze_burner") - total("create:empty_blaze_burner"); if (e > 0) w.put("create:empty_blaze_burner", total("create:empty_blaze_burner") + e); Task t = fromBody(w); if (t != null) { group = 0; return t; } }
                 // the empty burners come along from home: over there is no press to make them with
                 int empty = m.getOrDefault("create:blaze_burner", 0) - total("create:blaze_burner") - b.bag.count("create:empty_blaze_burner");
                 if (empty > 0 && there.equals("minecraft:the_nether")) {
@@ -302,6 +304,25 @@ public final class PlanRun extends Task {
     private Task home(Task t) {
         if (!b.me.dimension().equals("minecraft:overworld")) { group = 0; return travel("minecraft:overworld"); }
         return t;
+    }
+    private final Map<Long, Long> askedBody = new HashMap<>();
+    private Task fromBody(Map<String, Integer> want) {
+        if (!b.cfg.recoverAfterDeath) return null;
+        for (var e : want.entrySet()) {
+            int miss = e.getValue() - total(e.getKey());
+            if (miss <= 0 || b.worths.value(e.getKey(), Math.min(miss, 64)) < 6 && !b.recipesOnly(e.getKey()) && !e.getKey().endsWith("blaze_burner") || b.onBodies(e.getKey()) <= 0) continue;
+            for (Brain.Grave g : b.byWorth()) {
+                if (g.moved || g.goes >= 3 || g.holds.getOrDefault(e.getKey(), 0) <= 0 || askedBody.getOrDefault(g.at, 0L) > b.tick || !b.match(g.at)) continue;
+                boolean below = g.dim.equals("minecraft:the_nether");
+                if (!g.dim.equals(b.me.dimension()) && !(below && b.portals.containsKey(g.dim))) continue;
+                Long q = b.portals.get(g.dim);
+                if (g.dim.equals(b.me.dimension()) ? P.dist(g.at, b.me.x(), b.me.y(), b.me.z()) > 300 : q == null || P.dist(g.at, P.x(q), P.y(q), P.z(q)) > 90) continue;
+                askedBody.put(g.at, b.tick + 6000);
+                b.event("note", "no need to make " + Names.path(e.getKey()) + ", " + g.holds.get(e.getKey()) + " of them lie with my body at " + P.str(g.at));
+                return g.dim.equals(b.me.dimension()) ? new Tasks.Recover(b, g).within(500) : new Gate.Raid(b).ready(true).within(1500);
+            }
+        }
+        return null;
     }
     private Task travel(String to) {
         if (to.equals("minecraft:the_nether") || to.equals("minecraft:overworld")) return new Gate.Go(b, to);
