@@ -2245,7 +2245,7 @@ public final class Tasks {
     public static final class Hunt extends Task {
         static final Set<String> GAME = Set.of("cow", "pig", "sheep", "chicken", "rabbit", "mooshroom", "phyg", "flying_cow", "sheepuff", "hoglin_calf");
         private final int n;
-        private int kills, legs, blocked, prey = -1;
+        private int kills, legs, blocked, prey = -1, lairs;
         private long chase;
         /** Circles round home when that is not far, so that one hunt after the other does not lead away for ever. */
         private final double[] mid = b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < b.cfg.searchRadius * 1.6 ? new double[] {P.x(b.home.pos()), P.z(b.home.pos())} : new double[] {b.me.x(), b.me.z()};
@@ -2343,7 +2343,16 @@ public final class Tasks {
                         b.push(go.within(90), "I saw animals there");
                         return R.RUN;
                     }
-                    if (++legs > 10) return kills > 0 ? over("hunted " + kills) : fail("no animals found");
+                    if (kinds != null && lairs < 3) for (String k : kinds) {
+                        long[] l = {b.lair(k)};
+                        if (k.equals("blaze")) { double[] nd = {1e9}; b.scanNear(i -> i.is(Cells.SPAWNER), 300, (p, d) -> { if (d < nd[0]) { nd[0] = d; l[0] = p; } }); }
+                        if (l[0] == Long.MIN_VALUE || !a.dimension().equals("minecraft:the_nether") && k.equals("blaze")) continue;
+                        lairs++;
+                        if (P.dist(l[0], a.x(), a.y(), a.z()) < 9) { b.push(new Survey(b, null, 1), "they live here"); return R.RUN; }
+                        Goto go = new Goto(b, P.x(l[0]), P.y(l[0]), P.z(l[0]), 7); go.stopSee = this::fair;
+                        b.push(go.within(150), "where they live"); return R.RUN;
+                    }
+                    if (++legs > (kinds != null ? 20 : 10)) return kills > 0 ? over("hunted " + kills) : fail("no animals found");
                     b.push(new Explore(b, 60, 1, null, null).until(this::fair).outside().within(new double[] {mid[0], mid[1], b.cfg.searchRadius * 1.5}), "looking for animals");
                     return R.RUN;
                 }

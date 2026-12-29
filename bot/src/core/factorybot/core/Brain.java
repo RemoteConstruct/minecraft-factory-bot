@@ -593,6 +593,18 @@ public final class Brain {
     }
     /** Where animals worth hunting were seen, one spot for every 24 blocks or so, and when. */
     final Map<Long, Long> herds = new HashMap<>();
+    /** Where I stood when I saw monsters that live in one place only, by kind: the closest I have been to them. Survives a restart. */
+    private void lairs() {
+        if (!me.onGround()) return;
+        for (Sighting s : vision.sightings.values()) {
+            if (s.item || s.heard || !Set.of("blaze", "shulker", "evoker", "guardian").contains(Names.path(s.type)) || tick - s.seenTick > 20) continue;
+            double d = s.dist(me.x(), me.y(), me.z()); String k = "lair " + Names.path(s.type);
+            Double was = lair.get(k);
+            if (was == null || d < was || !portals.containsKey(k)) { lair.put(k, d); portals.put(k, P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()))); log("they live here: " + Names.path(s.type) + " " + Math.round(d) + " blocks off"); }
+        }
+    }
+    private final Map<String, Double> lair = new HashMap<>();
+    long lair(String kind) { return portals.getOrDefault("lair " + kind, Long.MIN_VALUE); }
     private void herds() {
         for (Sighting s : vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && !(cfg.spareHomeAnimals && nearHome(P.floor(s.x), P.floor(s.z))))
             herds.put(P.pack(Math.floorDiv(P.floor(s.x), 24) * 24 + 12, 0, Math.floorDiv(P.floor(s.z), 24) * 24 + 12), tick);
@@ -1166,7 +1178,7 @@ public final class Brain {
         if (tick % 4 == 0) crumb();
         if (tick % 4 == 0) mark();
         if (tick % 40 == 0) borders();
-        if (tick % 20 == 0) herds();
+        if (tick % 20 == 0) { herds(); lairs(); }
         if (tick % 60 == 0) caves();
         hands.watch();
         if (!Double.isNaN(lastYaw)) turned = turned * 0.9992 + Head.wrap(me.yaw() - lastYaw);

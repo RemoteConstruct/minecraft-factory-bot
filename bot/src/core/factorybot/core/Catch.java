@@ -9,7 +9,7 @@ import java.util.*;
 public final class Catch extends Task {
     private static final String EMPTY = "create:empty_blaze_burner", FULL = "create:blaze_burner";
     private final int n, had;
-    private int tries, legs, taps;
+    private int tries, legs, taps, lairs;
     private long spawner = Long.MIN_VALUE, next, brave;
     private boolean there;
     private final List<double[]> seen = new ArrayList<>();
@@ -40,6 +40,8 @@ public final class Catch extends Task {
             b.scanNear(i -> i.is(Cells.SPAWNER), 300, (p, d) -> { if (d < bd[0] && b.avoid.getOrDefault(p, 0L) <= b.tick) { bd[0] = d; spawner = p; } });
             there = false; taps = 0;
             if (spawner == Long.MIN_VALUE) {
+                long l = b.lair("blaze");
+                if (l != Long.MIN_VALUE && lairs < 3 && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
                 if (++legs > 45) return fail("I found no blaze spawner");
                 // the dark brick of a fortress is a good reason to go that way
                 double[] fd = {1e9}; long[] f = {Long.MIN_VALUE};

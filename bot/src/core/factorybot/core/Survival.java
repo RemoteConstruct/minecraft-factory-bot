@@ -24,7 +24,7 @@ public final class Survival {
             b.event("damage", "lost " + Math.round((lastHealth - a.health()) * 10) / 10.0 + " health, now " + Math.round(a.health()),
                     "attacker", b.vision.sightings.containsKey(a.attacker()) ? b.vision.sightings.get(a.attacker()).type : "");
             if (a.attacker() >= 0) b.threats.hit(a.attacker());
-            if (a.attacker() < 0 && !(a.effects() + "").matches("(?s).*\\b(poison|wither):.*") && !a.inLava() && a.air() > 5 && a.food() > 0 && !a.buried() && !a.freezing() && !a.dead()) {
+            if (a.attacker() < 0 && !a.onFire() && !(a.effects() + "").matches("(?s).*\\b(poison|wither):.*") && !a.inLava() && a.air() > 5 && a.food() > 0 && !a.buried() && !a.freezing() && !a.dead()) {
                 if (b.tick - oddAt > 160) odd = 0;
                 odd++; oddAt = b.tick;
                 if (odd == 3 || odd > 3 && odd % 6 == 0 && b.tick - ouch > 60) {
