@@ -292,6 +292,7 @@ public final class AllTests {
         move("through a door", () -> { Sim s = sim(); s.box(8, 64, -30, 8, 68, 30, s.OBSIDIAN); s.box(8, 64, 2, 8, 65, 2, s.DOOR); return s; }, "goto 16 64 0", 900, 16, 0);
         move("round lava", () -> { Sim s = sim(); s.box(6, 63, -6, 12, 63, 6, s.LAVA); return s; }, "goto 20 64 0", 700, 20, 0);
         move("dig out of a pit", () -> { Sim s = sim(); s.box(0, 60, 0, 0, 63, 0, s.AIR); s.y = 60; s.give("minecraft:iron_pickaxe", 1); return s; }, "goto 8 64 0", 1500, 8, 0);
+        move("bridge from an islet over lava", () -> { Sim s = sim(); s.box(-8, 60, -8, 8, 62, 8, s.LAVA); s.box(-8, 63, -8, 8, 63, 8, s.AIR); s.set(0, 63, 0, s.STONE); s.set(0, 62, 0, s.STONE); s.give("minecraft:cobblestone", 40); return s; }, "goto 14 64 0", 1800, 14, 0);
         move("bridge a wide gap", () -> { Sim s = sim(); s.box(8, 40, -60, 11, 63, 60, s.AIR); s.give("minecraft:cobblestone", 20); return s; }, "goto 18 64 0", 1800, 18, 0);
         move("up a cliff with blocks", () -> { Sim s = sim(); s.box(8, 64, -60, 40, 66, 60, s.OBSIDIAN); s.give("minecraft:cobblestone", 20); return s; }, "goto 14 67 0", 1500, 14, 0);
         move("up a ladder", () -> { Sim s = sim(); s.box(8, 64, -60, 40, 69, 60, s.OBSIDIAN); s.box(7, 64, 0, 7, 69, 0, s.LADDER); return s; }, "goto 14 70 0", 1200, 14, 0);
