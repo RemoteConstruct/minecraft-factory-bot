@@ -30,6 +30,7 @@ public final class Threats {
     /** Kinds of any mod that hurt from afar. */
     static final Set<String> ARCHERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Set<String> LEARNT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static { Foes.tell(KNOWN); }
     /**
      * Any monster of any mod, by what the game itself says about its kind: the numbers a player reads in a wiki or on the tooltip.
      * A zombie has 3 damage and a speed of 0.23, and everything else is measured against that.
@@ -47,7 +48,9 @@ public final class Threats {
     public enum Mode { NONE, WATCH, FIGHT, FLEE }
     public static Kind kind(Sighting s) {
         Kind k = KNOWN.get(s.type);
-        return k != null ? k : UNKNOWN;
+        if (k == null) k = UNKNOWN;
+        double f = Foes.fury(s);
+        return f == 1 ? k : new Kind(k.dps * f, k.hp, k.range, k.speed * 1.15, k.explodes, false, k.never);
     }
 
     private final Brain b;
@@ -70,7 +73,7 @@ public final class Threats {
         double loss = 0, time = 0;
         for (Sighting s : l) {
             Kind k = kind(s);
-            double hp = Math.max(1, s.heard ? k.hp : Math.max(s.health, 1));
+            double hp = Math.max(1, s.heard ? k.hp : Foes.life(s));
             time += Math.ceil(hp / Math.max(1, hitDamage)) / Math.max(0.5, hitsPerSecond) + 0.8;
             if (s.width < 0.7 && s.type.endsWith("slime")) continue; // the small ones cannot hurt
             double land = k.range > 5 ? 0.55 : 0.4; // hits that connect while we trade blows and step back
@@ -266,7 +269,7 @@ public final class Threats {
         for (Sighting s : l) {
             Kind k = kind(s);
             if (s.width < 0.7 && s.type.endsWith("slime")) continue;
-            double t = Math.ceil(Math.max(1, s.heard ? k.hp : s.health) / Math.max(1, dmg)) / Math.max(0.5, speed) + (shoots(k) ? 1.5 : 0.8);
+            double t = Math.ceil(Math.max(1, s.heard ? k.hp : Foes.life(s)) / Math.max(1, dmg)) / Math.max(0.5, speed) + (shoots(k) ? 1.5 : 0.8);
             time += t;
             if (k.explodes) loss += 3;
             else if (shoots(k)) shot += k.dps * (!shield ? 0.5 : l.stream().filter(q -> shoots(kind(q))).count() > 1 ? 0.4 : 0.12); // it covers one side only
@@ -339,7 +342,7 @@ public final class Threats {
         // --- a new decision
         double loss = toll(close, dmg, speed, armorFactor(a.armor()), shield), away = fleeLoss(close, armorFactor(a.armor()));
         double hp = 0;
-        for (Sighting s : close) hp += s.heard ? kind(s).hp : s.health;
+        for (Sighting s : close) hp += s.heard ? kind(s).hp : Foes.life(s);
         boolean armed = dmg >= 4, night = a.hasSky() && a.dayTime() > 12700 && a.dayTime() < 23000;
         int hard = 0;
         for (Sighting s : close) { Kind k = kind(s); if (shoots(k) && !shield || k.speed > 2.8 || k.explodes || k.dps > 3.2) hard++; }

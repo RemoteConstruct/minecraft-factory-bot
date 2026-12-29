@@ -229,6 +229,18 @@ final class Eyes implements WorldEye {
     }
 
     private final Set<EntityType<?>> learnt = new HashSet<>();
+    /** What the game says about each kind of creature in this pack, for the table of how they fight. */
+    static String bestiary() {
+        StringBuilder b = new StringBuilder("[");
+        for (EntityType<?> t : BuiltInRegistries.ENTITY_TYPE) {
+            if (!net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(t)) continue;
+            var a = net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) t);
+            if (b.length() > 1) b.append(",\n");
+            b.append(String.format(java.util.Locale.ROOT, "{\"id\":\"%s\",\"group\":\"%s\",\"hp\":%.1f,\"damage\":%.1f,\"armor\":%.1f,\"speed\":%.3f,\"w\":%.2f,\"h\":%.2f}", BuiltInRegistries.ENTITY_TYPE.getKey(t), t.getCategory().getName(),
+                    stat(a, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR), stat(a, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED), t.getWidth(), t.getHeight()));
+        }
+        return b.append("]").toString();
+    }
     private static double stat(net.minecraft.world.entity.ai.attributes.AttributeSupplier a, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> k) { return a.hasAttribute(k) ? a.getBaseValue(k) : 0; }
     @SuppressWarnings("unchecked")
     @Override public List<Sighting> entities(double range) {
@@ -244,7 +256,8 @@ final class Eyes implements WorldEye {
                 s.detail = BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).toString();
             } else if (e instanceof LivingEntity l && !(e instanceof ArmorStand)) {
                 if (l.isDeadOrDying()) continue;
-                s.health = l.getHealth();
+                s.health = l.getHealth(); s.most = l.getMaxHealth(); s.armor = l.getArmorValue();
+                s.pack = BuiltInRegistries.ITEM.getKey(l.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem()).getPath().contains("backpack");
                 s.player = e instanceof Player;
                 if (s.player) s.detail = e.getScoreboardName();
                 s.hostile = !s.player && (e instanceof Enemy || e.getType().getCategory() == MobCategory.MONSTER);

@@ -9,6 +9,10 @@ public final class Sighting {
     public String detail = "";
     public double x, y, z, vx, vz, width = 0.6, height = 1.8;
     public float health = 20;
+    /** What it wears, as the bar over the health shows it, and how much it had when it was well. */
+    public double armor; public float most = 20;
+    /** Wears a backpack: more health, armour and a potion or two, and the thing itself is worth having. */
+    public boolean pack;
     public boolean hostile, animal, baby, player, item, named, tame, moving, swelling, targetingMe, silent, arrow;
     /** Has its bow or crossbow drawn: the arrow comes any moment. */
     public boolean drawing;

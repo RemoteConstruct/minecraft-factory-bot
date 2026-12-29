@@ -276,6 +276,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private void carryOn() {
         String c = System.getProperty("factorybot.carry", ""); if (c.isEmpty() || brain.recipes == null && brain.recipesLoading) return; // the world stands still until I know my recipes again
         System.clearProperty("factorybot.carry");
+        try { if (!cfg.linkDir.isBlank()) java.nio.file.Files.writeString(java.nio.file.Path.of(cfg.linkDir, "bestiary.json"), Eyes.bestiary()); } catch (Exception e) { LOG.warn("bestiary", e); }
         String[] q = c.split(" "); loadPlan();
         if (q[1].equals("true")) control.hold(mc);
         LOG.info("[bot] going on where the old build stopped: {} {}", speed.set(mc, q[0]), brain.carryOn());

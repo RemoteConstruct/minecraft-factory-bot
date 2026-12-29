@@ -196,9 +196,10 @@ public final class Survival {
         }
         if (!walls && (blast(out) || guard(out) || ambush(out) || rim(out))) return true;
         if (brink(out)) return true;
+        if ((up != null || b.threats.mode == Threats.Mode.WATCH) && b.tick > upNot && tower(out)) return true;
         switch (walls ? Threats.Mode.WATCH : b.threats.mode) {
             case FLEE -> { return den(out) || flee(out); }
-            case FIGHT -> { return den(out) || fight(out); }
+            case FIGHT -> { return tower(out) || den(out) || fight(out); }
             default -> { corneredSince = 0; fleeSince = 0; }
         }
         if (b.tick - homeRun < 400 && a.health() <= 12 && a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40 && !b.hasTask("travel") && a.menu() == null) {
@@ -648,6 +649,7 @@ public final class Survival {
         if (a.menu() != null) { a.closeMenu(); return true; }
         if (t != null && Threats.kind(t).explodes() && (t.swelling || b.tick - t.seenTick < 5 && t.dist(b.me.x(), b.me.y(), b.me.z()) > 3.2) && screen(out, t)) return true;
         boolean fuse = b.threats.reason.contains("fuse") || b.threats.reason.contains("blow");
+        if (!fuse && tower(out)) return true;
         if (box(out)) return true;
         if (fleeSince == 0 || b.tick - fledAt > 60) fleeSince = b.tick;
         fledAt = b.tick;
@@ -1028,6 +1030,74 @@ public final class Survival {
         return true;
     }
 
+    private int[] up; private long upSince, upFoe, upNot;
+    /**
+     * Strong, but it walks: three blocks straight up, and from there down on its head. It comes back to the foot of it every time and never reaches me.
+     * Dylan's way with the wither skeleton that had killed me five times.
+     */
+    private boolean tower(Out out) {
+        Avatar a = b.me;
+        if (!TOWER || a.menu() != null || a.inWater() || b.tick < upNot) { if (up == null) return false; }
+        Sighting foe = null; double fd = 99, sum = 0; boolean other = false; int high = 2, n = 0;
+        for (Sighting s : b.threats.hostile) {
+            double d = s.dist(a.x(), a.y(), a.z());
+            if (d > 18 || b.tick - s.seenTick > 100) continue;
+            if (!Foes.grounded(s)) { if (d < (Threats.kind(s).explodes() ? 9 : 16) && !(s.y < a.y() - 6)) other = true; continue; }
+            n++; sum += Threats.kind(s).dps() * Foes.life(s); high = Math.max(high, Foes.above(s));
+            if (d < fd) { fd = d; foe = s; }
+        }
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        if (up == null) {
+            // worth it only for who is a match for me: a zombie alone is quicker beaten on the ground
+            double hit = Math.max(1, b.bag.weapon().empty() ? 1 : b.bag.weapon().attack);
+            if ((n > 2 || a.health() <= 10) && b.home != null && b.home.dim().equals(a.dimension())) return false; // a whole crowd, and home is near
+            if (foe == null || other || !a.onGround() || sum / hit * 0.35 * Threats.armorFactor(a.armor()) < a.health() * 0.45 || fd < 2.2 + high * (foe.pack ? 2.5 : 1.9) || fd > 15) return false;
+            if (b.bag.countBuilding() < high || b.foreign(x, z) || !solid(x, y - 1, z)) return false;
+            for (int k = 0; k <= high + 1; k++) if (!free(x, y + k, z)) return false;
+            // and nothing beside it that it could stand on
+            for (int[] d : Avatar.FACE) if (d[1] == 0) for (int k = 1; k < high; k++) if (b.mem.info(x + d[0], y + k - 1, z + d[2]).height > 0 && b.mem.info(x + d[0], y + k, z + d[2]).height <= 0 && k > 1) return false;
+            up = new int[] {x, y, z, high}; upSince = upFoe = b.tick; flight.stop();
+            b.event("note", "a " + Names.path(foe.type) + (foe.pack ? " with a backpack" : "") + " is too strong down here: up, and at it from above");
+        }
+        int top = up[1] + up[3];
+        boolean away = Math.hypot(a.x() - up[0] - 0.5, a.z() - up[2] - 0.5) > 1.25;
+        if (foe != null) upFoe = b.tick;
+        boolean shot = b.threats.struck(30) && (foe == null || other);
+        if (away || shot || b.tick - upFoe > 160 || b.tick - upSince > 2400 || b.mem.info(up[0], top - 1, up[2]).height <= 0 && b.tick - upSince > 160) {
+            // done, or it does not work here
+            up = null; upNot = b.tick + (away || shot ? 400 : 100); return false;
+        }
+        out.still(); out.urgent = true;
+        double mx = up[0] + 0.5 - a.x(), mz = up[2] + 0.5 - a.z();
+        if (b.mem.info(up[0], top - 1, up[2]).height <= 0) {
+            doing = "up out of its reach";
+            out.look = true; out.yaw = a.yaw(); out.pitch = 89;
+            if (Math.hypot(mx, mz) > 0.15) { out.move(a, mx, mz); }
+            if (!b.bag.holdBuilding()) return true;
+            if (a.onGround() && a.pitch() > 75) out.jump = true;
+            Avatar.Cross c = a.cross();
+            if (!a.onGround() && c != null && c.block() && c.face() == 1 && a.y() > c.y() + 2.0) { out.useTap = true; b.scaffold.add(P.pack(up[0], c.y() + 1, up[2])); }
+            return true;
+        }
+        doing = "at it from above";
+        out.sneak = true;
+        if (foe != null && fd < 5) {
+            // it stands right at the foot of it: over the edge, crouched, or my own blocks are in the way
+            double ex = foe.x - up[0] - 0.5, ez = foe.z - up[2] - 0.5, l = Math.max(0.01, Math.hypot(ex, ez)), m = 0.7 / Math.max(Math.abs(ex), Math.abs(ez)) * l; m = Math.min(m, 0.74);
+            mx = up[0] + 0.5 + ex / l * m - a.x(); mz = up[2] + 0.5 + ez / l * m - a.z();
+        }
+        if (Math.hypot(mx, mz) > 0.12) out.move(a, mx, mz);
+        if (foe == null) { b.rest(out); return true; }
+        ItemView w = b.bag.weapon();
+        double reach = Math.sqrt(Math.pow(Math.max(0, Math.hypot(foe.x - a.x(), foe.z - a.z()) - foe.width / 2), 2) + Math.pow(Math.max(0, a.eyeY() - foe.y - foe.height), 2));
+        if (reach > 3.4 && a.food() < 20 && a.health() < a.maxHealth() - 2 && b.hands.hasFood(false)) { b.hands.eat(out, false); return true; }
+        if (w.slot >= 0 && w.slot < 9 && a.selected() != w.slot) a.select(w.slot);
+        out.lookAt(a, foe.x + foe.vx * 2, foe.y + foe.height * 0.92, foe.z + foe.vz * 2);
+        Avatar.Cross c = a.cross();
+        if (c != null && !c.block() && a.charge() > 0.93f && c.entity() == foe.id) out.attackTap = true;
+        return true;
+    }
+    static boolean TOWER = !Boolean.getBoolean("NOTOWER");
     private boolean lastStand(Out out, Sighting t, double d) {
         Avatar a = b.me;
         Threats.Kind k = Threats.kind(t);
@@ -1426,13 +1496,13 @@ public final class Survival {
             return;
         }
         if (a.menu() != null || b.threats.near()) return;
-        if (b.tick > shieldAt && b.bag.count(i -> i.kind.equals("shield")) > 0 && !b.threats.shielded() && a.bag().size() > 40 && a.bag().get(40).empty() && !b.hasTask("wear") && !b.hands.busy() && a.onGround()) {
+        if (b.tick > shieldAt && b.bag.count(i -> i.kind.equals("shield")) > 0 && !b.threats.shielded() && a.bag().size() > 40 && a.bag().get(40).empty() && !b.hasTask("wear") && !b.hasTask("polish") && !b.hands.busy() && a.onGround()) {
             shieldAt = b.tick + 1200;
             Task w = Work.wear(b, false);
             if (w != null) { b.push(w, "a shield belongs on the arm"); return; }
         }
         // armour in the bag protects nobody: each piece goes on as soon as it is there
-        if (b.tick % 40 == 0 && b.tick > dressAt && a.onGround() && !a.inWater() && !b.hands.busy() && !b.hasTask("wear") && !b.hasTask("craft_step") && !b.hasTask("visit") && !b.hasTask("place") && !b.hasTask("shelter")) {
+        if (b.tick % 40 == 0 && b.tick > dressAt && a.onGround() && !a.inWater() && !b.hands.busy() && !b.hasTask("wear") && !b.hasTask("polish") && !b.hasTask("craft_step") && !b.hasTask("visit") && !b.hasTask("place") && !b.hasTask("shelter")) {
             Task w = Work.wear(b, a.dimension().equals("minecraft:the_nether"));
             if (w != null) { dressAt = b.tick + 600; b.push(w, "armour belongs on me, not in the bag"); return; }
         }

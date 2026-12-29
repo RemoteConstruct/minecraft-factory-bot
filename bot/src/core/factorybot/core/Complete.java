@@ -156,7 +156,7 @@ public final class Complete {
     /** Fix up or refuse the name in a typed order. Null when fine, otherwise what to tell the player. */
     public static String check(Orders.Order o, Source s) {
         String w = o.s("what");
-        if (w == null || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
+        if (w == null || o.task.equals("plan") || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
         if (o.task.equals("gather")) {
             if (GROUPS.contains(w) || Names.isGroup(w)) return null;
             List<String> all = s.blocks();
