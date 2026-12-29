@@ -1216,6 +1216,11 @@ public final class Brain {
         // out of its depth with nothing to swim for: keep afloat rather than sink while thinking
         if (run == Run.RUNNING && me.inWater() && stack.stream().noneMatch(t -> t instanceof Tasks.Kelp || t.name.equals("mine") || t.name.equals("way_back")) && !hands.busy() && !out.sneak && !out.jump && !out.attackHold && me.menu() == null && (nav.state != Nav.State.MOVING || nav.path.isEmpty()) && me.y() - P.floor(me.y()) < 0.95 && PathSearch.wet(mem.info(P.floor(me.x()), P.floor(me.y() - 0.4), P.floor(me.z())))) out.jump = true;
         respect(out);
+        if (me.riding()) { // in a boat there are no edges; crouching gets me out, so never by accident, and at once when nobody steers
+            boolean steered = hasTask("sail") && run == Run.RUNNING;
+            out.jump = false; out.sneak = tick - getOut < 3 || run == Run.RUNNING && !steered && tick - sailing > 40;
+            peek = null; wasX = me.x(); wasY = me.y(); wasZ = me.z(); wasTick = tick; goes = false; runs = false; return;
+        }
         if (tick - entering < 3) { peek = null; wasX = me.x(); wasY = me.y(); wasZ = me.z(); wasTick = tick; goes = out.fwd; runs = out.sprint; return; } // into a portal on purpose
         peek = null;
         if (run == Run.RUNNING && out.jump && !leap && me.onGround() && !me.inWater() && overEdge(out)) out.jump = false;
@@ -1233,7 +1238,7 @@ public final class Brain {
     /** Whatever job or reflex is moving us: never walk into lava, fire or a deadly drop that is in plain sight. */
     private int[] peek;
     /** Stepping into a portal: the last tick of it. */
-    long entering = -99, covering = -99;
+    long entering = -99, covering = -99, noSail, sailing = -99, getOut = -99;
     private int peeked;
     /** A running jump carries four blocks: is there ground to land on, or a cliff? */
     private boolean overEdge(Out out) {

@@ -9,6 +9,10 @@ public final class Tasks {
 
     static Nav.State walk(Brain b, Out out, Goal g, Nav.Style s) {
         if (!s.flee && !s.underground && b.tick % 10 == 0 && b.wayBack(g)) { b.push(new WayBack(b), "back up the way I came"); return Nav.State.MOVING; }
+        if (!s.flee && !s.underground && b.tick % 20 == 0) {
+            double[] t = g instanceof Goal.Column c ? new double[] {c.gx() + 0.5, c.gz() + 0.5} : g instanceof Goal.Near n ? new double[] {n.gx() + 0.5, n.gz() + 0.5} : null;
+            if (t != null && Sail.worth(b, t[0], t[1])) { b.nav.stop(); b.push(new Sail(b, t[0], t[1], null).within(420), "that is a long way over water"); return Nav.State.MOVING; }
+        }
         b.nav.go(g, s);
         return b.nav.tick(out);
     }
@@ -332,7 +336,7 @@ public final class Tasks {
         private boolean up;
         /** For things that only live under the sky. */
         Explore outside() { outside = true; return this; }
-        private boolean outside; private int strides;
+        private boolean outside; private int strides, seaLegs;
         /** Only into caves, for ore. Gives up at once when none is known. */
         Explore caves() { caves = true; return this; }
         private boolean caves, peered, mapped, toMap;
@@ -457,6 +461,19 @@ public final class Tasks {
                     l.sort(Comparator.comparingDouble(s -> -v.get(s)));
                 }
                 spot = l.get(0);
+                if (!caves && b.me.openSky() && seaLegs < 3) {
+                    // nothing but sea: not from wave to wave, a good stretch straight on by boat until there is land or what I am after
+                    double an = Math.toRadians(heading), sx = b.me.x() - Math.sin(an) * 170, sz = b.me.z() + Math.cos(an) * 170;
+                    if (Sail.worth(b, sx, sz)) {
+                        seaLegs++; spot = null; looks = 2; leg++;
+                        b.push(new Sail(b, sx, sz, () -> {
+                            if (stopOn != null) for (long p : b.freshSeen) if (stopOn.test(b.mem.info(P.x(p), P.y(p), P.z(p)))) return true;
+                            if (stopSee != null) for (Sighting q : b.vision.sightings.values()) if (stopSee.test(q)) return true;
+                            return false;
+                        }).within(420), "looking further out on the sea");
+                        return R.RUN;
+                    }
+                }
                 b.pick(spot.x(), spot.z());
                 lx = b.me.x(); lz = b.me.z();
                 b.nav.stop();
@@ -1232,6 +1249,20 @@ public final class Tasks {
                 if (!same && !t.equals(targets)) { targets = t; b.nav.stop(); }
             }
             if (targets.isEmpty() && !tree.isEmpty()) { tree.clear(); return R.RUN; } // the rest of it is out of reach for good
+            if (!inTree() && b.me.onGround() && !b.me.inWater() && (targets.isEmpty() || P.dist(targets.get(0), b.me.x(), b.me.y(), b.me.z()) > 4)) {
+                // what I am standing on is some of it too: one step off it, and then it is in reach like any other
+                long u = P.pack(P.floor(b.me.x()), b.me.footY() - 1, P.floor(b.me.z()));
+                if (want.block.test(b.mem.info(P.x(u), P.y(u), P.z(u))) && b.avoid.getOrDefault(u, 0L) <= b.tick && fine(u)) {
+                    if (u != asideFor) { asideFor = u; asides = 0; b.nav.stop(); }
+                    if (asides++ < 120) {
+                        Nav.State s = walk(b, out, new Goal.Away(new double[][] {{P.x(u) + 0.5, P.z(u) + 0.5}}, 1.1), new Nav.Style().dig(true));
+                        if (s == Nav.State.FAILED) asides = 120;
+                        if (s != Nav.State.MOVING) b.nav.stop();
+                        return R.RUN;
+                    }
+                    skip(u); b.nav.stop();
+                }
+            }
             if (targets.isEmpty() && haul > 0) return R.RUN;
             if (targets.isEmpty()) return search(out);
             if (stone && !wentDown && n - g > 6 && b.me.openSky() && b.mineNear(70) && P.dist(targets.get(0), b.me.x(), b.me.y(), b.me.z()) > 6) {
@@ -1313,7 +1344,10 @@ public final class Tasks {
         private boolean greens;
         private boolean green() { if (b.tick - greenAt > 20) { greenAt = b.tick; greens = b.green() && b.me.openSky(); } return greens; }
         private void skip(long p) { b.avoid.put(p, b.tick + 3600); }
-        private boolean ok(long p) {
+        private boolean ok(long p) { return fine(p) && !underMe(p); }
+        private boolean underMe(long p) { return P.floor(b.me.x()) == P.x(p) && P.floor(b.me.z()) == P.z(p) && P.y(p) == b.me.footY() - 1; }
+        private int asides; private long asideFor = Long.MIN_VALUE;
+        private boolean fine(long p) {
             int x = P.x(p), y = P.y(p), z = P.z(p);
             if (b.shut(p) || !want.crop && b.kept(p)) return false;
             // down in the mine a piece up on the hill, or half a map away, is no reason to leave
@@ -1334,7 +1368,7 @@ public final class Tasks {
             if (b.threats.waters() && b.mem.info(x, y, z).height > 0) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (PathSearch.wet(b.mem.info(x + dx, y, z + dz)) || PathSearch.wet(b.mem.info(x + dx, y + 1, z + dz))) return false;
             // breaking it must not let lava out, and never dig the block we stand on
             if (!want.crop) for (int[] d : Avatar.FACE) if (b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA)) return false;
-            return !(P.floor(b.me.x()) == x && P.floor(b.me.z()) == z && y == b.me.footY() - 1);
+            return true;
         }
         static boolean deepWater(Brain b, int x, int y, int z) { String l = b.mem.info(x, y, z).prop("level"); return (l.isEmpty() || l.equals("0")) && PathSearch.wet(b.mem.info(x, y, z)) && PathSearch.wet(b.mem.info(x, y - 1, z)) && (PathSearch.wet(b.mem.info(x, y - 2, z)) || PathSearch.wet(b.mem.info(x, y + 1, z))); }
         /** Under water, with no air to be had close by: not worth drowning for. */

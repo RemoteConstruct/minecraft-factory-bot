@@ -68,6 +68,7 @@ final class Body implements Avatar {
     public boolean sleeping() { return pl().isSleeping(); }
     public boolean usingItem() { return pl().isUsingItem(); }
     public boolean riding() { return pl().isPassenger(); }
+    @Override public float boatYaw() { var v = pl().getVehicle(); return v == null ? yaw() : v.getYRot(); }
     public float charge() { return pl().getAttackStrengthScale(0f); }
     public double reach() { return pl().blockInteractionRange(); }
     public int selected() { return pl().getInventory().selected; }

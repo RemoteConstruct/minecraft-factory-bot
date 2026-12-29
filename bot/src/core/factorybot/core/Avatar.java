@@ -21,6 +21,8 @@ public interface Avatar {
     default float saturation() { return 5; }
     int food(); int air(); int maxAir(); int armor();
     boolean dead(); boolean sleeping(); boolean usingItem(); boolean riding();
+    /** Which way the boat points that I sit in. */
+    default float boatYaw() { return yaw(); }
     /** Attack cooldown 0..1. */
     float charge();
     double reach();

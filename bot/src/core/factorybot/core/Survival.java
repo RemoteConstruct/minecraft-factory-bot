@@ -69,6 +69,7 @@ public final class Survival {
     }
     private boolean act(Out out) {
         Avatar a = b.me;
+        if (a.riding() && b.hasTask("sail")) return false; // out on the water there is only the way on
         if (a.inLava()) return hazard(out, "getting out of lava", true);
         if (!b.tasks().isEmpty() && b.tasks().get(0) instanceof Rise r && r.opening() && a.air() > 0) return false; // the way to air is the block over my head
         if (breathless()) return air(out); // before anything else

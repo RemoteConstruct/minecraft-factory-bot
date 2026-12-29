@@ -148,6 +148,8 @@ final class Sim implements WorldEye, Avatar {
             Sighting s = new Sighting();
             double[] was = m.old(game); s.id = m.id; s.type = m.type; s.x = was[1]; s.y = was[2]; s.z = was[3]; s.health = m.hp; s.moving = true;
             s.item = !m.item.isEmpty(); s.detail = m.item;
+            if (m == ride) continue;
+            if (m.type.equals("minecraft:boat")) { s.width = 1.375; s.height = 0.56; }
             if (s.item) { s.width = 0.25; s.height = 0.25; }
             if (s.type.equals("corpse:corpse")) { s.tame = true; s.height = 0.5; }
             s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider)") || m.type.startsWith("mod:");
@@ -171,7 +173,7 @@ final class Sim implements WorldEye, Avatar {
     public boolean onFire() { return false; } public boolean bumped() { return bump; } public boolean climbing() { return in(P.floor(x), P.floor(y), P.floor(z)).is(Cells.CLIMB); }
     public float health() { return health; } public float maxHealth() { return 20; }
     public int food() { return food; } public int air() { return air; } public int maxAir() { return 300; } public int armor() { if (!rich) return armor; int n = armor; for (int i = 36; i < 40 && i < inv.length; i++) { String d = inv[i].id; int v = d.endsWith("chestplate") ? 6 : d.endsWith("leggings") ? 5 : d.endsWith("helmet") || d.endsWith("boots") ? 2 : 0; n += v; } return n; }
-    public boolean dead() { return dead; } public boolean sleeping() { return sleeping; } public boolean usingItem() { return using; } public boolean riding() { return false; }
+    public boolean dead() { return dead; } public boolean sleeping() { return sleeping; } public boolean usingItem() { return using; } public boolean riding() { return ride != null; } public float boatYaw() { return ride == null ? yaw : (float) rideYaw; }
     public float charge() { double as = Math.min(4, inv[sel].empty() ? 4 : inv[sel].attackSpeed); return (float) Math.min(1, charge / (20 / as)); }
     public double reach() { return 4.5; }
     public int selected() { return sel; }
@@ -240,8 +242,8 @@ final class Sim implements WorldEye, Avatar {
             r[0] = new Cross(true, a, b, c, (int) h[1], 0); bt[0] = h[0];
             return false;
         });
-        for (Mob m : mobs) if (m.item.isEmpty()) {
-            double[] h = hitBox(m.x - 0.3, m.y, m.z - 0.3, m.x + 0.3, m.y + (m.type.contains("cow") || loot.containsKey(m.type) ? 1.4 : 1.8), m.z + 0.3, x, eyeY(), z, d[0], d[1], d[2]);
+        for (Mob m : mobs) if (m.item.isEmpty() && m != ride) {
+            double[] h = m.type.equals("minecraft:boat") ? hitBox(m.x - 0.69, m.y, m.z - 0.69, m.x + 0.69, m.y + 0.56, m.z + 0.69, x, eyeY(), z, d[0], d[1], d[2]) : hitBox(m.x - 0.3, m.y, m.z - 0.3, m.x + 0.3, m.y + (m.type.contains("cow") || loot.containsKey(m.type) ? 1.4 : 1.8), m.z + 0.3, x, eyeY(), z, d[0], d[1], d[2]);
             if (h != null && h[0] < Math.min(3, bt[0])) { bt[0] = h[0]; r[0] = new Cross(false, 0, 0, 0, 0, m.id); }
         }
         return r[0];
@@ -439,7 +441,7 @@ final class Sim implements WorldEye, Avatar {
             double as = charge();
             m.hp -= (inv[sel].empty() ? 1 : inv[sel].attack) * (0.2 + as * as * 0.8) * (as > 0.9 && !ground && vy < 0 && !sprint && !inWater() ? 1.5 : 1); m.hurt = 10; charge = 0;
             double l = Math.hypot(m.x - x, m.z - z); m.kx = (m.x - x) / l * 0.4; m.kz = (m.z - z) / l * 0.4;
-            if (m.hp <= 0 && loot.containsKey(m.type)) { m.dead = true; for (String lo : loot.get(m.type)) drop(P.floor(m.x), P.floor(m.y), P.floor(m.z), lo, 2); } else if (m.hp <= 0) { m.dead = true; if (m.type.contains("cow")) drop(P.floor(m.x), P.floor(m.y), P.floor(m.z), "minecraft:beef", 2); }
+            if (m.hp <= 0 && m.type.equals("minecraft:boat")) { m.dead = true; drop(P.floor(m.x), P.floor(m.y) + 1, P.floor(m.z), "minecraft:oak_boat", 1); } else if (m.hp <= 0 && loot.containsKey(m.type)) { m.dead = true; for (String lo : loot.get(m.type)) drop(P.floor(m.x), P.floor(m.y), P.floor(m.z), lo, 2); } else if (m.hp <= 0) { m.dead = true; if (m.type.contains("cow")) drop(P.floor(m.x), P.floor(m.y), P.floor(m.z), "minecraft:beef", 2); }
         }
         if (out.attackHold && c != null && c.block() && !unbreakable.test(P.pack(c.x(), c.y(), c.z()))) {
             long p = P.pack(c.x(), c.y(), c.z());
@@ -485,6 +487,13 @@ final class Sim implements WorldEye, Avatar {
         if (using) { if (++useT >= 32) { useT = 0; food = Math.min(20, food + inv[sel].nutrition); inv[sel] = with(inv[sel], inv[sel].count - 1); } } else useT = 0;
         if (food >= 18 && health < 20 && game % 60 == 0) health = Math.min(20, health + 1);
         if (line > 0) { if (!inv[sel].id.equals("minecraft:fishing_rod")) line = 0; else if (line == 1 && ++lineT > 12) { line = 2; lineT = 0; lineBite = 80 + shots.nextInt(300); } else if (line == 2 && ++lineT > lineBite) { line = 3; lineT = 0; } else if (line == 3 && ++lineT > 30) { line = 2; lineT = 0; } }
+        if (out.useTap && ride == null && c != null && !c.block()) for (Mob m : mobs) if (m.id == c.entity() && m.type.equals("minecraft:boat")) { ride = m; rideYaw = yaw; rideTurn = rideX = rideZ = 0; return; }
+        if (out.useTap && inv[sel].id.endsWith("_boat")) {
+            double[] d = Vision.dir(yaw, pitch); double[] at = {Double.NaN, 0, 0};
+            VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 4.5, (a, b, q, t) -> { if (get(a, b, q) == WATER || in(a, b, q).height > 0) { at[0] = x + d[0] * t; at[1] = get(a, b, q) == WATER ? b + 0.5 : b + 1; at[2] = z + d[2] * t; return false; } return true; });
+            if (!Double.isNaN(at[0]) && floatable(at[0], at[1], at[2])) { mob("minecraft:boat", at[0], at[1], at[2]).hp = 5; inv[sel] = with(inv[sel], inv[sel].count - 1); boats++; }
+            return;
+        }
         if (out.useTap && inv[sel].id.equals("minecraft:fishing_rod")) {
             if (line > 0) { if (line == 3) { add(item("minecraft:cod", 1)); caught++; } line = 0; }
             else { double[] d = Vision.dir(yaw, pitch); boolean[] hit = {false}; VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 9, (a, b, q, t) -> { if (get(a, b, q) == WATER) { hit[0] = true; return false; } return in(a, b, q).height <= 0; }); line = 1; lineT = hit[0] ? 0 : -9999; }
@@ -558,6 +567,21 @@ final class Sim implements WorldEye, Avatar {
     java.util.function.IntSupplier drain = () -> 0;
     public int level(int x, int y, int z) { return in(x, y, z).id.equals("create:item_drain") ? drain.getAsInt() : -1; }
     /** Water that runs: out of a source into every opened cell, down first, then up to seven to the side. It dries up when it is cut off. */
+    Mob ride; double rideYaw, rideTurn, rideX, rideZ, sailed; int boats;
+    private boolean floatable(double a, double b, double c) { for (double i : new double[] {-0.68, 0, 0.68}) for (double k : new double[] {-0.68, 0, 0.68}) if (top(P.floor(a + i), P.floor(b + 0.3), P.floor(c + k)) > 0) return false; return true; }
+    private void sail() {
+        if (out.sneak) { Mob m = ride; ride = null; x = m.x; z = m.z; y = m.y + 0.6; vx = vz = vy = 0; for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int h = 1; h >= 0; h--) if (top(P.floor(m.x + d[0] * 1.4), P.floor(m.y) + h - 1, P.floor(m.z + d[1] * 1.4)) > 0.9 && free(m.x + d[0] * 1.4, P.floor(m.y) + h, m.z + d[1] * 1.4)) { x = m.x + d[0] * 1.4; z = m.z + d[1] * 1.4; y = P.floor(m.y) + h; return; } return; }
+        double f = 0;
+        if (out.left) rideTurn -= 1; if (out.right) rideTurn += 1;
+        if (out.right != out.left && !out.fwd && !out.back) f += 0.005;
+        rideYaw += rideTurn; rideTurn *= 0.9; if (out.fwd) f += 0.04; if (out.back) f -= 0.005;
+        rideX = rideX * 0.9 - Math.sin(Math.toRadians(rideYaw)) * f; rideZ = rideZ * 0.9 + Math.cos(Math.toRadians(rideYaw)) * f;
+        double ox = ride.x, oz = ride.z;
+        if (floatable(ride.x + rideX, ride.y, ride.z)) ride.x += rideX; else rideX = 0;
+        if (floatable(ride.x, ride.y, ride.z + rideZ)) ride.z += rideZ; else rideZ = 0;
+        sailed += Math.hypot(ride.x - ox, ride.z - oz);
+        x = ride.x; z = ride.z; y = ride.y + 0.1; ground = false; fall = 0; vy = 0;
+    }
     boolean flows; final Map<Long, Integer> wet = new HashMap<>(); final int[] FLOW = new int[9];
     int depth(int a, int b, int c) { int k = get(a, b, c); if (k == WATER) return 0; Integer l = wet.get(P.pack(a, b, c)); return l == null || k != FLOW[l] ? 99 : l; }
     void flow() {
@@ -603,6 +627,7 @@ final class Sim implements WorldEye, Avatar {
     }
     void move() {
         if (sleeping) return;
+        if (ride != null) { sail(); return; }
         sneak = out.sneak; boolean water = inWater() || inLava();
         double f = (out.fwd ? 1 : 0) - (out.back ? 1 : 0), s = (out.left ? 1 : 0) - (out.right ? 1 : 0);
         sprint = out.sprint && f > 0 && food > 6 && !sneak;
@@ -665,6 +690,7 @@ final class Sim implements WorldEye, Avatar {
                 continue;
             }
             m.hurt--; m.cd--;
+            if (m.type.equals("minecraft:boat")) continue;
             double dx = x - m.x, dz = z - m.z, l = Math.max(0.01, Math.hypot(dx, dz)), sp = 0;
             if (m.type.contains("slime")) { sp = m.age++ % 40 < 12 && l > 0.8 ? 0.16 : 0; if (l < 1.2 && m.cd <= 0) { hurt(2, m.id); m.cd = 20; } } else if (m.type.contains("zombie") || m.type.contains("husk") || m.type.contains("spider") && (dayTime() > 13000 && dayTime() < 23000 || m.hp < 16) || m.type.contains("drowned") || m.type.startsWith("mod:")) { sp = l < (m.type.contains("spider") ? 16 : 24) && l > 0.9 ? m.type.contains("spider") ? 0.15 : 0.115 : 0; if (l < 1.5 && Math.abs(y - m.y) < 2 && m.cd <= 0 && sees(m)) { hurt(m.type.startsWith("mod:") ? 9 : 3, m.id); m.cd = 20; } }
             else if (m.type.contains("skeleton")) {
