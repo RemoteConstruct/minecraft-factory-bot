@@ -123,9 +123,16 @@ public final class Gate {
         }
     }
     /** My old outfits lie near the portal over there. With nothing on me there is nothing to lose: in, take them, dress, and only stay when well dressed. */
+    /** No shield on the arm or in the bag, and the makings of one at hand. */
+    static boolean noShield(Brain b) {
+        if (b.threats.shielded() || b.bag.count("minecraft:shield") > 0 || b.recipes == null) return false;
+        Map<String, Integer> my = b.atHand(); int wood = 0, iron = my.getOrDefault("minecraft:iron_ingot", 0) + my.getOrDefault("minecraft:iron_nugget", 0) / 9;
+        for (var e : my.entrySet()) wood += Names.isLog(e.getKey()) ? 4 * e.getValue() : e.getKey().endsWith("_planks") ? e.getValue() : 0;
+        return my.getOrDefault("minecraft:shield", 0) > 0 || iron > 0 && wood >= 6;
+    }
     static final class Raid extends Task {
         private int phase, went;
-        private boolean ready, hard, fed; private int kit;
+        private boolean ready, hard, fed, guarded; private int kit;
         Raid(Brain b) { super(b, "raid"); note = "my things on the other side"; }
         /** Take along what lies in the chests at the door; and where it was lava or a fight, blocks to build with and something to hit with, come what may. */
         Raid ready(boolean hard) { ready = true; this.hard = hard; return this; }
@@ -149,6 +156,8 @@ public final class Gate {
             // it does not heal over there without something to eat
             if (kit == 3 && !fed) { fed = true; Map<String, Integer> my = b.atHand(); if (b.bag.count(i -> i.nutrition > 0) < 3 && my.getOrDefault("minecraft:wheat", 0) + 9 * my.getOrDefault("minecraft:hay_block", 0) >= 6 && b.recipes != null) { b.push(Work.obtain(b, "minecraft:bread", Math.min(6, (my.getOrDefault("minecraft:wheat", 0) + 9 * my.getOrDefault("minecraft:hay_block", 0)) / 3)).within(240), "food for over there"); return true; } }
             if (kit == 3) { kit = 4; if (hard && b.bag.weapon().empty() && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_sword", 1).within(200), "not there with bare hands"); return true; } }
+            // most of what kills over there throws or shoots, and one ingot and a few planks stop that
+            if (kit == 4 && !guarded) { guarded = true; if (noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield against what they throw"); return true; } if (b.bag.count("minecraft:shield") > 0) { Task w = Work.wear(b, true); if (w != null) { b.push(w, "putting it on"); return true; } } }
             if (kit == 4) { kit = 5; if (b.bag.countBuilding() < (hard ? 32 : 12)) { b.push(new Tasks.Gather(b, "minecraft:cobblestone", hard ? 32 : 12).within(240), "blocks to build with over there"); return true; } }
             return false;
         }
@@ -234,10 +243,11 @@ public final class Gate {
             }
             if (tries > 4) return fail("I cannot get through the portal");
             if (!bare && to.equals("minecraft:the_nether") && b.plan.on && b.plan.finished.contains("armor") && b.me.armor() < 10) return fail("not into the Nether without armour, iron first");
-            if (!bare && kit < 3 && to.equals("minecraft:the_nether") && b.plan.on && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 150) {
+            if (!bare && kit < 4 && to.equals("minecraft:the_nether") && b.plan.on && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 150) {
                 // over there grows no wood: a pickaxe that lasts, and what the next one is made of
                 int k = kit++, life = 0; for (ItemView i : b.me.bag()) if (i.kind.equals("pickaxe") && !i.cheap() && !i.spent()) life += i.left();
                 if (k == 0 && life < 160) { b.push(Work.obtain(b, "minecraft:iron_pickaxe", b.bag.count("minecraft:iron_pickaxe") + 1).within(500), "a good pickaxe for the other side"); return R.RUN; }
+                if (k == 3 && noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield for the other side"); return R.RUN; }
                 if (k == 1 && b.bag.count("minecraft:stick") < 8) { b.push(Work.obtain(b, "minecraft:stick", 12).within(300), "handles for over there"); return R.RUN; }
                 if (k == 2 && b.bag.count("minecraft:crafting_table") == 0) { b.push(Work.obtain(b, "minecraft:crafting_table", 1).within(300), "a table for over there"); return R.RUN; }
             }

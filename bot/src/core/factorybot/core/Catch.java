@@ -9,10 +9,10 @@ import java.util.*;
 public final class Catch extends Task {
     private static final String EMPTY = "create:empty_blaze_burner", FULL = "create:blaze_burner";
     private final int n, had;
-    private int tries, legs, taps, lairs;
+    private int tries, legs, taps, lairs, ups;
     private long spawner = Long.MIN_VALUE, next, brave;
     private boolean there;
-    private final List<double[]> seen = new ArrayList<>();
+    private final List<double[]> seen = b.fortSeen;
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
     public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
     public void pause() { there = false; fresh = null; }
@@ -60,11 +60,26 @@ public final class Catch extends Task {
                     Nav.State s = Tasks.walk(b, out, fresh, Tasks.travel(b).dig(false).place(false));
                     if (s == Nav.State.MOVING) return R.RUN;
                     b.nav.stop(); fresh = null;
-                    if (s == Nav.State.ARRIVED) { if (++legs > 45) return fail("I found no blaze spawner"); b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 1), "a look round the fortress"); return R.RUN; }
+                    if (s == Nav.State.ARRIVED) { if (++legs > 45) { seen.clear(); return fail("I found no blaze spawner"); }; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 1), "a look round the fortress"); return R.RUN; }
                     blind = true;
                 }
                 blind = false;
-                if (++legs > 45) return fail("I found no blaze spawner");
+                // all of this level walked: a fortress has more than one, and what hangs over my head does not show from down here
+                if (ups < 4) {
+                    ups++;
+                    double[] ud = {1e9}; long[] u = {Long.MIN_VALUE};
+                    b.scanNear(Catch::fort, 300, (p, d) -> {
+                        int px = P.x(p), py = P.y(p), pz = P.z(p);
+                        if (py + 1 < a.y() + 4 || d >= ud[0] || b.avoid.getOrDefault(p, 0L) > b.tick || !b.mem.info(px, py, pz).is(Cells.FULL) || !b.mem.known(px, py + 1, pz) || b.mem.info(px, py + 1, pz).height > 0 || b.mem.info(px, py + 2, pz).height > 0) return;
+                        for (double[] q : seen) if (Math.hypot(q[0] - px, q[2] - pz) < 13 && Math.abs(q[1] - py) < 7) return;
+                        ud[0] = d; u[0] = p;
+                    });
+                    int ux = u[0] == Long.MIN_VALUE ? P.floor(a.x()) : P.x(u[0]), uy = u[0] == Long.MIN_VALUE ? a.footY() + 11 : P.y(u[0]) + 1, uz = u[0] == Long.MIN_VALUE ? P.floor(a.z()) : P.z(u[0]);
+                    if (u[0] != Long.MIN_VALUE) b.avoid.put(u[0], b.tick + 6000);
+                    b.log("fortress: this level is used up, on up to " + ux + " " + uy + " " + uz);
+                    b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 4), "what is up here"); b.push(new Tasks.Goto(b, ux, uy, uz, 3).within(150), "the level above"); return R.RUN;
+                }
+                if (++legs > 45) { seen.clear(); return fail("I found no blaze spawner"); };
                 // the dark brick of a fortress is a good reason to go that way
                 double[] fd = {1e9}; long[] f = {Long.MIN_VALUE};
                 // corridor by corridor: the nearest floor of it that lies away from every spot I have stood on, so that it goes on and not round and round

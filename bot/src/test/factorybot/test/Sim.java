@@ -152,7 +152,7 @@ final class Sim implements WorldEye, Avatar {
             if (m.type.equals("minecraft:boat")) { s.width = 1.375; s.height = 0.56; }
             if (s.item) { s.width = 0.25; s.height = 0.25; }
             if (s.type.equals("corpse:corpse")) { s.tame = true; s.height = 0.5; }
-            s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider)") || m.type.startsWith("mod:");
+            s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider|blaze)") || m.type.startsWith("mod:");
             s.animal = m.type.equals("minecraft:cow") || loot.containsKey(m.type) && !m.type.contains("creeper") && !m.type.contains("spider");
             if (s.animal) { s.height = 1.4; s.width = 0.9; }
             s.swelling = was[4] > 0; try { Sighting.class.getField("drawing").setBoolean(s, m.draw); } catch (ReflectiveOperationException e) { /* older core */ }
@@ -488,6 +488,7 @@ final class Sim implements WorldEye, Avatar {
         if (using) { if (++useT >= 32) { useT = 0; food = Math.min(20, food + inv[sel].nutrition); inv[sel] = with(inv[sel], inv[sel].count - 1); } } else useT = 0;
         if (food >= 18 && health < 20 && game % 60 == 0) health = Math.min(20, health + 1);
         if (line > 0) { if (!inv[sel].id.equals("minecraft:fishing_rod")) line = 0; else if (line == 1 && ++lineT > 12) { line = 2; lineT = 0; lineBite = 80 + shots.nextInt(300); } else if (line == 2 && ++lineT > lineBite) { line = 3; lineT = 0; } else if (line == 3 && ++lineT > 30) { line = 2; lineT = 0; } }
+        if (out.useTap && c != null && !c.block() && inv[sel].id.equals("create:empty_blaze_burner")) for (Mob m : mobs) if (m.id == c.entity() && m.type.equals("minecraft:blaze") && !m.dead) { inv[sel] = with(inv[sel], inv[sel].count - 1); give("create:blaze_burner", 1); m.dead = true; m.hp = 0; return; }
         if (out.useTap && ride == null && c != null && !c.block()) for (Mob m : mobs) if (m.id == c.entity() && m.type.equals("minecraft:boat")) { ride = m; rideYaw = yaw; rideTurn = rideX = rideZ = 0; return; }
         if (out.useTap && inv[sel].id.endsWith("_boat")) {
             double[] d = Vision.dir(yaw, pitch); double[] at = {Double.NaN, 0, 0};

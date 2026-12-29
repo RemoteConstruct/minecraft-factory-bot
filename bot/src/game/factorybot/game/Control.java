@@ -33,6 +33,7 @@ final class Control {
         s.execute(() -> s.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOINSOMNIA).set(on, s));
         return "Phantoms are " + (on ? "on" : "off") + " in this world.";
     }
+    void hold(Minecraft mc) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } }
     /** Puts the player's own setting back. */
     void release(Minecraft mc) { if (hold) { hold = false; mc.options.pauseOnLostFocus = was; } }
     private void leave(Minecraft mc) {

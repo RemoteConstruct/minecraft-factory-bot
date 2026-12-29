@@ -76,6 +76,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (closed) return;
         closed = true;
         for (Object h : hooks) NeoForge.EVENT_BUS.unregister(h);
+        if (brain != null && !worldKey.isEmpty() && brain.run == Brain.Run.RUNNING && brain.plan.on) { System.setProperty("factorybot.carry", speed.wanted() + " " + control.holding()); if (mc.hasSingleplayerServer() && !body.dead()) { body.release(); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); } }
         try { restoreGrab(); left(); lastRan = 0; focus(false); if (mc != null) control.release(mc); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
         try { if (link != null) link.close(); if (brain != null && brain.oracle != null) brain.oracle.close(); pool.shutdown(); io.shutdown(); io.awaitTermination(3, TimeUnit.SECONDS); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
     }
@@ -232,6 +233,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (!key.equals(worldKey)) { body.release(); brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
         loadBook();
         watchModules();
+        carryOn();
         if (mc.isPaused()) {
             // an order from the link folder ends the pause: nobody is playing while that screen is up
             letGo();
@@ -270,6 +272,16 @@ public final class FactoryBot implements factorybot.shell.Live {
         tickMs = tickMs * 0.95 + (System.nanoTime() - t0) / 1e6 * 0.05;
     }
     private long respawnAt;
+    /** A build that was put in while the old one was at work goes on in the same breath. */
+    private void carryOn() {
+        String c = System.getProperty("factorybot.carry", ""); if (c.isEmpty() || brain.recipes == null && brain.recipesLoading) return; // the world stands still until I know my recipes again
+        System.clearProperty("factorybot.carry");
+        String[] q = c.split(" "); loadPlan();
+        if (q[1].equals("true")) control.hold(mc);
+        LOG.info("[bot] going on where the old build stopped: {} {}", speed.set(mc, q[0]), brain.carryOn());
+        ignoreInputUntil = System.currentTimeMillis() + 400;
+        if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
+    }
     /** The player died: say why, and if the bot was playing press respawn after a moment, as a person would. */
     private void dead() {
         boolean ours = brain.run == Brain.Run.RUNNING;

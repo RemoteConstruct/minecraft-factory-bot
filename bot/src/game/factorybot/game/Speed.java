@@ -36,6 +36,7 @@ final class Speed {
         factor = f;
         server.execute(() -> server.tickRateManager().setTickRate(NORMAL * f));
     }
+    float wanted() { return want; }
     void reset() { factor = 1; want = 1; picture(Minecraft.getInstance()); }
 
     private boolean light;

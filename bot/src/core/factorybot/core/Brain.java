@@ -613,6 +613,8 @@ public final class Brain {
             if (was == null || d < was || !portals.containsKey(k)) { lair.put(k, d); portals.put(k, P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()))); log("they live here: " + Names.path(s.type) + " " + Math.round(d) + " blocks off"); }
         }
     }
+    /** Where I stood in the fortress already: the next search goes on from there. */
+    final List<double[]> fortSeen = new ArrayList<>();
     private final Map<String, Double> lair = new HashMap<>();
     long lair(String kind) { return portals.getOrDefault("lair " + kind, Long.MIN_VALUE); }
     private void herds() {
@@ -1077,6 +1079,8 @@ public final class Brain {
 
     private PlanRun planRun() { for (Task t : stack) if (t instanceof PlanRun p) return p; return null; }
     /** /bot plan start, status, pause, skip, next, castle, reset. */
+    /** For a new build put in while the old one was at work. */
+    public String carryOn() { return plan("start", null); }
     private String plan(String what, String id) {
         PlanRun r = planRun();
         switch (what) {
