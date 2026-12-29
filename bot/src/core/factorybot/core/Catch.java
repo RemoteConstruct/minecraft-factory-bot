@@ -9,19 +9,20 @@ import java.util.*;
 public final class Catch extends Task {
     private static final String EMPTY = "create:empty_blaze_burner", FULL = "create:blaze_burner";
     private final int n, had;
-    private int tries, legs, taps, lairs, ups;
+    private int tries, legs, taps, lairs, ups; private boolean looked;
     private long spawner = Long.MIN_VALUE, next, brave;
     private boolean there;
     private final List<double[]> seen = b.fortSeen;
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
     public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
     public void pause() { there = false; fresh = null; }
-    private boolean blind; private Fresh fresh;
+    private Nav.Style eyes() { Nav.Style s = Tasks.travel(b).dig(false).place(false); s.curious = true; return s; }
+    private boolean blind; private Fresh fresh; private Goal.Column prey; private final Map<Integer, Integer> chased = new HashMap<>();
     /** Any floor of the fortress away from where I have been, the closest on foot. */
     private record Fresh(Remembered w, List<double[]> seen) implements Goal {
         public double h(int x, int y, int z) { return 0; }
         private double off(int x, int y, int z) { double m = 13; for (double[] q : seen) if (Math.abs(q[1] - y) < 7) m = Math.min(m, Math.hypot(q[0] - x, q[2] - z)); return m; }
-        public boolean done(int x, int y, int z) { return fort(w.info(x, y - 1, z)) && w.known(x, y, z) && off(x, y, z) >= 4; }
+        public boolean done(int x, int y, int z) { return fort(w.info(x, y - 1, z)) && w.known(x, y, z) && off(x, y, z) >= 6; }
         /** A few steps on is worth it at a corner, a whole new stretch is worth a longer walk. */
         public double extra(int x, int y, int z) { return (13 - off(x, y, z)) * 12; }
         public boolean soft() { return true; }
@@ -37,6 +38,8 @@ public final class Catch extends Task {
         if (b.bag.count(EMPTY) == 0) return got > 0 ? done("caught " + got + " blazes") : fail("I have no empty blaze burner");
         if (tries > 6) return fail("I cannot get to a blaze spawner");
         Avatar a = b.me;
+        // every spot I walk over counts as seen, not only where I stopped
+        if (b.tick % 5 == 0 && a.onGround()) { boolean n = true; for (int i = seen.size() - 1; i >= 0 && n; i--) { double[] q = seen.get(i); if (Math.hypot(q[0] - a.x(), q[2] - a.z()) < 3 && Math.abs(q[1] - a.y()) < 3) n = false; } if (n) { seen.add(new double[] {a.x(), a.y(), a.z()}); if (seen.size() > 900) seen.remove(0); } }
         // one floating right in front of us
         for (Sighting s : b.vision.sightings.values()) {
             if (s.item || !Names.path(s.type).equals("blaze") || s.dist(a.x(), a.eyeY(), a.z()) > 3.4 || b.tick - s.seenTick > 10) continue;
@@ -46,6 +49,19 @@ public final class Catch extends Task {
             if (c != null && !c.block() && c.entity() == s.id && b.tick > next) { out.useTap = true; next = b.tick + 8; }
             return R.RUN;
         }
+        // one further off: that is what I came for, so after it, with the burner in the hand
+        if (b.threats.nearest() > 2 || b.me.health() > 8) {
+            Sighting q = null; double qd = 22;
+            for (Sighting s : b.vision.sightings.values()) if (!s.item && !s.heard && Names.path(s.type).equals("blaze") && b.tick - s.seenTick < 40 && chased.getOrDefault(s.id, 0) < 300 && Math.abs(s.y - a.y()) < 6 && s.dist(a.x(), a.y(), a.z()) < qd) { qd = s.dist(a.x(), a.y(), a.z()); q = s; }
+            if (q != null) {
+                chased.merge(q.id, 1, Integer::sum); b.threats.ignore("blaze", 40, 9);
+                b.bag.hold(i -> i.id.equals(EMPTY), i -> 0);
+                if (prey == null || Math.hypot(prey.gx() - q.x, prey.gz() - q.z) > 2.5) prey = new Goal.Column(P.floor(q.x), P.floor(q.z), 2);
+                Nav.State s = Tasks.walk(b, out, prey, Tasks.travel(b).dig(false));
+                if (s == Nav.State.FAILED) { chased.put(q.id, 999); b.nav.stop(); }
+                else { if (s == Nav.State.ARRIVED || qd < 5) { out.lookAt(a, q.x, q.y + 0.9, q.z); out.urgent = true; } fresh = null; return R.RUN; }
+            }
+        }
         if (spawner == Long.MIN_VALUE || !b.mem.info(P.x(spawner), P.y(spawner), P.z(spawner)).is(Cells.SPAWNER)) {
             spawner = Long.MIN_VALUE;
             double[] bd = {1e9};
@@ -53,15 +69,16 @@ public final class Catch extends Task {
             there = false; taps = 0;
             if (spawner == Long.MIN_VALUE) {
                 long l = b.lair("blaze");
-                if (l != Long.MIN_VALUE && lairs < 3 && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
+                if (l != Long.MIN_VALUE && lairs < 1 && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
                 // first whatever can simply be walked to, round the next corner and along the next bridge; a way through the rock only when that is used up
                 if (!blind) {
                     if (fresh == null) { seen.add(new double[] {a.x(), a.y(), a.z()}); fresh = new Fresh(b.mem.snapshot(), new ArrayList<>(seen)); b.nav.stop(); }
-                    Nav.State s = Tasks.walk(b, out, fresh, Tasks.travel(b).dig(false).place(false));
+                    Nav.State s = Tasks.walk(b, out, fresh, eyes());
                     if (s == Nav.State.MOVING) return R.RUN;
                     b.nav.stop(); fresh = null;
-                    if (s == Nav.State.ARRIVED) { if (++legs > 45) { seen.clear(); return fail("I found no blaze spawner"); }; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 1), "a look round the fortress"); return R.RUN; }
-                    blind = true;
+                    if (s == Nav.State.ARRIVED) { if (++legs > 90) { seen.clear(); return fail("I found no blaze spawner"); }; return R.RUN; }
+                    if (!looked) { looked = true; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 4), "a look round the fortress"); return R.RUN; }
+                    looked = false; blind = true;
                 }
                 blind = false;
                 // all of this level walked: a fortress has more than one, and what hangs over my head does not show from down here
@@ -79,7 +96,7 @@ public final class Catch extends Task {
                     b.log("fortress: this level is used up, on up to " + ux + " " + uy + " " + uz);
                     b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 4), "what is up here"); b.push(new Tasks.Goto(b, ux, uy, uz, 3).within(150), "the level above"); return R.RUN;
                 }
-                if (++legs > 45) { seen.clear(); return fail("I found no blaze spawner"); };
+                if (++legs > 90) { seen.clear(); return fail("I found no blaze spawner"); };
                 // the dark brick of a fortress is a good reason to go that way
                 double[] fd = {1e9}; long[] f = {Long.MIN_VALUE};
                 // corridor by corridor: the nearest floor of it that lies away from every spot I have stood on, so that it goes on and not round and round
