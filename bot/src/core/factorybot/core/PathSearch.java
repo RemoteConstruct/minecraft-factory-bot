@@ -438,7 +438,8 @@ public final class PathSearch {
         }
         if (o.place && (o.blocks > 0 || o.loose) && grounded && !swim && headRoom && here.height <= 0 && floor(x, y, z) >= 0 || cur != 0 && how[cur] != null && how[cur].kind == Kind.PILLAR && up2 < NO && o.place) {
             start(); digs.addAll(upDig); guessed = upGuess;
-            if (!theirs(x, z)) relax(x, y + 1, z, Kind.PILLAR, 28 + o.lift + up2);
+            // the Nether: whatever is over my head may be holding up lava. Up through rock on stairs, never straight
+            if (!theirs(x, z) && !(o.lavaSea && up2 > 0)) relax(x, y + 1, z, Kind.PILLAR, 28 + o.lift + up2);
         }
         // straight down only onto something known to be solid: people do not dig blind under their feet
         if (o.dig && under.height > 0 && w.info(x, y - 2, z).height >= 1 && w.info(x, y - 2, z).height <= 1.001f) {

@@ -328,7 +328,9 @@ public final class Survival {
         }
         if (a.menu() != null) { a.closeMenu(); return true; }
         lavaHole = i.is(Cells.LAVA); for (int[] d : Avatar.FACE) lavaHole |= b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA);
-        doing = i.is(Cells.LAVA) ? "shutting the lava out" : "shutting the water out";
+        // an empty bucket in the bag and somebody waits for lava: that shuts it just as well
+        if (lavaHole && b.hands.lavaWanted() && b.hands.scoopLava(out)) { doing = "taking that lava along"; return true; }
+        doing = lavaHole ? "shutting the lava out" : "shutting the water out";
         // not while I stand in the hole myself: a step back the way I came
         if (Math.abs(a.x() - x - 0.5) < 0.8 && Math.abs(a.z() - z - 0.5) < 0.8 && y - a.y() > -0.9 && y - a.y() < 1.8) {
             double dx = a.x() - x - 0.5, dz = a.z() - z - 0.5;

@@ -176,7 +176,7 @@ public final class Threats {
             lastFight = b.tick;
             if (Math.abs(sum - fightSum) > 0.4 && target.id == fighting && !(a.health() > fightHealth && target.health == fightTarget)) fightSince = b.tick;
             fighting = target.id; fightSum = sum; fightHealth = a.health(); fightTarget = target.health;
-            if (b.tick - fightSince > (veiled(target) ? 90 : 400)) {
+            if (b.tick - fightSince > (veiled(target) ? 90 : kind(target).range < 4 && Math.abs(target.y - a.y()) > 2.4 ? 60 : 400)) {
                 b.log("leaving " + target.type + " alone, neither of us can reach the other");
                 shunned.put(target.id, b.tick + 1200);
                 // the third time round: as good as a wall between us, and work goes on beside it

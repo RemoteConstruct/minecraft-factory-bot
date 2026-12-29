@@ -13,12 +13,17 @@ final class Stairs extends Task {
         this.dx = dx; this.dz = dz; this.bottom = bottom; this.most = most; this.stop = stop;
         note = "down to y " + bottom;
     }
+    private long was = Long.MIN_VALUE;
     private boolean cave, inCave;
     public void childDone(Task c, boolean good) { if (c instanceof IntoCave && good) inCave = true; }
     public void pause() { walk = -1; cellAt = Long.MIN_VALUE; }
     public R tick(Out out) {
         Avatar a = b.me;
         if (inCave) return done("into a cave");
+        // slept at home or ran from somebody in between: stairs are cut where they were begun and nowhere else
+        long now = P.pack(P.floor(a.x()), P.floor(a.y()), P.floor(a.z()));
+        if (was != Long.MIN_VALUE && P.dist(was, a.x(), a.y(), a.z()) > 7) return fail("I am somewhere else now");
+        was = now;
         if (stop != null && steps > 0) for (long p : b.freshSeen) if (stop.test(b.mem.info(P.x(p), P.y(p), P.z(p))) && P.dist(p, a.x(), a.y(), a.z()) < 10 && b.avoid.getOrDefault(p, 0L) <= b.tick && !b.shut(p)) return done("something to dig here");
         int[] f = Nav.feet(a, b.mem);
         int x = f[0], y = f[1], z = f[2];

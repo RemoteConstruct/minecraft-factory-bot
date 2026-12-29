@@ -1298,6 +1298,14 @@ public final class Tasks {
                 b.push(new WayBack(b, b.mine), "stone from the mine");
                 return R.RUN;
             }
+            // swimming under a trunk that is cut off too high: that does not get any better, all of it is left alone
+            if (want.tree && b.me.inWater() && !b.hands.gaining() && b.tick - gained > 500) {
+                gained = b.tick; int px = P.x(targets.get(0)), pz = P.z(targets.get(0));
+                for (var e : b.mem.notable.long2IntEntrySet()) if (want.block.test(b.mem.cells.info(e.getIntValue())) && Math.hypot(P.x(e.getLongKey()) - px, P.z(e.getLongKey()) - pz) < 4) b.avoid.put(e.getLongKey(), b.tick + 24000);
+                b.log("gather: that tree at " + px + " " + pz + " stands in the water and I do not reach it, another one");
+                tree.clear(); base = Long.MIN_VALUE; targets = List.of(); b.nav.stop();
+                return R.RUN;
+            }
             if (b.tick - gained > 1800) {
                 // two minutes of walking about and nothing to show for it
                 gained = b.tick;

@@ -1,5 +1,6 @@
 package factorybot.core;
 
+import java.util.*;
 import java.util.function.Predicate;
 
 /** Hand skills shared by tasks: mining, placing, eating, clicking on blocks. */
@@ -305,6 +306,30 @@ public final class Hands {
     /** Right click a block. True on the tick it is clicked. */
     private static final double[][] PAST = {{0.5, 0.92, 0.5}, {0.5, 0.5, 0.5}, {0.5, 0.75, 0.5}, {0.5, 0.2, 0.5}, {0.25, 0.9, 0.5}, {0.75, 0.9, 0.5}, {0.5, 0.9, 0.25}, {0.5, 0.9, 0.75}, {0.5, 0.05, 0.5}};
     private long pastAt = Long.MIN_VALUE, pastT; private int past;
+    boolean lavaWanted() { if (b.bag.count("minecraft:lava_bucket") > 0) return false; for (Task t : b.tasks()) if (t.name.equals("fill") && t.note.contains("lava") || t.name.equals("get") && t.note.contains("lava_bucket")) return true; return false; }
+    private static final double[] NEAR = {0.08, 0.5, 0.92};
+    private long scoopCool; private final Map<Long, Integer> scooped = new HashMap<>();
+    /** Lava in the wall or before my feet and an empty bucket in the bag: into it with that. True while busy with it. */
+    boolean scoopLava(Out out) {
+        Avatar a = b.me;
+        if (b.bag.count("minecraft:bucket") == 0 || a.menu() != null || a.inWater()) return false;
+        double ex = a.x(), ey = a.eyeY(), ez = a.z(), bd = Math.min(4.3, a.reach() - 0.1); long best = Long.MIN_VALUE; double[] at = null;
+        for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) for (int k = -4; k <= 4; k++) {
+            int x = P.floor(ex) + i, y = P.floor(ey) + j, z = P.floor(ez) + k; Cells.Info q = b.mem.info(x, y, z);
+            if (!q.is(Cells.LAVA) || q.height > 0 || !b.mem.known(x, y, z) || !q.id.equals("minecraft:lava") || !(q.prop("level").isEmpty() || q.prop("level").equals("0"))) continue;
+            long p = P.pack(x, y, z); if (b.kept(p) || scooped.getOrDefault(p, 0) > 3) continue;
+            for (int s = 0; s < 27; s++) { // its middle first, then what of it looks round the corner
+                int n = (s + 13) % 27; double px = x + NEAR[n % 3], py = y + NEAR[n / 3 % 3], pz = z + NEAR[n / 9], d = Math.sqrt((px - ex) * (px - ex) + (py - ey) * (py - ey) + (pz - ez) * (pz - ez));
+                if (d < bd && Goal.open(b.mem, ex, ey, ez, px, py, pz, x, y, z)) { bd = d; best = p; at = new double[] {px, py, pz}; break; }
+            }
+        }
+        if (best == Long.MIN_VALUE) return false;
+        b.nav.stop();
+        out.lookAt(a, at[0], at[1], at[2]); out.precise = true; out.urgent = true;
+        if (!b.bag.hold(i -> i.id.equals("minecraft:bucket"), i -> 0)) return true;
+        if (b.tick > scoopCool && Math.abs(Head.wrap(out.yaw - a.yaw())) + Math.abs(out.pitch - a.pitch()) < 5) { out.useTap = true; scoopCool = b.tick + 12; scooped.merge(best, 1, Integer::sum); if (scooped.size() > 200) scooped.clear(); }
+        return true;
+    }
     public boolean click(Out out, int x, int y, int z) {
         Avatar a = b.me;
         double[] p = Goal.aim(b.mem, a.x(), a.eyeY(), a.z(), x, y, z, a.reach());

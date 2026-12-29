@@ -33,6 +33,7 @@ public final class Nav {
     private boolean reached;
     private long planned, stuckSince, glanceUntil, nextGlance;
     private double sx, sy, sz, glanceYaw, glancePitch;
+    private Goal newGoal; private long emptyAt;
     private int stuckLevel, failures, digTicks, emptyPlans;
     private long recoverUntil, digWaitUntil;
     private int recoverDir;
@@ -269,6 +270,9 @@ public final class Nav {
     public State tick(Out out) {
         if (state != State.MOVING) return state;
         Avatar a = b.me;
+        // no way in hand, and none comes: whoever sent me has to think of something else, standing here does not help
+        if (at < path.size() || centring > 0 || a.menu() != null || newGoal != goal) { newGoal = goal; emptyAt = b.tick; }
+        else if (b.tick - emptyAt > 300) { emptyAt = b.tick; b.log("nav: nothing comes of it, " + goal); return fail("no way there that I can see"); }
         // a window that opened by accident keeps the feet still
         if (a.menu() == null) window = 0; else if (++window > 8) { window = 0; a.closeMenu(); }
         int[] f = feet(a, b.mem);

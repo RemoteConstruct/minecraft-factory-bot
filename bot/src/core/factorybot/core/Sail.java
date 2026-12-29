@@ -9,11 +9,12 @@ final class Sail extends Task {
     static final double LEAST = 32;
     private final double tx, tz;
     private final BooleanSupplier stop;
-    private int phase, tries, blocked, dodge, spots;
-    private long since, cool, cell = Long.MIN_VALUE, dodgeTill;
+    private int phase, tries, blocked, spots, water = Integer.MIN_VALUE;
+    private long since, cool, cell = Long.MIN_VALUE, backTill, planned;
     private double lx, lz, ax, az;
     private int had;
-    private boolean made, away;
+    private boolean made, away, pushed; private double heading;
+    private List<int[]> way = List.of(); private final Set<Long> bad = new HashSet<>();
     private String why = "";
     Sail(Brain b, double x, double z, BooleanSupplier stop) { super(b, "sail"); tx = x; tz = z; this.stop = stop; note = "by boat to " + P.floor(x) + " " + P.floor(z); at(x, b.me.y(), z); ax = b.me.x(); az = b.me.z(); }
     static boolean isBoat(String id) { return id.endsWith("_boat") && !id.endsWith("chest_boat") || id.endsWith(":bamboo_raft"); }
@@ -37,7 +38,15 @@ final class Sail extends Task {
         if (have(b).isEmpty() && (could(b).isEmpty() || !a.onGround() || a.inWater())) return false;
         int n = 0, w = 0; boolean soon = a.inWater();
         for (double d = 3; d <= Math.min(l, 64); d += 3) { boolean q = wet(b, P.floor(a.x() + dx / l * d), P.floor(a.z() + dz / l * d)); n++; if (q) w++; if (q && d <= 12) soon = true; }
-        return soon && w >= n * 0.7 && w * 3 >= LEAST * 0.7;
+        if (!soon || w < n * 0.7 || w * 3 < LEAST * 0.7) return false;
+        // water on the map is not yet a way: trees stand in it, or it is a pond
+        for (double d = 2; d <= 14; d++) { int px = P.floor(a.x() + dx / l * d), pz = P.floor(a.z() + dz / l * d), py = level(b, px, pz); if (py == Integer.MIN_VALUE) continue; if (Water.gain(b, px, py, pz, x, z) >= 20) return true; }
+        b.noSail = b.tick + 300; return false;
+    }
+    /** The block the water surface lies in, there. */
+    private static int level(Brain b, int x, int z) {
+        for (int h = 2; h >= -5; h--) { int y = b.me.footY() + h; if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.WATER)) return b.mem.info(x, y + 1, z).height <= 0.2 && !b.mem.info(x, y + 1, z).is(Cells.WATER) ? y : Integer.MIN_VALUE; }
+        return Integer.MIN_VALUE;
     }
     private R off(String w) { b.noSail = b.tick + 2400; return fail(w); }
     public void childDone(Task c, boolean good) { if (!good && phase == 0) made = true; }
@@ -104,18 +113,32 @@ final class Sail extends Task {
                 if (stop != null && b.tick - since > 20 && stop.getAsBoolean()) { why = "seen what I was looking for"; phase = 4; return R.RUN; }
                 if (a.health() <= 8 && b.threats.near()) { why = "hurt"; phase = 4; return R.RUN; }
                 if (b.tick - since > 6000) { why = "long enough"; phase = 4; return R.RUN; }
-                double want = Math.toDegrees(Math.atan2(-dx, dz));
-                if (b.tick < dodgeTill) want += dodge;
-                // ashore or against something: round it while there is much way left, else out
-                if (went < 0.03) blocked++; else blocked = Math.max(0, blocked - 2);
-                if (blocked > 45) {
+                double turn = Head.wrap(a.boatYaw() - heading); heading = a.boatYaw();
+                if (water == Integer.MIN_VALUE) { int q = level(b, P.floor(a.x()), P.floor(a.z())); water = q == Integer.MIN_VALUE ? P.floor(a.y()) : q; }
+                // against something: back off, and not that way again
+                if (b.tick >= backTill && pushed && went < 0.03) blocked++; else blocked = Math.max(0, blocked - 2);
+                if (blocked > 12) {
                     blocked = 0;
-                    if (l < 24 || ++tries > 5 || !floats()) { why = "as far as the water goes"; phase = 4; return R.RUN; }
-                    dodge = tries % 2 == 1 ? 80 : -80; dodgeTill = b.tick + 50 + 25 * tries;
+                    if (++tries > 8) { why = "as far as the water goes"; phase = 4; return R.RUN; }
+                    double hx = -Math.sin(Math.toRadians(heading)), hz = Math.cos(Math.toRadians(heading)); Water w = new Water(b, water, bad);
+                    for (double d = 1; d <= 2; d += 0.5) w.block(a.x() + hx * d, a.z() + hz * d);
+                    backTill = b.tick + 30; way = List.of(); b.log("sail: bumped into something at " + P.floor(a.x() + hx) + " " + P.floor(a.z() + hz) + ", back and round it");
                 }
-                double err = Head.wrap(want - a.boatYaw());
-                if (Math.abs(err) > 5) { if (err > 0) out.right = true; else out.left = true; }
-                if (Math.abs(err) < 50) out.fwd = true;
+                pushed = false;
+                Water w = new Water(b, water, bad);
+                if (way.isEmpty() || b.tick - planned > 25) { way = w.way(a.x(), a.z(), tx, tz); planned = b.tick; }
+                int[] e = way.get(way.size() - 1);
+                double left = Math.hypot(e[0] + 0.5 - a.x(), e[1] + 0.5 - a.z());
+                if (left < 1.6 && b.tick >= backTill) { why = "as far as the water goes"; phase = 4; return R.RUN; }
+                // the farthest point of the way that lies straight before me
+                int near = 0; double nd = 1e9; for (int q = 0; q < way.size(); q++) { double d = Math.hypot(way.get(q)[0] + 0.5 - a.x(), way.get(q)[1] + 0.5 - a.z()); if (d < nd) { nd = d; near = q; } }
+                int[] aim = way.get(Math.min(way.size() - 1, near + 1));
+                for (int q = near + 2; q < Math.min(way.size(), near + 18); q++) { int[] c = way.get(q); if (!w.straight(a.x(), a.z(), c[0] + 0.5, c[1] + 0.5)) break; aim = c; }
+                double want = Math.toDegrees(Math.atan2(-(aim[0] + 0.5 - a.x()), aim[1] + 0.5 - a.z()));
+                double err = Head.wrap(want - a.boatYaw()), coast = err - turn * 8; // it goes on turning for a while after the key is up
+                if (Math.abs(coast) > 3) { if (coast > 0) out.right = true; else out.left = true; }
+                if (b.tick < backTill) out.back = true;
+                else if (Math.abs(err) < 30 || Math.abs(err) < 60 && w.straight(a.x(), a.z(), a.x() - Math.sin(Math.toRadians(heading)) * 5, a.z() + Math.cos(Math.toRadians(heading)) * 5)) pushed = out.fwd = true;
                 out.look = true; out.yaw = a.yaw() + Math.max(-60, Math.min(60, Head.wrap(want - a.yaw()))); out.pitch = 8; out.follow = true;
                 b.sailing = b.tick;
             }
@@ -147,5 +170,4 @@ final class Sail extends Task {
         return R.RUN;
     }
     private static boolean boatItem(ItemView i) { return isBoat(i.id); }
-    private boolean floats() { int x = P.floor(b.me.x()), y = P.floor(b.me.y()), z = P.floor(b.me.z()); int n = 0; for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) for (int h = -1; h <= 1; h++) if (b.mem.info(x + i, y + h, z + k).is(Cells.WATER)) { n++; break; } return n > 8; }
 }

@@ -380,6 +380,12 @@ public final class PlanRun extends Task {
 
     static final List<String> FOOD = List.of("minecraft:cooked_beef", "minecraft:cooked_porkchop", "minecraft:cooked_mutton", "minecraft:cooked_chicken", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:cooked_rabbit");
     private int meals() { int n = 0; for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && i.nutrition > 3 && !i.riskyFood) n += i.count; } return n; }
+    /** What of it lies in chests worth the walk: not two chops at the bottom of some mine a hundred blocks off. */
+    private int handy(String id) {
+        int n = 0;
+        for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(b.me.dimension()) && Math.hypot(P.x(r.pos) - b.me.x(), P.z(r.pos) - b.me.z()) < 48 && Math.abs(P.y(r.pos) - b.me.y()) < 14) n += r.items.getOrDefault(id, 0);
+        return Math.min(n, b.chests.total(id, b.me.dimension()));
+    }
     /** One thing at a time; true when something was started. */
     private int raids;
     private long sayAt;
@@ -439,15 +445,15 @@ public final class PlanRun extends Task {
                 for (String m : k == 4 ? List.of("") : List.of("netherite_", "diamond_", "iron_", "chainmail_", "golden_", "leather_")) {
                     String id = "minecraft:" + m + List.of("boots", "leggings", "chestplate", "helmet", "shield").get(k);
                     if (b.bag.count(id) > 0) break;
-                    if (b.chests.total(id, b.me.dimension()) > 0) { l.put(id, 1); break; }
+                    if (handy(id) > 0) { l.put(id, 1); break; }
                 }
             }
             for (String kind : List.of("pickaxe", "sword", "axe")) {
                 boolean held = false;
                 for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (i.kind.equals(kind) && i.left() > 20) held = true; }
-                if (!held) for (String t : List.of("diamond", "iron", "stone")) if (b.chests.total("minecraft:" + t + "_" + kind, b.me.dimension()) > 0) { l.put("minecraft:" + t + "_" + kind, 1); break; }
+                if (!held) for (String t : List.of("diamond", "iron", "stone")) if (handy("minecraft:" + t + "_" + kind) > 0) { l.put("minecraft:" + t + "_" + kind, 1); break; }
             }
-            if (meals() < 6) for (String f : FOOD) { int n = b.chests.total(f, b.me.dimension()); if (n > 0) { l.put(f, Math.min(16, n)); break; } }
+            if (meals() < 6) for (String f : FOOD) { int n = handy(f); if (n > 0) { l.put(f, Math.min(16, n)); break; } }
             if (l.size() > 1) { dressAt = b.tick + 600; b.push(new Tasks.Fetch(b, l), "my things for the day"); return true; }
         }
         // everything gone: seven iron make a shield and a helmet, and those come before any tool or trip. The rest of the suit after that

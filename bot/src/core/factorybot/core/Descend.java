@@ -3,16 +3,17 @@ package factorybot.core;
 import java.util.*;
 
 /** Down through rock to a place far below: stairs that wind round it, so that the way back up is a walk. */
-final class Descend extends Task {
+public final class Descend extends Task {
     private final int tx, ty, tz;
     private int dir = -1, bad, shifts, legs;
     private boolean ok = true;
-    Descend(Brain b, int x, int y, int z) { super(b, "descend"); tx = x; ty = y; tz = z; note = "stairs down to y " + y; at(P.pack(x, y, z)); }
+    public Descend(Brain b, int x, int y, int z) { super(b, "descend"); tx = x; ty = y; tz = z; note = "stairs down to y " + y; at(P.pack(x, y, z)); }
     /** Far below me and hardly to the side: no path search gets there. */
     static boolean fits(Brain b, int x, int y, int z) {
         double dy = b.me.y() - y;
         return dy > 14 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < Math.max(12, dy * 0.8) && !b.hasTask("descend") && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 40) > 0;
     }
+    private double[] begun;
     private int look, hop;
     private long asked;
     private volatile List<int[]> found;
@@ -70,6 +71,8 @@ final class Descend extends Task {
         if (look < 3 && !known(out)) return R.RUN;
         double dy = a.y() - ty, ex = tx + 0.5 - a.x(), ez = tz + 0.5 - a.z(), flat = Math.hypot(ex, ez);
         if (dy < 9) return done("far enough down");
+        if (begun == null) begun = new double[] {a.x(), a.z()};
+        if (flat > Math.hypot(tx + 0.5 - begun[0], tz + 0.5 - begun[1]) + 24) return fail("I am somewhere else now, not from here");
         if (legs++ > 60) return fail("I do not get down there");
         if (a.inWater() || bad >= 4) {
             if (++shifts > 7) return fail("I find no dry way down there");

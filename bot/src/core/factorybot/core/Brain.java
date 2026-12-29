@@ -321,8 +321,16 @@ public final class Brain {
     int deadly(long p) { long now = me.gameTime(); int n = 0; for (Zone q : deaths) if (q.until > now && q.dim.equals(dim) && Math.hypot(q.x - P.x(p), q.z - P.z(p)) < 42) n++; return n; }
     /** Not worth another walk: there is ore and there are caves elsewhere. The ground at my own door does not count, there is no way round that. */
     boolean cursed(long p) { return deaths.size() >= 3 && deadly(p) >= 3 && !(home != null && home.dim.equals(dim) && Math.hypot(P.x(home.pos) - P.x(p), P.z(home.pos) - P.z(p)) < 45); }
+    /** Died there, went back for my things and died there again: what lies there stays there, whatever I wear. The third body would only be one more. */
+    boolean trap(long p) {
+        if (home != null && home.dim.equals(dim) && Math.hypot(P.x(home.pos) - P.x(p), P.z(home.pos) - P.z(p)) < 24) return false;
+        long now = me.gameTime(); int n = 0;
+        for (Grave g : graves) if (!g.moved && g.dim.equals(dim) && now - g.when < 72000 && Math.hypot(P.x(g.at) - P.x(p), P.z(g.at) - P.z(p)) < 32 && Math.abs(P.y(g.at) - P.y(p)) < 32) n++;
+        return n >= 2;
+    }
     /** A place that killed me asks for better clothes than I wore then, more so each time. Going back the same way ends the same way. */
     public boolean match(long p) {
+        if (trap(p)) return false;
         long now = me.gameTime(); int n = 0;
         // the one that has killed me twice lives there: not before I wear something, or it has had time to go away
         for (Grave g : graves) if (!g.by.isEmpty() && g.dim.equals(dim) && now - g.when < 24000 && P.dist(g.at, P.x(p), P.y(p), P.z(p)) < 30 && feared(g.by)) return false;
@@ -501,6 +509,8 @@ public final class Brain {
     final Map<Long, Long> opened = new LinkedHashMap<>();
     /** The walls of the safe room at the portal, as far as they stand. */
     final Set<Long> walling = new HashSet<>();
+    /** Blocks I stood on with nothing or lava below: not to be dug away under me, until that tick. The way has to go round them. */
+    final Map<Long, Long> brink = new HashMap<>();
     public final Set<Long> leaks = new HashSet<>();
     /** Where this shaft is under water: x, highest y I came up to, z. Null when all is well. */
     int[] flooded;
@@ -746,7 +756,7 @@ public final class Brain {
         if (store != null) store.loadNotable();
         vision.sightings.clear();
         skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); burrow.clear(); hot = null; mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
-        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); walling.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
+        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); walling.clear(); brink.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
         survival.reset();
@@ -1094,16 +1104,23 @@ public final class Brain {
      * The one question a person asks sooner or later whatever they are at: has this got me anything? New ground, a thing more or less in the bag,
      * a chest that changed or somewhere to wait for all count. Otherwise the job is given up, and what asked for it too when it happens again.
      */
+    /** Ticks without new ground, new things or anything else that is different: whatever I am at, it is no use. */
+    static final int BARREN = Integer.getInteger("BARREN", 1200);
+    private final ArrayDeque<Long> bagsHad = new ArrayDeque<>(); private int busyFor;
     private int barren() {
         for (Task t : stack) if ((t != stack.peekLast() || !t.name.equals("plan")) && t.patient() || t.name.equals("idle") || t.name.equals("follow")) { gainAt = tick; return 0; }
-        if (question != null || me.sleeping() || threats.busy() || tick < gainAt) { gainAt = tick; return 0; }
+        if (question != null || me.sleeping() || tick < gainAt) { gainAt = tick; return 0; }
+        // a fight stops the clock and does not set it back: two who cannot reach each other would keep it at zero for ever
+        if (threats.busy()) { if (busyFor < 600) { gainAt++; busyFor++; } } else if (tick % 4 == 0 && busyFor > 0) busyFor--;
         if (tick % 20 != 0) return 0;
         long sum = me.food() * 31L + me.armor();
         for (ItemView i : me.bag()) if (!i.empty()) sum += (i.id.hashCode() * 31L + 7) * i.count;
-        if (sum != gainSum) { gainSum = sum; gainAt = tick; newGround.clear(); }
+        // something in the bag that was not there a moment ago. The same two things to and fro are no gain
+        if (sum != gainSum) { gainSum = sum; if (!bagsHad.contains(sum)) { bagsHad.addLast(sum); if (bagsHad.size() > 40) bagsHad.removeFirst(); gainAt = tick; newGround.clear(); } }
+        if (me.menu() != null && stack.peek() instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && newGround.add(~q.box)) gainAt = tick;
         if (newGround.add(P.pack(P.floor(me.x()) >> 3, P.floor(me.y()) >> 2, P.floor(me.z()) >> 3)) && newGround.size() < 250) gainAt = tick;
-        if (tick - gainAt < 2400) return 0;
-        gainAt = tick; newGround.clear();
+        if (tick - gainAt < BARREN) return 0;
+        gainAt = tick; newGround.clear(); bagsHad.clear();
         barrens = tick - barrenAt < 7200 ? barrens + 1 : 1; barrenAt = tick;
         return barrens;
     }
@@ -1511,6 +1528,7 @@ public final class Brain {
         if (!hole) return;
         out.attackHold = out.attackTap = false;
         long p = P.pack(c.x(), c.y(), c.z());
+        if (!me.hasSky() && !scaffold.contains(p) && brink.getOrDefault(p, 0L) <= tick) { brink.put(p, tick + 2400); care = null; nav.stop(); }
         if (avoid.getOrDefault(p, 0L) < tick) { avoid.put(p, tick + 12000); log("not that one: I stand on it and there is nothing below"); if (!stack.isEmpty() && stack.peek().name.equals("mine")) stack.peek().deadline = 0; nav.stop(); }
     }
     private boolean deadlyAhead(Out out) {
@@ -1604,7 +1622,7 @@ public final class Brain {
         int lost = barren();
         if (lost > 0) {
             Task q = stack.peek();
-            puzzle("barren"); event("barren", "two minutes and nothing to show for it, whatever the reason: leaving " + q.describe() + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z()));
+            puzzle("barren"); event("barren", "a minute and nothing new to show for it, whatever the reason: leaving " + q.describe() + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z()));
             for (Task u : stack) if (u.target != null) { long p = P.pack(P.floor(u.target[0]), P.floor(u.target[1]), P.floor(u.target[2])); for (int dy = -2; dy <= 2; dy++) avoid.put(P.pack(P.x(p), P.y(p) + dy, P.z(p)), tick + 24000); break; }
             for (int i = 1; i < lost && stack.size() > 2; i++) stack.pop().pause();
             nav.stop();
