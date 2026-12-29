@@ -246,7 +246,7 @@ public final class Survival {
                 if (i.is(Cells.AIR) && b.mem.known(P.x(p), P.y(p), P.z(p)) && !a.openSky() && b.bag.countBuilding() > 0) for (int[] d : Avatar.FACE) if (d[1] >= 0 && b.mem.info(P.x(p) + d[0], P.y(p) + d[1], P.z(p) + d[2]).is(Cells.LAVA)) soon = true;
                 if (!soon && (!i.is(Cells.WATER | Cells.LAVA) || i.height > 0)) continue;
                 it.remove();
-                if (a.openSky() || b.hasTask("obsidian") || b.hasTask("pour") || b.hasTask("fill")) continue; // a pond outside is no danger
+                if (a.openSky() || b.hasTask("obsidian") || b.hasTask("pour") || !b.tasks().isEmpty() && b.tasks().get(0).name.equals("fill")) continue; // a pond outside is no danger
                 hole = p; holeAt = b.tick; plugged = 0;
                 b.leaks.add(p); b.leakTick = b.tick;
                 break;
@@ -346,7 +346,7 @@ public final class Survival {
                 b.hands.place(out, P.x(c), P.y(c), P.z(c), q -> q.building, false);
                 int[][] w = ashore(x, y, z);
                 if (w != null) out.move(a, w[0][0] + 0.5 - a.x(), w[0][2] + 0.5 - a.z());
-                out.jump = false; out.sneak = false; out.urgent = true;
+                out.jump = w != null && (w[0][1] > y || a.bumped()); out.sneak = false; out.urgent = true;
                 return true;
             }
         }
@@ -358,6 +358,7 @@ public final class Survival {
             if (Math.hypot(mx, mz) < 0.3 && out2.length > 1) { mx = out2[1][0] + 0.5 - a.x(); mz = out2[1][2] + 0.5 - a.z(); }
             out.lookAt(a, a.x() + mx * 4, a.eyeY(), a.z() + mz * 4);
             out.move(a, mx, mz); out.sprint = out.fwd;
+            out.jump = n[1] > y || a.bumped() || a.y() - y > 0.3 && !a.onGround(); // hopping up and down in it is no faster
             out.urgent = true;
             return true;
         }
@@ -1296,6 +1297,8 @@ public final class Survival {
             if ((a.food() <= (Tasks.Surface.deep(b) ? 10 : 8) || a.health() <= 9 && a.food() < 18 /* it does not heal by itself like this */) && (lastNoFood == 0 || b.tick - lastNoFood > 2400)) {
                 lastNoFood = b.tick;
                 b.event("low_food", "I am hungry (" + a.food() + "/20) and have nothing to eat");
+                // nothing to eat grows over there: home, where the chests and the field are
+                if (a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension())) { if (!b.hasTask("travel") || a.health() <= 9) b.push(new Gate.Go(b, "minecraft:overworld").within(400), "hurt and nothing to eat: home"); return false; }
                 if (!b.hasTask("hunt") && !b.hasTask("forage") && b.hasWork()) b.push(new Work.Forage(b), "nothing else matters until I have eaten");
             }
             return false;

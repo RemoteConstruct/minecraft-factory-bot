@@ -56,6 +56,9 @@ public final class PathSearch {
         public Long2DoubleOpenHashMap badSpots = new Long2DoubleOpenHashMap();
         /** Never break these (chests, machines, home). */
         public LongOpenHashSet keep = new LongOpenHashSet();
+        /** Holes I shut, and whether they may be opened again because there is no other way. */
+        public LongOpenHashSet shut = new LongOpenHashSet();
+        public boolean bold;
         /** Machines, as boxes: people walk round them, they do not climb about on them. */
         public List<int[]> off = new ArrayList<>();
         /** Land of others, by chunk: nothing is dug or placed there and the way round is better. */
@@ -127,12 +130,16 @@ public final class PathSearch {
         long p = P.pack(x, y, z);
         if (o.keep.contains(p) || theirs(x, z)) return NO;
         if (o.home != null && Math.hypot(x - o.home[0], z - o.home[1]) <= o.home[2]) return NO;
+        double risk = o.shut.contains(p) ? 150 : 0;
         for (int d = 0; d < 5; d++) {
             int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = z + (d == 2 ? 1 : d == 3 ? -1 : 0), ny = y + (d == 4 ? 1 : 0);
-            if (w.info(nx, ny, nz).is(Cells.LAVA | Cells.WATER)) return NO; // never let a flood in
+            Cells.Info n = w.info(nx, ny, nz);
+            if (o.bold && n.is(Cells.LAVA) && !n.prop("level").isEmpty() && !n.prop("level").equals("0")) { risk += 200; continue; } // what ran down there, not where it comes from
+            if (n.is(Cells.LAVA | Cells.WATER)) return NO; // never let a flood in
         }
         double t = o.digCost.ticks(i);
         if (t < 0) return NO;
+        t += risk;
         if (Names.ice(i.id)) t += 160; // a floor to walk on: there is water under it, and more comes out of it
         if (w.info(x, y + 1, z).is(Cells.GRAVITY)) t += 25;
         digs.add(p);

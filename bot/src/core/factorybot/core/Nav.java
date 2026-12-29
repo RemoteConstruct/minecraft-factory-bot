@@ -141,7 +141,9 @@ public final class Nav {
         for (long k : b.foreign.keySet()) o.foreign.add(k);
         if (b.farm != Long.MIN_VALUE && b.farmDim.equals(a.dimension()) && Math.abs(P.y(b.farm) - a.y()) < 5) o.field = new int[] {P.x(b.farm) - Farm.HALF - 1, P.z(b.farm) - Farm.HALF - 1, P.x(b.farm) + Farm.HALF + 1, P.z(b.farm) + Farm.HALF + 1};
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
-        for (long p : b.leaks) o.keep.add(p);
+        // shut in behind the holes I closed myself: the lava that ran in there may be long gone, only its source stays shut
+        o.bold = hopeless >= 2 && s.dig;
+        for (long p : b.leaks) (o.bold ? o.shut : o.keep).add(p);
         o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
         o.deep = b.me.eyesInWater() ? b.under / 11 : 0;
         o.zones = b.live();

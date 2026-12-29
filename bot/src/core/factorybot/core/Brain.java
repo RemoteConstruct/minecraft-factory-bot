@@ -406,7 +406,7 @@ public final class Brain {
     public boolean hardcore;
     /** Blocks I dug away in the last seconds, and the holes that had to be shut again because water or lava came in. */
     final Map<Long, Long> opened = new LinkedHashMap<>();
-    final Set<Long> leaks = new HashSet<>();
+    public final Set<Long> leaks = new HashSet<>();
     /** Where this shaft is under water: x, highest y I came up to, z. Null when all is well. */
     int[] flooded;
     private final ArrayDeque<int[]> rises = new ArrayDeque<>();

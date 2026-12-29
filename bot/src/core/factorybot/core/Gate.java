@@ -125,7 +125,7 @@ public final class Gate {
     /** My old outfits lie near the portal over there. With nothing on me there is nothing to lose: in, take them, dress, and only stay when well dressed. */
     static final class Raid extends Task {
         private int phase, went;
-        private boolean ready, hard; private int kit;
+        private boolean ready, hard, fed; private int kit;
         Raid(Brain b) { super(b, "raid"); note = "my things on the other side"; }
         /** Take along what lies in the chests at the door; and where it was lava or a fight, blocks to build with and something to hit with, come what may. */
         Raid ready(boolean hard) { ready = true; this.hard = hard; return this; }
@@ -146,6 +146,8 @@ public final class Gate {
             if (kit == 1) { kit = 2; Task w = Work.wear(b, true); if (w != null) { b.push(w, "putting it on"); return true; } }
             // without a tool and some blocks there is no way through the rock and none across the lava
             if (kit == 2) { kit = 3; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) == 0 && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_pickaxe", 1).within(240), "a tool for the way"); return true; } }
+            // it does not heal over there without something to eat
+            if (kit == 3 && !fed) { fed = true; Map<String, Integer> my = b.atHand(); if (b.bag.count(i -> i.nutrition > 0) < 3 && my.getOrDefault("minecraft:wheat", 0) + 9 * my.getOrDefault("minecraft:hay_block", 0) >= 6 && b.recipes != null) { b.push(Work.obtain(b, "minecraft:bread", Math.min(6, (my.getOrDefault("minecraft:wheat", 0) + 9 * my.getOrDefault("minecraft:hay_block", 0)) / 3)).within(240), "food for over there"); return true; } }
             if (kit == 3) { kit = 4; if (hard && b.bag.weapon().empty() && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_sword", 1).within(200), "not there with bare hands"); return true; } }
             if (kit == 4) { kit = 5; if (b.bag.countBuilding() < (hard ? 32 : 12)) { b.push(new Tasks.Gather(b, "minecraft:cobblestone", hard ? 32 : 12).within(240), "blocks to build with over there"); return true; } }
             return false;
