@@ -1078,7 +1078,7 @@ public final class Work {
     /** Fill a bucket from a source block we have seen. */
     public static final class Fill extends Task {
         private final String what;
-        private int tries, taps, deep, trips;
+        private int tries, taps, deep, trips, abroad, back;
         private long spot = Long.MIN_VALUE, cool;
         private boolean there;
         private final int had;
@@ -1087,14 +1087,31 @@ public final class Work {
         /** From this very cell first. */
         Fill(Brain b, String what, long where) { this(b, what); spot = where; at(where); }
         public R tick(Out out) {
-            if (b.bag.count(full) > had) return done("filled a bucket with " + what);
+            boolean below = b.me.dimension().equals("minecraft:the_nether");
+            if (b.bag.count(full) > had) {
+                if (abroad > 0 && below && back++ < 2) { b.grant(4000); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "home with the lava"); return R.RUN; }
+                return done("filled a bucket with " + what);
+            }
             if (b.bag.count("minecraft:bucket") == 0) return fail("I have no bucket");
+            if (abroad > 0 && below && (abroad > 4 || b.me.health() < 9)) { if (back++ < 2) { b.grant(4000); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "out of here"); return R.RUN; } return fail("no lava I could get at in the Nether"); }
             int flag = what.equals("lava") ? Cells.LAVA : Cells.WATER;
             Predicate<Cells.Info> src = i -> i.is(flag) && i.height <= 0 && Names.path(i.id).equals(what) && (i.prop("level").equals("0") || i.prop("level").isEmpty());
             if (spot == Long.MIN_VALUE) {
                 double[] bd = {1e9};
                 b.scanNear(src, b.cfg.searchRadius, (p, d) -> { if (d < bd[0] && !b.kept(p) && b.avoid.getOrDefault(p, 0L) <= b.tick && b.mem.info(P.x(p), P.y(p) + 1, P.z(p)).is(Cells.AIR)) { bd[0] = d; spot = p; } });
                 watch = null;
+                // the portal is next door and the other side is full of it: no digging down to the bottom of the world for a bucket
+                if (spot == Long.MIN_VALUE && flag == Cells.LAVA && !below && abroad == 0 && b.recipes != null && b.portals.containsKey("minecraft:the_nether") && b.me.armor() >= 8 && b.me.health() > 13) {
+                    long g = Gate.find(b);
+                    if (g != Long.MIN_VALUE && P.dist(g, b.me.x(), b.me.y(), b.me.z()) < 300) { abroad = 1; tries = 0; b.grant(9000); b.push(new Gate.Go(b, "minecraft:the_nether").within(500), "lava is everywhere on the other side"); return R.RUN; }
+                }
+                if (spot == Long.MIN_VALUE && abroad > 0 && below) {
+                    abroad++;
+                    watch = p -> src.test(b.mem.info(P.x(p), P.y(p), P.z(p))) && b.mem.info(P.x(p), P.y(p) + 1, P.z(p)).is(Cells.AIR);
+                    b.grant(4000);
+                    b.push(new Tasks.Gather(b, "minecraft:nether_quartz_ore", "minecraft:quartz", 8).within(200), "quartz, until I see lava");
+                    return R.RUN;
+                }
                 if (spot == Long.MIN_VALUE) {
                     if (++tries > (deep > 0 ? 4 : 8)) return fail("I have not found any " + what);
                     // hardly any lava lies about up here; below y -54 every cave is full of it, and there is other work down there
