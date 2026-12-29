@@ -341,7 +341,7 @@ public final class Work {
                     if (farm != null && Math.hypot(farm.x - b.me.x(), farm.z - b.me.z()) < 200) { farm.reaped = b.tick; b.push(new Reap(b, farm).within(500), "the farm may have it already " + why); return; }
                     if (!a.pick.isEmpty() && b.bag.count(i -> y.in.get(0).any().contains(i.id) && i.left() > 5) == 0 && bring(b, Map.of(a.pick.get(0), 1), "a tool " + why)) return;
                     if (y.out.equals("minecraft:obsidian") && b.nearestKnown("minecraft:obsidian") > 60) { if (Cast.rim(b, 90) != null || Cast.rim(b, 340) != null) { b.push(new Cast(b, Math.min(a.runs, 14)), why); return; } }
-                    if (b.plan.on && y.out.equals("minecraft:raw_iron") && n < 24) n = Math.max(n, b.plan.finished.contains("iron") ? 24 : 12); // shield, pickaxe, sword and bucket in one trip
+                    if (b.plan.on && y.out.equals("minecraft:raw_iron")) n = Math.max(n, BATCH ? !b.plan.finished.contains("iron") ? 26 : !b.plan.finished.contains("cannon") ? 72 : 48 : n >= 24 ? n : b.plan.finished.contains("iron") ? 24 : 12); // what the next steps need as well: every way down costs food, wood and five minutes, one more vein costs one
                     if (b.plan.on && n < 24 && b.plan.finished.contains("cannon") && y.out.equals("create:raw_zinc")) n = 24; // the next machines need it too, and the way down is long
                     if (b.plan.on && y.out.equals("minecraft:raw_gold") && n < 9) n = 9;
                     if (Names.isLog(y.out) && n < 8) { int k = 0; for (var e : b.owned(false).entrySet()) if (Names.isLog(e.getKey())) k += e.getValue(); if (k < 4) n = 8; } // a whole tree while I am at it: table, tools and sticks all need it
@@ -434,6 +434,7 @@ public final class Work {
         private static Map<String, Integer> need(Resolver.Act a, int runs) { Map<String, Integer> m = new LinkedHashMap<>(); for (int i = 0; i < a.pick.size(); i++) m.merge(a.pick.get(i), (int) Math.ceil(a.way.in.get(i).n() * runs - 1e-9), Integer::sum); return m; }
     }
 
+    static final boolean BATCH = !Boolean.getBoolean("NOBATCH");
     // ---------------------------------------------------------------- storage
 
     /** Empty the bag into chests with room, adding a chest to the storage area when there is none. */
