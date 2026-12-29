@@ -13,6 +13,8 @@ public interface Avatar {
     double eyeY();
     double vy();
     float yaw(); float pitch();
+    /** Flat in the water and really swimming, not treading it. */
+    default boolean swimming() { return false; }
     boolean onGround(); boolean inWater(); boolean eyesInWater(); boolean inLava(); boolean onFire(); /** Inside powder snow, or still freezing from it. */ default boolean freezing() { return false; } /** The head is inside a block: sand or gravel came down. */ default boolean buried() { return false; } boolean bumped(); boolean climbing();
     /** The cell the feet are in. On a farmland path or a modded shape the feet rest a little below the edge of the cell they count for. */
     default int footY() { return P.floor(y() + (onGround() ? 0.4374 : 0.2)); }

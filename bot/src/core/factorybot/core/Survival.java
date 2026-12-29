@@ -1531,7 +1531,8 @@ public final class Survival {
                 && Set.of("idle", "recover_items", "shelter", "sleep", "craft_step", "visit", "withdraw", "deposit", "pour", "home_bed", "place").stream().noneMatch(b::hasTask)) {
             passAt = b.tick + 20;
             for (Sighting s : b.vision.sightings.values()) {
-                if (!s.type.equals("corpse:corpse") || !s.tame || s.dist(a.x(), a.y(), a.z()) > 9 || Math.abs(s.y - a.y()) > 4 || !passed.add(s.id)) continue;
+                if (!s.type.equals("corpse:corpse") || !s.tame || s.dist(a.x(), a.y(), a.z()) > 9 || Math.abs(s.y - a.y()) > 4 || b.tick < passed.getOrDefault(s.id, 0L)) continue;
+                passed.put(s.id, b.tick + 900);
                 Brain.Grave g = null;
                 for (Brain.Grave q : b.graves) if (q.dim.equals(a.dimension()) && P.dist(q.at, s.x, s.y, s.z) < 12 && (g == null || P.dist(q.at, s.x, s.y, s.z) < P.dist(g.at, s.x, s.y, s.z))) g = q;
                 b.event("note", "a body of mine right here, taking my things along");
@@ -1546,7 +1547,7 @@ public final class Survival {
             bodyAt = b.tick + 100;
             for (Brain.Grave g : b.byWorth()) {
                 double d = P.dist(g.at, a.x(), a.y(), a.z());
-                if (!g.worth || !g.dim.equals(a.dimension()) || d > 700 || !b.match(g.at) || !b.dares(g) && b.zoned(P.x(g.at), P.y(g.at), P.z(g.at))) continue;
+                if (!g.worth || !g.dim.equals(a.dimension()) || d > (a.dimension().equals("minecraft:the_nether") ? 40 : 700) || !b.match(g.at) || !b.dares(g) && b.zoned(P.x(g.at), P.y(g.at), P.z(g.at))) continue;
                 bodyAt = b.tick + 3000;
                 b.later = false;
                 b.event("note", "my things lie " + Math.round(d) + " blocks from here, fetching them now");
@@ -1641,7 +1642,7 @@ public final class Survival {
         return false;
     }
     private long lastTidy = -900;
-    private final Set<Integer> passed = new HashSet<>();
+    private final Map<Integer, Long> passed = new HashMap<>();
     private double hazX, hazZ;
     private long hazAt, hazSeen = -100, emptyAt, passAt, ripeAt, lastCook, passing, lootAt, orePass, riseAt;
     private long webAt = Long.MIN_VALUE, webSince;

@@ -152,6 +152,8 @@ public final class Brain {
         for (Pit p : pits) { double d = Math.hypot(p.x - f[0], p.z - f[2]); if (p.dim.equals(dim) && Math.abs(p.y - depth) <= 4 && d < bd && p.next() != 0) { bd = d; best = p; } }
         return best;
     }
+    public String sees(int x, int y, int z) { return mem.info(x, y, z).id + (shut(P.pack(x, y, z)) ? " shut " : " ") + (avoid.getOrDefault(P.pack(x, y, z), 0L) > tick ? "avoided " : ""); }
+    public String told() { return new ArrayList<>(nav.told).toString(); }
     /** For the tests: what the mines look like. */
     public String mines() { return pits.toString(); }
     public boolean onLine() { int[] f = Nav.feet(me, mem); for (Pit p : pits) if (p.y == f[1]) return true; return false; }
@@ -283,7 +285,7 @@ public final class Brain {
     final List<int[]> dryWater = new ArrayList<>(), lowGround = new ArrayList<>();
     final LongOpenHashSet been = new LongOpenHashSet();
     /** Where we died and left our things, newest last. */
-    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; String by = ""; List<Long> route = List.of(); public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
+    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; boolean moved; public double value = -1; String by = ""; List<Long> route = List.of(); public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
     public final List<Grave> graves = new ArrayList<>();
     /** Where I died, the best trip first: what lies there against how far it is. The newest body is often the one with a stone pickaxe on it. */
     List<Grave> byWorth() {
@@ -980,6 +982,8 @@ public final class Brain {
     }
     /** The portal is near here and my things are near where it comes out. */
     private boolean raidable() {
+        // twice within a few minutes over there: what did it still stands there, and I come back with less each time
+        { long now = me.gameTime(); if (fell.stream().filter(t -> now - t < 7200).count() >= 3) { event("note", "that went wrong three times running: dressed properly first, then back there"); later = true; return false; } }
         Long p = portals.get("minecraft:overworld");
         if (p == null) p = Gate.find(this);
         if (p == null || p == Long.MIN_VALUE || !portals.containsKey("minecraft:the_nether")) return false;
@@ -1201,7 +1205,7 @@ public final class Brain {
         long gt = me.gameTime();
         vision.feel(mem, me.x(), me.y(), me.z(), gt);
         chart.tick();
-        vision.look(mem, me.x(), me.eyeY(), me.z(), me.yaw(), me.pitch(), fovH, fovV, range, gt, cfg.raysPerTick, (long) (cfg.visionMillis * 1e6));
+        vision.look(mem, me.x(), me.eyeY(), me.z(), me.yaw(), me.pitch(), Math.min(125, fovH), fovV, range, gt, cfg.raysPerTick, (long) (cfg.visionMillis * 1e6));
         vision.attention.clear();
         // after a restart down in the mine: home is the last place under the sky that I know of
         if (tick % 20 == 0 && crumbs.isEmpty() && mine != null && mine.size() > 3 && mineDim.equals(dim) && me.hasSky() && !me.openSky() && P.y(mine.get(0)) - me.y() > 8) {

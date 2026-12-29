@@ -241,7 +241,7 @@ public final class PathSearch {
         // diving is a last resort, and never for longer than a few seconds
         int down = wet(w.info(x, y + 1, z)) ? deep[cur] + 1 : 0;
         if (down > o.dive) return;
-        if (down > 0) cost += 25;
+        if (down > 0) cost += o.dive > 11 ? 7 : 25; // who can swim gets through it twice as fast as he digs
         if (!o.off.isEmpty() && !inside && on(x, y, z)) return;
         // not one stone of mine goes into a machine: it stands in the way of what has to run or flow there
         if ((k == Kind.PILLAR || k == Kind.BRIDGE) && o.care != null && o.care.inTheWay(x, y - 1, z) > 0) return;

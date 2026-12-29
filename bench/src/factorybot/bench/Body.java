@@ -56,6 +56,7 @@ final class Body implements Avatar {
     public boolean freezing() { return pl().isInPowderSnow || pl().wasInPowderSnow; }
     public boolean onFire() { return pl().isOnFire(); }
     public boolean bumped() { return pl().horizontalCollision; }
+    public boolean swimming() { return pl().isSwimming(); }
     public boolean climbing() { return pl().onClimbable(); }
     public float health() { return pl().getHealth(); } public float maxHealth() { return pl().getMaxHealth(); }
     public int food() { return pl().getFoodData().getFoodLevel(); }

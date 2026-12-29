@@ -164,7 +164,8 @@ final class Sim implements WorldEye, Avatar {
 
     // --- Avatar
     public double x() { return x; } public double y() { return y; } public double z() { return z; }
-    public double eyeY() { return y + (sneak ? 1.27 : 1.62); }
+    boolean swim; public boolean swimming() { return swim; }
+    public double eyeY() { return y + (swim ? 0.4 : sneak ? 1.27 : 1.62); }
     public double vy() { return vy; }
     public float yaw() { return yaw; } public float pitch() { return pitch; }
     public boolean onGround() { return ground; } public boolean inWater() { return in(P.floor(x), P.floor(y + 0.2), P.floor(z)).is(Cells.WATER); }
@@ -648,7 +649,9 @@ final class Sim implements WorldEye, Avatar {
         if (ride != null) { sail(); return; }
         sneak = out.sneak; boolean water = inWater() || inLava();
         double f = (out.fwd ? 1 : 0) - (out.back ? 1 : 0), s = (out.left ? 1 : 0) - (out.right ? 1 : 0);
-        sprint = out.sprint && f > 0 && food > 6 && !sneak;
+        boolean keys = out.sprint && f > 0 && food > 6 && !sneak;
+        // as in the game: in water a run only begins with the eyes under, and goes on for as long as there is water
+        if (water && inWater()) { swim = keys && (swim || sprint && eyesInWater() || eyesInWater()) || swim && f > 0 && !sneak && food > 6; sprint = swim; if (!swim) sprint = false; } else { swim = false; sprint = keys; }
         if (sneak) { f *= 0.3; s *= 0.3; }
         if (using || guardT > 0) { f *= 0.2; s *= 0.2; }
         String lv = in(P.floor(x), P.floor(y + 0.1), P.floor(z)).prop("level"); boolean ankle = water && ground && !lv.isEmpty() && Integer.parseInt(lv) >= 5 && Integer.parseInt(lv) < 8 && !eyesInWater(); // the game lets one jump as on land in water below 0.4
@@ -680,7 +683,9 @@ final class Sim implements WorldEye, Avatar {
         double nx = x + dx, nz = z + dz;
         if (free(nx, y, z)) x = nx; else if ((ground || was) && stepUp(nx, z)) x = nx; else { bump = true; vx = 0; }
         if (free(x, y, nz)) z = nz; else if ((ground || was) && stepUp(x, nz)) z = nz; else { bump = true; vz = 0; }
-        if (water) { vx *= 0.8; vz *= 0.8; vy = vy * 0.8 - 0.005 * 4; if (bump && free(x + dx, y + 0.6, z + dz)) vy = 0.3; }
+        if (swim) { double ly = -Math.sin(Math.toRadians(pitch)); if (ly <= 0 || out.jump || in(P.floor(x), P.floor(y + 0.9), P.floor(z)).is(Cells.WATER)) vy += (ly - vy) * (ly < -0.2 ? 0.085 : 0.06); }
+        if (swim) { vx *= 0.9; vz *= 0.9; vy = vy * 0.8 - 0.005; if (bump && free(x + dx, y + 0.6, z + dz)) vy = 0.3; }
+        else if (water) { vx *= 0.8; vz *= 0.8; vy = vy * 0.8 - 0.005 * 4; if (bump && free(x + dx, y + 0.6, z + dz)) vy = 0.3; }
         else { if (cl && (bump || out.jump)) vy = 0.2; double fr = was ? 0.546 : 0.91; vx *= fr; vz *= fr; vy = (vy - 0.08) * 0.98; }
     }
     boolean stepUp(double nx, double nz) { for (double h : new double[] {0.5, 0.0625, 0.125, 0.4375, 0.5625, 0.6}) if (free(x, y + h, z) && free(nx, y + h, nz) && !free(nx, y + h - 0.07, nz)) { y += h; return true; } return false; }

@@ -13,6 +13,8 @@ final class Sweep {
     private double dir, left, gone, v, yaw;
     /** @param arc most degrees to turn. @param pace about how many degrees a second. */
     Sweep(Brain b, double arc, double pace, double dip) {
+        // the corner of the eye does most of it
+        if (Vision.WIDE > 0) { arc = Math.max(40, arc * 0.5); pace *= 0.75; }
         this.b = b; this.pace = pace; this.dip = dip;
         Random r = b.rnd;
         p1 = r.nextDouble() * 6.28; p2 = r.nextDouble() * 6.28;
@@ -24,15 +26,15 @@ final class Sweep {
             if (seen(yaw + off)) continue;
             any = true;
             // what is within 40 degrees of the middle of the view counts as looked at
-            need[0] = Math.max(need[0], off - 40);
-            need[1] = Math.max(need[1], (360 - off) % 360 - 40);
+            need[0] = Math.max(need[0], off - 65);
+            need[1] = Math.max(need[1], (360 - off) % 360 - 65);
         }
         int k = !any || Math.abs(need[0] - need[1]) < 20 ? r.nextInt(2) : need[0] < need[1] ? 0 : 1;
         // never round and round like a lighthouse
         if (k == 0 && b.turned > 45) k = 1; else if (k == 1 && b.turned < -45) k = 0;
         dir = k == 0 ? 1 : -1;
-        left = any ? Math.max(50, Math.min(arc, need[k] + 15)) : Math.min(arc, 55 + r.nextInt(50));
-        left = Math.max(45, Math.min(left, 330 - dir * b.turned));
+        left = any ? Math.max(30, Math.min(arc, need[k] + 15)) : Math.min(arc, 30 + r.nextInt(30));
+        left = Math.max(28, Math.min(left, 330 - dir * b.turned));
     }
     /** Is the ground that way known already? */
     private boolean seen(double deg) {

@@ -248,7 +248,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (brain.run != Brain.Run.STOPPED || cfg.watchWhilePlaying) {
             double v = Math.max(30, Math.min(100, mc.options.fov().get())), aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
             double h = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(v / 2)) * Math.min(2.4, aspect)));
-            brain.perceive(Math.min(125, h), v, mc.options.getEffectiveRenderDistance() * 16);
+            brain.perceive(Math.min(150, h * 1.25), v, mc.options.getEffectiveRenderDistance() * 16);
         }
         if (brain.run == Brain.Run.PAUSED && (cfg.autoResumeSeconds > 0 || control.holding()) && brain.pauseWhy.startsWith("you") && mc.screen == null && System.currentTimeMillis() - lastInput > (cfg.autoResumeSeconds > 0 ? cfg.autoResumeSeconds : 40) * 1000L) { brain.resume(); say("Carrying on."); }
         brain.listen(null);

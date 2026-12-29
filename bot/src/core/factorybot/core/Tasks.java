@@ -1406,7 +1406,7 @@ public final class Tasks {
             int x = P.x(p), y = P.y(p), z = P.z(p);
             if (b.shut(p) || !want.crop && b.care().at(x, y, z, b.mem.info(x, y, z)) > (want.tree ? 299 : Care.gain(b.mem.info(x, y, z)))) return false;
             // down in the mine a piece up on the hill, or half a map away, is no reason to leave
-            if (want.ore && !b.me.openSky() && Surface.deep(b) && P.dist(p, b.me.x(), b.me.y(), b.me.z()) > (haul > 0 ? 22 : 30)) return false;
+            if ((want.ore || stone) && !b.me.openSky() && Surface.deep(b) && P.dist(p, b.me.x(), b.me.y(), b.me.z()) > (haul > 0 || stone ? 22 : 30)) return false;
             if (green() && b.hollow(x, y, z)) return false; // not down a hole with empty hands
             if ((sealed || side && !main.test(b.mem.info(x, y, z))) && b.mem.info(x, y, z).is(Cells.ORE) && !b.worthTaking(b.mem.info(x, y, z).id)) return false;
             if (side && !main.test(b.mem.info(x, y, z))) {
@@ -2196,6 +2196,19 @@ public final class Tasks {
         Recover(Brain b, int x, int y, int z) { super(b, "recover_items"); grave = null; told = true; at = P.pack(x, y, z); dim = b.me.dimension(); at(at); }
         /** Killed close by: go and look first. Only when the one that did it still stands there is it worth dressing up for. */
         Recover peek() { peek = true; return this; }
+        private boolean inGate() { for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) for (int h = 0; h <= 1; h++) if (b.mem.info(P.floor(b.me.x() + dx * 0.32), b.me.footY() + h, P.floor(b.me.z() + dz * 0.32)).is(Cells.PORTAL)) return true; return false; }
+        /** Places to stand beside a body that lies in or at a portal, all of them outside it. Null when there is no portal there. */
+        private List<Goal> gateSide(Sighting q) {
+            int bx = P.floor(q.x), by = P.floor(q.y + 0.2), bz = P.floor(q.z); boolean gate = false; List<Goal> l = new ArrayList<>();
+            for (int x = -3; x <= 3 && !gate; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 2; y++) gate |= b.mem.info(bx + x, by + y, bz + z).is(Cells.PORTAL);
+            if (!gate) return null;
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 1; y++) {
+                if (Math.hypot(x, z) > 2.3 || !b.mem.known(bx + x, by + y, bz + z)) continue;
+                boolean wet = false; for (int[] e : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) wet |= (e[0] == 0 && e[1] == 0) && (b.mem.info(bx + x, by + y, bz + z).is(Cells.PORTAL) || b.mem.info(bx + x, by + y + 1, bz + z).is(Cells.PORTAL));
+                if (!wet && !Double.isNaN(PathSearch.floorY(b.mem, bx + x, by + y, bz + z))) l.add(new Goal.At(bx + x, by + y, bz + z));
+            }
+            return l;
+        }
         private boolean peek; private int backs; private long lastHot = -9999;
         /** I am standing next to it: none of the questions about a trip back there matter any more. */
         Recover beside() { told = true; return this; }
@@ -2204,7 +2217,7 @@ public final class Tasks {
         protected R done(String w) {
             R r = over(super.done(w)); next();
             // a bag full of what I had on me then: home with it, everything else can wait
-            if (b.after == null && taken >= 8 && b.bag.free() < (b.me.dimension().equals(b.home == null ? "" : b.home.dim()) ? 20 : 5) && b.home != null && !b.doing(Set.of("raid"))) { b.event("note", "home with my things first"); b.after = new HomeWith(b).within(1200); }
+            if (b.after == null && taken >= 8 && b.bag.free() < 20 && b.home != null && b.home.dim().equals(b.me.dimension()) && !b.doing(Set.of("raid"))) { b.event("note", "home with my things first"); b.after = new HomeWith(b).within(1200); }
             return r;
         }
         /** I died here more than once: the other bodies close by are on the same trip. */
@@ -2274,7 +2287,15 @@ public final class Tasks {
                     }
                     if (hot != Long.MIN_VALUE) { filled++; b.nav.stop(); b.push(new Place(b, b.bag.building(), P.x(hot), P.y(hot), P.z(hot), false).within(6), "stone into the lava round my things"); return R.RUN; }
                 }
-                if (d > 2.6) {
+                // never with a foot in the portal: that takes me away before I have anything out of it
+                List<Goal> dry = gateSide(body);
+                if (dry != null && (inGate() || d > 3.1)) {
+                    Nav.State s = walk(b, out, dry.isEmpty() ? new Goal.Near(P.floor(body.x), P.floor(body.y + 0.2), P.floor(body.z), 3) : new Goal.Any(dry), through(b, tries));
+                    if (s == Nav.State.FAILED && ++tries > 2) return fail("cannot get to my body beside the portal: " + b.nav.why);
+                    if (s != Nav.State.MOVING) { b.nav.stop(); if (inGate()) { double gx = b.me.x() - body.x, gz = b.me.z() - body.z; out.move(b.me, gx, gz); } }
+                    return R.RUN;
+                }
+                if (dry == null && d > 2.6) {
                     Nav.State s = walk(b, out, new Goal.Near(P.floor(body.x), P.floor(body.y + 0.2), P.floor(body.z), 2), through(b, tries));
                     if (s == Nav.State.FAILED && ++tries > 2) return fail("cannot get to my body: " + b.nav.why);
                     if (s != Nav.State.MOVING) b.nav.stop();
@@ -2317,6 +2338,13 @@ public final class Tasks {
                     b.push(Descend.fits(b, P.x(at), fy, P.z(at)) ? new Descend(b, P.x(at), fy, P.z(at)).within(420) : new Goto(b, P.x(at), fy, P.z(at), 5).within(240), "it may have sunk to the bottom");
                     return R.RUN;
                 }
+            }
+            // killed at the portal: the body may have gone through it without me
+            if (!seen && taken == 0 && grave != null && !grave.moved) for (String o : new String[] {"minecraft:overworld", "minecraft:the_nether"}) {
+                Long here = b.portals.get(dim), there = b.portals.get(o);
+                if (o.equals(dim) || here == null || there == null || P.dist(at, P.x(here), P.y(here), P.z(here)) > 9) continue;
+                Brain.Grave g = new Brain.Grave(there, o, grave.worth, 0); g.moved = true; g.value = grave.value; g.when = grave.when; b.graves.add(g); b.save();
+                b.event("note", "not here: it may have gone through the portal, I look on the other side");
             }
             return done(taken > 0 ? "got my things back, " + taken + " stacks" : "went back, there was nothing left");
         }

@@ -18,6 +18,10 @@ public final class Vision {
     /** Extra spots worth a direct look (path ahead, block being mined). Only used when inside the view cone. */
     public final List<double[]> attention = new ArrayList<>();
     static final int AROUND = Integer.getInteger("AROUND", 0);
+    /** Sight lines each tick to all sides, level and a little up and down: what I walked past stays in mind, as with a wide screen and a map in the corner. Rock stops them like every other look. */
+    static final int WIDE = Integer.getInteger("WIDE", 100);
+    static final double WIDTH = 32;
+    private long wide;
     private long near;
     public long raysCast;
     /** Where the eye met nothing but darkness: a black hole in a hillside looks like this. */
@@ -52,6 +56,11 @@ public final class Vision {
             near += 1;
             double z = near * 0.6180339887498949 % 1 * 2 - 1, a = near * 0.7548776662466927 % 1 * Math.PI * 2, c = Math.sqrt(1 - z * z);
             ray(mem, ox, oy, oz, Math.cos(a) * c, z, Math.sin(a) * c, 5.5, range, gameTime);
+        }
+        for (int i = 0; i < WIDE; i++) {
+            wide += 1;
+            double a = wide * 0.6180339887498949 % 1 * Math.PI * 2, t = wide * 0.7548776662466927 % 1 * 2 - 1, e = Math.toRadians(t * Math.abs(t) * (t > 0 ? 85 : 60) - 4), c = Math.cos(e);
+            ray(mem, ox, oy, oz, Math.cos(a) * c, Math.sin(e), Math.sin(a) * c, WIDTH, range, gameTime);
         }
         for (int i = 0; i < maxRays; i++) {
             if ((i & 7) == 7 && System.nanoTime() > end) break;
@@ -134,7 +143,7 @@ public final class Vision {
             if (l > range) continue;
             // anything touching us is noticed whichever way we face
             boolean touching = Math.hypot(dx, dz) < s.width / 2 + 0.9 && s.y < oy + 0.5 && s.y + s.height > oy - 1.9;
-            boolean seen = touching && !s.item || l < 0.5 || inCone(dx / l, dy / l, dz / l, f, r, u, tanH, tanV)
+            boolean seen = touching && !s.item || l < 0.5 || (inCone(dx / l, dy / l, dz / l, f, r, u, tanH, tanV) || WIDE > 0 && s.item && l < 10)
                     && l <= lightRange(eye.lightAt(P.floor(s.x), P.floor(my), P.floor(s.z)), range) + (s.hostile ? 6 : 0)
                     && (clear(mem, ox, oy, oz, s.x, s.y + s.height * 0.85, s.z) || clear(mem, ox, oy, oz, s.x, my, s.z));
             Sighting old = sightings.get(s.id);

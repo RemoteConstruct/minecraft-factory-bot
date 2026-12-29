@@ -163,7 +163,7 @@ public final class Nav {
         o.bold = hopeless >= 2 && s.dig;
         o.lavaSea = a.dimension().equals("minecraft:the_nether");
         for (long p : b.leaks) (o.bold ? o.shut : o.keep).add(p);
-        o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
+        o.dive = Math.max(1, Math.min(a.food() > 6 && SWIM ? 20 : 4, (a.air() - 90) / (a.food() > 6 && SWIM ? 9 : 11))); // through a flooded doorway at most, never a dive
         o.deep = b.me.eyesInWater() ? b.under / 11 : 0;
         o.zones = b.live();
         if (!a.hasSky()) o.ledge = 4; // one hit from a ghast or a skeleton there and it is all over
@@ -536,6 +536,7 @@ public final class Nav {
 
         if (b.tick < recoverUntil) { recover(out); return; }
 
+        if (stroke(out)) return;
         // 4. walking: aim as far ahead as a straight line allows
         double tx = cx, tz = cz;
         int flat = at;
@@ -671,6 +672,47 @@ public final class Nav {
     }
 
     private int hopY = -9999;
+    private boolean breathe;
+    /**
+     * Swimming as a person does it: under with the head, run, and then flat through the water at twice the speed of bobbing up and down.
+     * Where the eyes point is where it goes, up a flooded staircase as well. Every now and then up for air.
+     */
+    private boolean stroke(Out out) {
+        Avatar a = b.me;
+        if (!SWIM || !a.inWater() || a.food() <= 6 || a.onGround() && !a.eyesInWater() || b.threats.busy() || style.careful || a.usingItem()) return false;
+        int last = at;
+        while (last < path.size() && last < at + 7) { PathSearch.Step t = path.get(last); if (t.kind != PathSearch.Kind.SWIM && !((t.kind == PathSearch.Kind.WALK || t.kind == PathSearch.Kind.UP || t.kind == PathSearch.Kind.DROP) && a.eyesInWater() && PathSearch.wet(b.mem.info(t.x, t.y + 1, t.z))) || t.dig.length > 0 || t.place || !PathSearch.wet(b.mem.info(t.x, t.y, t.z))) break; last++; }
+        int n = last - at; if (n < (a.swimming() ? 2 : 5)) return false;
+        PathSearch.Step t = path.get(at + Math.min(n - 1, 4));
+        for (int k = Math.min(n - 1, 4); k > 0; k--) { t = path.get(at + k); if (clearSwim(t.x, t.y, t.z)) break; }
+        // deep enough to lie in
+        if (!a.swimming() && !PathSearch.wet(b.mem.info(t.x, t.y - 1, t.z)) && !PathSearch.wet(b.mem.info(t.x, t.y + 1, t.z))) return false;
+        double dx = t.x + 0.5 - a.x(), dz = t.z + 0.5 - a.z(), flat = Math.max(0.3, Math.hypot(dx, dz));
+        if (flat < 0.8 && Math.abs(t.y - a.y()) < 1.2) return false;
+        if (a.air() < 110) breathe = true; else if (a.air() > a.maxAir() - 40) breathe = false;
+        boolean under = PathSearch.wet(b.mem.info(t.x, t.y + 1, t.z));
+        double up = t.y + (under ? 0.5 : 0.42) - a.eyeY(); // the eyes just below the surface
+        out.look = true; out.follow = true;
+        out.yaw = Math.toDegrees(Math.atan2(-dx, dz));
+        out.pitch = breathe && !under ? -30 : Math.max(-60, Math.min(50, -Math.toDegrees(Math.atan2(up, Math.min(flat, 3)))));
+        double off = Math.abs(Head.wrap(out.yaw - a.yaw()));
+        out.move(a, dx, dz);
+        if (off < 50) { out.fwd = true; out.back = out.left = out.right = false; }
+        if (!a.swimming()) { out.pitch = 10; if (!a.eyesInWater()) { out.jump = false; out.sneak = PathSearch.wet(b.mem.info(P.floor(a.x()), a.footY() - 1, P.floor(a.z()))) && a.eyeY() > t.y + 1.05; } }
+        out.sprint = !out.sneak;
+        nextGlance = Math.max(nextGlance, b.tick + 60);
+        return true;
+    }
+    static boolean SWIM = !Boolean.getBoolean("NOSWIM");
+    /** Nothing but water between me and there. */
+    private boolean clearSwim(int x, int y, int z) {
+        double dx = x + 0.5 - b.me.x(), dy = y + 0.4 - b.me.y(), dz = z + 0.5 - b.me.z(), l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        for (double q = 0.4; q < l; q += 0.4) for (double w = -0.28; w <= 0.28; w += 0.56) {
+            Cells.Info i = b.mem.info(P.floor(b.me.x() + dx * q / l + w * dz / l), P.floor(b.me.y() + 0.2 + dy * q / l), P.floor(b.me.z() + dz * q / l - w * dx / l));
+            if (i.height > 0) return false;
+        }
+        return true;
+    }
     static boolean HOP = !Boolean.getBoolean("NOHOP");
     /** Nothing over my head and firm level ground as far as the jump goes. */
     private boolean roomToHop(double tx, double tz, double run) {
@@ -725,11 +767,11 @@ public final class Nav {
         if (b.tick > nextGlance && b.tick > glanceUntil && !b.threats.busy() && s.kind == PathSearch.Kind.WALK) {
             // out to one side and back in one easy move, now and then on over to the other side
             sideStart = b.tick; sideLen = 34 + rnd.nextInt(24);
-            sideBy = (rnd.nextBoolean() ? 1 : -1) * (32 + rnd.nextInt(34));
-            sideBoth = style.curious || rnd.nextInt(3) == 0;
-            if (style.curious) sideBy = Math.signum(sideBy) * (62 + rnd.nextInt(24)); // looking for something: well out to both sides
+            sideBy = (rnd.nextBoolean() ? 1 : -1) * (14 + rnd.nextInt(16));
+            sideBoth = false;
+            if (style.curious) sideBy = Math.signum(sideBy) * (26 + rnd.nextInt(18)); // looking for something: a bit further out
             if (sideBoth) sideLen += 30;
-            nextGlance = b.tick + sideLen + 50 + rnd.nextInt(150);
+            nextGlance = b.tick + sideLen + (style.curious ? 160 : 320) + rnd.nextInt(320);
         }
         out.look = true;
         if (b.tick < glanceUntil) { out.yaw = glanceYaw; out.pitch = glancePitch; return; }
@@ -769,7 +811,7 @@ public final class Nav {
     private double sideBy;
     private boolean sideBoth;
     private void idleLook(Out out) {
-        if (b.tick < searching) { b.sweep(out, 140, 60, 6); return; }
+        if (b.tick < searching) { b.sweep(out, 80, 40, 6); return; }
         if (b.tick < glanceUntil) { out.look = true; out.yaw = glanceYaw; out.pitch = glancePitch; }
     }
 
