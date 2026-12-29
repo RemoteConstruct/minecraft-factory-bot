@@ -59,6 +59,8 @@ public final class PathSearch {
         /** Holes I shut, and whether they may be opened again because there is no other way. */
         public LongOpenHashSet shut = new LongOpenHashSet();
         public boolean bold;
+        /** The Nether: its lava sea reaches from about 18 up to 31, and every block dug under it may let it in. */
+        public boolean lavaSea;
         /** Machines, as boxes: people walk round them, they do not climb about on them. */
         public List<int[]> off = new ArrayList<>();
         /** Land of others, by chunk: nothing is dug or placed there and the way round is better. */
@@ -140,6 +142,7 @@ public final class PathSearch {
         double t = o.digCost.ticks(i);
         if (t < 0) return NO;
         t += risk;
+        if (o.lavaSea && y >= 15 && y <= 33) t += 70;
         if (Names.ice(i.id)) t += 160; // a floor to walk on: there is water under it, and more comes out of it
         if (w.info(x, y + 1, z).is(Cells.GRAVITY)) t += 25;
         digs.add(p);

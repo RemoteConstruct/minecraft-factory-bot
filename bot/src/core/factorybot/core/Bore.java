@@ -39,6 +39,7 @@ final class Bore extends Task {
             int cx = nx + u * dz, cy = y + h, cz = nz + u * dx;
             Cells.Info c = b.mem.info(cx, cy, cz);
             if (b.foreign(cx, cz)) return fail("claimed here");
+            if (b.steps().contains(P.pack(cx, cy, cz)) && c.height > 0) return fail("other stairs of mine");
             if (b.mem.known(cx, cy, cz) && c.height > 0) {
                 if (c.is(Cells.CONTAINER | Cells.MACHINE | Cells.SPAWNER | Cells.BED | Cells.WORKBENCH) || !Names.natural(c.id)) return fail("something stands in there");
                 if (c.needsTool && !a.harvests(b.mem.cell(cx, cy, cz), slot)) return fail("something in there the hammer would spoil");

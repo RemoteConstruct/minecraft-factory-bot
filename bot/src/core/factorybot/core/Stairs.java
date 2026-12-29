@@ -42,6 +42,7 @@ final class Stairs extends Task {
                 if (q.is(Cells.WATER | Cells.LAVA)) return fail(q.is(Cells.LAVA) ? "lava ahead" : "water ahead");
             }
         }
+        for (int h = 1; h >= -1; h--) if (b.steps().contains(P.pack(nx, y + h, nz)) && b.mem.info(nx, y + h, nz).height > 0) return fail("other stairs of mine");
         for (int h = 1; h >= -1; h--) {
             Cells.Info c = b.mem.info(nx, y + h, nz);
             if (b.mem.known(nx, y + h, nz) && c.height <= 0 && PathSearch.open(c)) continue;

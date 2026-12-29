@@ -143,6 +143,8 @@ public final class Nav {
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
         // shut in behind the holes I closed myself: the lava that ran in there may be long gone, only its source stays shut
         o.bold = hopeless >= 2 && s.dig;
+        o.lavaSea = a.dimension().equals("minecraft:the_nether");
+        if (!o.bold) for (long p : b.steps()) o.keep.add(p);
         for (long p : b.leaks) (o.bold ? o.shut : o.keep).add(p);
         o.dive = Math.max(1, Math.min(4, (a.air() - 90) / 11)); // through a flooded doorway at most, never a dive
         o.deep = b.me.eyesInWater() ? b.under / 11 : 0;
@@ -170,12 +172,14 @@ public final class Nav {
         // dig times are worked out here, on the client thread, for blocks already known
         double[] t = new double[b.mem.cells.size()];
         boolean hills = a.openSky() && !s.underground && !s.flee && !a.inWater() && b.threats.nearest() > 8;
+        boolean fists = b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) == 0;
         for (int i = 1; i < t.length; i++) {
             Cells.Info in = b.mem.cells.info(i);
             t[i] = !in.breakable() || in.height <= 0 || !Names.natural(in.id) || s.noLeaves && in.is(Cells.LEAVES) ? -1 : b.bag.bestDigTicks(i, bag);
             // with bare hands rock takes for ever: walk round, and only dig like that when there is no other way
             if (t[i] > (patient ? 260 : 60)) t[i] = -1;
             else if (hills && t[i] >= 0 && !in.is(Cells.LEAVES)) t[i] = t[i] * 1.5 + 22; // round the hill, not through it
+            if (fists && t[i] > 8 && in.tool.equals("pickaxe")) t[i] = t[i] * 4 + 60;
             if (t[i] > 60) t[i] *= hills ? 2.2 : 4; // my own tunnel and stairs, even the long way, before digging a new one with my fists
         }
         Cells cs = b.mem.cells;

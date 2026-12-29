@@ -30,6 +30,7 @@ final class Pokes extends Task {
         if (Math.sqrt(Math.pow(cx + 0.5 - w[0] * 0.5 - a.x(), 2) + Math.pow(cy + (w[1] == 1 ? 0 : 0.5) - a.eyeY(), 2) + Math.pow(cz + 0.5 - w[2] * 0.5 - a.z(), 2)) > REACH) return next();
         // neither water nor lava, nor anything loose, may come to me through the hole
         for (int[] d : Avatar.FACE) if (b.mem.info(cx + d[0], cy + d[1], cz + d[2]).is(Cells.WATER | Cells.LAVA)) return next();
+        if (b.steps().contains(P.pack(cx, cy, cz))) return next();
         Cells.Info c = b.mem.info(cx, cy, cz);
         if (b.mem.known(cx, cy, cz) && c.height <= 0) {
             if (cell != P.pack(cx, cy, cz)) { if (looked++ > 0 || far > 1) return next(); } // a cave or an old hole: enough seen

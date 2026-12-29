@@ -123,12 +123,44 @@ public final class Brain {
         }
         return best;
     }
+    private final Set<Long> steps = new HashSet<>(); private long stepsAt = -999; private String stepsDim = "";
+    /** What my stairs and the way to my mines stand on: the only way in and out of everything down there, so nobody digs into it. */
+    Set<Long> steps() {
+        if (tick - stepsAt < 60 && tick >= stepsAt && stepsDim.equals(dim)) return steps;
+        stepsAt = tick; stepsDim = dim; steps.clear();
+        List<List<Long>> l = new ArrayList<>(); for (Way w : ways) if (w.dim.equals(dim)) l.add(w.at); if (mine != null && mineDim.equals(dim)) l.add(mine);
+        for (List<Long> w : l) for (int i = 0; i + 1 < w.size(); i++) {
+            long p = w.get(i), q = w.get(i + 1); int n = Math.max(Math.abs(P.x(p) - P.x(q)), Math.abs(P.z(p) - P.z(q)));
+            if (n > 8) continue;
+            for (int k = 0; k <= Math.max(1, n); k++) {
+                double t = n == 0 ? k : (double) k / n; int x = (int) Math.round(P.x(p) + (P.x(q) - P.x(p)) * t), z = (int) Math.round(P.z(p) + (P.z(q) - P.z(p)) * t);
+                // the floor under it as I remember it, not only as the line between two marks has it
+                int y = (int) Math.round(P.y(p) + (P.y(q) - P.y(p)) * t);
+                for (int h = 1; h >= -2; h--) if (mem.known(x, y + h, z) && mem.info(x, y + h, z).height <= 0 && mem.info(x, y + h - 1, z).height > 0) { steps.add(P.pack(x, y + h - 1, z)); break; }
+            }
+        }
+        return steps;
+    }
     void lostWay(List<Long> way) { ways.removeIf(w -> w.at.get(0).equals(way.get(0))); }
     void keepMine() {
         if (crumbs.size() > 3) keepWay();
         if (crumbs.size() < 6 || P.y(crumbs.get(0)) - P.y(crumbs.get(crumbs.size() - 1)) < 6) return;
         if (mine != null && mineDim.equals(me.dimension()) && far(mine.get(0), crumbs.get(0)) > 12 && far(mine.get(0), home == null ? mine.get(0) : home.pos) < 150) return;
         mine = new ArrayList<>(crumbs); mineDim = me.dimension();
+    }
+    private final List<Long> route = new ArrayList<>(); private String routeDim = "";
+    /** The way I came since I left home or stepped out of the portal, without the detours: whoever goes back for my things takes it again. */
+    private void route() {
+        if (!routeDim.equals(dim)) { route.clear(); routeDim = dim; }
+        if (!me.onGround() && !me.inWater()) return;
+        if (home != null && home.dim.equals(dim) && me.openSky() && Math.hypot(P.x(home.pos) - me.x(), P.z(home.pos) - me.z()) < 16) route.clear();
+        long p = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()));
+        if (route.isEmpty()) { route.add(p); return; }
+        double last = far(route.get(route.size() - 1), p);
+        if (last > 24) { route.clear(); route.add(p); return; }
+        if (last < 3) return;
+        for (int i = 0; i < route.size(); i++) if (far(route.get(i), p) < 2.5) { route.subList(i + 1, route.size()).clear(); return; }
+        if (route.size() < 1200) route.add(p);
     }
     private void crumb() {
         if (!me.hasSky()) { crumbs.clear(); return; }
@@ -178,7 +210,7 @@ public final class Brain {
      */
     boolean kept(int x, int y, int z) {
         if (farm != Long.MIN_VALUE && farmDim.equals(dim) && Math.abs(x - P.x(farm)) <= Farm.HALF + 1 && Math.abs(z - P.z(farm)) <= Farm.HALF + 1 && y >= P.y(farm) - 2 && y <= P.y(farm) + 1) return true;
-        return stations.inside(dim, x, y, z);
+        return stations.inside(dim, x, y, z) || steps().contains(P.pack(x, y, z));
     }
     boolean kept(long p) { return kept(P.x(p), P.y(p), P.z(p)); }
     /** Not now, or not ours. */
@@ -233,7 +265,7 @@ public final class Brain {
     final List<int[]> dryWater = new ArrayList<>(), lowGround = new ArrayList<>();
     final LongOpenHashSet been = new LongOpenHashSet();
     /** Where we died and left our things, newest last. */
-    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; String by = ""; public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
+    public static final class Grave { public final long at; final String dim; final boolean worth; int tries, goes; public double value = -1; String by = ""; List<Long> route = List.of(); public long when = -1000000; public Grave(long at, String dim, boolean worth, int tries) { this.at = at; this.dim = dim; this.worth = worth; this.tries = tries; } }
     public final List<Grave> graves = new ArrayList<>();
     /** Where I died, the best trip first: what lies there against how far it is. The newest body is often the one with a stone pickaxe on it. */
     List<Grave> byWorth() {
@@ -679,7 +711,7 @@ public final class Brain {
                         readZones(o, "zones", zones); readZones(o, "deaths", deaths);
                         if (o.has("farm")) { JsonObject q = o.getAsJsonObject("farm"); farm = q.get("at").getAsLong(); farmDim = q.get("dimension").getAsString(); farmed = tick; if (q.has("when")) reapedAt = q.get("when").getAsLong(); }
                         if (o.has("bed")) bedAt = o.get("bed").getAsLong();
-                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (q.has("when")) g.when = q.get("when").getAsLong(); if (q.has("value")) g.value = q.get("value").getAsDouble(); graves.add(g); }
+                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (q.has("when")) g.when = q.get("when").getAsLong(); if (q.has("value")) g.value = q.get("value").getAsDouble(); if (q.has("route")) { g.route = new ArrayList<>(); for (JsonElement r : q.getAsJsonArray("route")) g.route.add(r.getAsLong()); } graves.add(g); }
                         if (o.has("protected")) for (var e : o.getAsJsonObject("protected").entrySet()) { Map<Long, String> q = new HashMap<>(); for (var x : e.getValue().getAsJsonObject().entrySet()) q.put(Long.parseLong(x.getKey()), x.getValue().getAsString()); barredIn.put(e.getKey(), q); }
                         if (o.has("stations")) try { stations.fromJson(o.getAsJsonArray("stations")); } catch (RuntimeException e) { log("saved stations were not readable: " + e); }
                         if (o.has("build")) try { job = Build.Job.fromJson(o.getAsJsonObject("build")); } catch (RuntimeException e) { log("saved build was not readable: " + e); }
@@ -730,7 +762,7 @@ public final class Brain {
         if (farm != Long.MIN_VALUE) { JsonObject q = new JsonObject(); q.addProperty("at", farm); q.addProperty("dimension", farmDim); q.addProperty("when", reapedAt); o.add("farm", q); }
         if (bedAt != Long.MIN_VALUE) o.addProperty("bed", bedAt);
         if (!caves.isEmpty()) { JsonArray w = new JsonArray(); caves.forEach((p, v) -> { if (v <= tick) w.add(p); }); JsonObject q = new JsonObject(); q.addProperty("dimension", dim); q.add("at", w); o.add("caves", q); }
-        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("when", g.when); q.addProperty("value", g.value); w.add(q); } o.add("graves", w); }
+        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("when", g.when); q.addProperty("value", g.value); if (!g.route.isEmpty() && g.route.size() < 500) { JsonArray r = new JsonArray(); g.route.forEach(r::add); q.add("route", r); } w.add(q); } o.add("graves", w); }
         barredIn.put(dim, new HashMap<>(barred));
         JsonObject pr = new JsonObject();
         barredIn.forEach((k, v) -> { if (v.isEmpty()) return; JsonObject q = new JsonObject(); v.forEach((x, y) -> q.addProperty("" + x, y)); pr.add(k, q); });
@@ -847,6 +879,8 @@ public final class Brain {
         if (leap) fetching = false; // meant to: there is nothing to fetch
         // two bodies can lie side by side, so the older one stays on the list too
         if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); { int k = cause.indexOf(" by "); if (k > 0) g.by = cause.substring(k + 4).trim(); } g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
+            if (route.size() > 6) g.route = new ArrayList<>(route.subList(0, route.size() - (cause.contains("lava") || cause.contains("ire") ? 3 : 1)));
+            route.clear();
             graves.add(g); }
         siege = !leap && tick - wokeAt < 1300 ? siege + 1 : 0;
         if (!leap) fell.add(me.gameTime());
@@ -1124,6 +1158,7 @@ public final class Brain {
         if (tick % 40 == 0 && !me.dead()) { lastCarried = carried(); valuables = false; for (ItemView i : me.bag()) if (!i.empty() && i.maxDamage > 0 && i.id.matches(".*(iron|diamond|netherite)_.*")) valuables = true; }
         if (tick % 10 == 0 && me.onGround() && me.hasSky() && me.openSky() && !inPit()) skyPos = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()));
         if (tick % 4 == 0) crumb();
+        if (tick % 4 == 0) route();
         if (tick % 40 == 0) borders();
         if (tick % 20 == 0) herds();
         if (tick % 60 == 0) caves();

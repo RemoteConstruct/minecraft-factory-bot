@@ -181,7 +181,7 @@ public final class Gate {
     /** Walk into a portal and wait until the world changes. */
     static final class Go extends Task {
         private final String to;
-        private int tries, legs;
+        private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
         private boolean near, covered;
         boolean bare;
@@ -212,6 +212,13 @@ public final class Gate {
             }
             if (tries > 4) return fail("I cannot get through the portal");
             if (!bare && to.equals("minecraft:the_nether") && b.plan.on && b.plan.finished.contains("armor") && b.me.armor() < 10) return fail("not into the Nether without armour, iron first");
+            if (!bare && kit < 3 && to.equals("minecraft:the_nether") && b.plan.on && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 150) {
+                // over there grows no wood: a pickaxe that lasts, and what the next one is made of
+                int k = kit++, life = 0; for (ItemView i : b.me.bag()) if (i.kind.equals("pickaxe") && !i.cheap() && !i.spent()) life += i.left();
+                if (k == 0 && life < 160) { b.push(Work.obtain(b, "minecraft:iron_pickaxe", b.bag.count("minecraft:iron_pickaxe") + 1).within(500), "a good pickaxe for the other side"); return R.RUN; }
+                if (k == 1 && b.bag.count("minecraft:stick") < 8) { b.push(Work.obtain(b, "minecraft:stick", 12).within(300), "handles for over there"); return R.RUN; }
+                if (k == 2 && b.bag.count("minecraft:crafting_table") == 0) { b.push(Work.obtain(b, "minecraft:crafting_table", 1).within(300), "a table for over there"); return R.RUN; }
+            }
             if (gate == Long.MIN_VALUE) {
                 gate = find(b);
                 if (gate == Long.MIN_VALUE) {

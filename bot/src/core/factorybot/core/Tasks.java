@@ -268,6 +268,20 @@ public final class Tasks {
         private final long born = b.tick;
     }
 
+    /** Straight home, and what I carry into the chests. */
+    static final class HomeWith extends Task {
+        private int phase;
+        HomeWith(Brain b) { super(b, "home_with_it"); note = "my things into the chests"; }
+        public R tick(Out out) {
+            if (b.home == null) return done("no home");
+            if (phase == 0) { phase = 1; if (!b.home.dim().equals(b.me.dimension())) { b.push(new Gate.Go(b, b.home.dim()).within(500), "home with it"); return R.RUN; } }
+            if (!b.home.dim().equals(b.me.dimension())) return fail("I do not get home");
+            if (phase == 1) { phase = 2; b.push(new GoHome(b).within(900), "home with it"); return R.RUN; }
+            if (phase == 2) { phase = 3; Task w = Work.wear(b, false); if (w != null) { b.push(w, "putting it on"); return R.RUN; } }
+            if (phase == 3) { phase = 4; b.push(new Deposit(b, "junk", 0, null).within(200), "into the chests"); return R.RUN; }
+            return done("home with it");
+        }
+    }
     public static final class GoHome extends Task {
         private int tries;
         private boolean upped;
@@ -946,7 +960,7 @@ public final class Tasks {
             else if (what.equals("minecraft:obsidian") && b.me.dimension().equals("minecraft:overworld")) { mode = "strip"; want.bestY = -52; } // down there is the lava to make it from
             else if (want.bestY != 9999) mode = "strip";
             // in the Nether everything of rock comes out of a tunnel: out in the open the ghasts shoot
-            if (b.me.dimension().equals("minecraft:the_nether") && ("" + what + " " + item).matches("(?s).*(netherrack|quartz|nether_gold|gold_nugget|magma|blackstone).*")) { mode = "strip"; want.bestY = Math.max(36, Math.min(100, P.floor(b.me.y()) - 3)); }
+            if (b.me.dimension().equals("minecraft:the_nether") && ("" + what + " " + item).matches("(?s).*(netherrack|quartz|nether_gold|gold_nugget|magma|blackstone).*")) { mode = "strip"; want.bestY = b.me.y() < 24 ? Math.max(8, Math.min(13, P.floor(b.me.y()))) : Math.max(36, Math.min(100, P.floor(b.me.y()) - 3)); /* from 16 to 33 the lava sea is overhead or all round: under it or over it, never through */ }
             main = want.block;
             stone = Set.of("cobblestone", "stone", "cobbled_deepslate", "andesite", "diorite", "granite").contains(Names.path(what));
             side = want.ore && b.cfg.sideOres && b.me.dimension().equals("minecraft:overworld");
@@ -1199,7 +1213,7 @@ public final class Tasks {
                 giveUp = ""; digs = 0; lost = 0; // saw some on the way back
             }
             if (want.tree && mining == Long.MIN_VALUE && !inTree() && treeOver(out)) return R.RUN;
-            if (g >= n && !inTree() && needCollect && b.bag.free() > 0 && want.ore) { needCollect = false; b.push(new Collect(b, side ? want.item.or(Names::fromOre) : want.item, 7, 8).at_(lastDug), "drops"); return R.RUN; } // nothing stays lying there
+            if (g >= n && !inTree() && needCollect && b.bag.free() > 0 && want.ore) { needCollect = false; b.push(new Collect(b, want.item.or(Names::fromOre), 7, 8).at_(lastDug), "drops"); return R.RUN; } // nothing stays lying there
             if (g >= n && !inTree() && !hauling()) { b.bag.logsAsBlocks = false; return done("got " + g + " " + want.word); }
             // more than was asked for is a bonus: never worth a trip for a chest or the last of the pickaxe
             if (g >= enough && !inTree() && mining == Long.MIN_VALUE && want.ore && (b.bag.free() <= 1 || b.bag.count(i -> i.kind.equals("pickaxe") && !i.cheap() && i.left() > 12) == 0)) return done("got " + g + " " + want.word + ", that is enough");
@@ -1241,7 +1255,7 @@ public final class Tasks {
             long go = next != Long.MIN_VALUE && planFor == lastDug && ok(next) && canGet(next, b.me.reach() - 0.1) ? next : inReach(far, Long.MIN_VALUE);
             next = Long.MIN_VALUE;
             if (go != Long.MIN_VALUE) return begin(out, go);
-            if (needCollect && !inTree()) { needCollect = false; b.push(new Collect(b, want.crop ? s -> true : side ? want.item.or(Names::fromOre) : want.item, want.tree ? 9 : 7, 12).at_(lastDug), "drops"); return R.RUN; }
+            if (needCollect && !inTree()) { needCollect = false; b.push(new Collect(b, want.crop ? s -> true : want.ore ? want.item.or(Names::fromOre) : want.item, want.tree ? 9 : 7, 12).at_(lastDug), "drops"); return R.RUN; }
             if (b.nav.state != Nav.State.MOVING || targets.isEmpty() || b.tick % 100 == 0) {
                 List<Long> t = sealed && b.me.openSky() ? List.of() : find(); // a night job: under ground or not at all
                 if (sealed && !t.isEmpty()) { t = new ArrayList<>(t); t.removeIf(p -> P.dist(p, b.me.x(), b.me.y(), b.me.z()) > 22); }
@@ -1628,7 +1642,7 @@ public final class Tasks {
         private int soaked, moved;
         private long lowCheck, noMine;
         private int soft;
-        private boolean woodTrip, under, bedLooked, handles, box;
+        private boolean woodTrip, under, bedLooked, handles, box, unloaded;
         /** What a person puts in the bag before a long dig, as far as we own it: spare pickaxe, sticks, a table, torches. */
         private boolean pack() {
             if (b.recipes == null) { kit = 9; return false; }
@@ -1640,6 +1654,7 @@ public final class Tasks {
             wood += own.getOrDefault("minecraft:stick", 0) * 2 / 3;
             // sticks for new pickaxes are the one thing a mine does not have
             if (wood < 36 && !woodTrip && (want.ore || n > 32)) { woodTrip = true; b.push(new Gather(b, "logs", 9).deeper(1).reach(90), "wood for spare tools"); return true; }
+            if (!unloaded) { unloaded = true; if (b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 60 && Deposit.ballast(b) >= 2 && b.chests.hasSpaceNear(b.home.pos(), 40, b.me.dimension())) { b.push(new Deposit(b, "junk", 0, null).within(120), "not down there with that"); return true; } }
             if (!bedLooked && !b.nightWork()) {
                 bedLooked = true;
                 if (b.bag.count(q -> q.id.endsWith("_bed")) == 0) for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(b.me.dimension()) && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 200) for (String q : r.items.keySet()) if (q.endsWith("_bed")) { b.push(new Withdraw(b, q, 1, null).within(200), "for the night down there"); return true; }
@@ -1707,6 +1722,30 @@ public final class Tasks {
         /** Where the tunnel has been already, and when it last came to a new place. */
         private final Set<Long> walked = new HashSet<>();
         private long newGround, leakSeen = b.tick;
+        /** How much of the rock on both sides of a tunnel that way I have not looked into yet, 0 to 1. Old tunnels close by count against it. */
+        private double fresh(int[] f, int dx, int dz, int from, int len) {
+            int n = 0; double v = 0;
+            for (int s = from; s < from + len; s++) for (int l = -4; l <= 4; l++) {
+                if (l == 0) continue;
+                int x = f[0] + dx * s + dz * l, z = f[2] + dz * s + dx * l;
+                n++;
+                if (!b.mem.known(x, f[1] + 1, z)) v++;
+                else if (b.mem.info(x, f[1] + 1, z).height <= 0) v -= 2;
+            }
+            return v / n;
+        }
+        /** The way with the most rock I know nothing of; null when they are all much the same or all shut. */
+        private int[] freshest(int[] f) {
+            int[] best = null; double bs = 0.3;
+            for (int k = 0; k < 4; k++) {
+                int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
+                if (!goodWay(f, dx, dz)) continue;
+                double v = Math.max(fresh(f, dx, dz, 3, 12), fresh(f, dx, dz, 9, 16) - 0.15);
+                if (v > bs) { bs = v; best = new int[] {dx, dz}; }
+            }
+            return best;
+        }
+        private int[] judged;
         /** End of a lane: over to the next one. With no room to the side, a few levels lower. */
         private void turn(int[] f) {
             if (sideStep == null) { mainX = dirX; mainZ = dirZ; blockedSides = 0; }
@@ -1739,7 +1778,7 @@ public final class Tasks {
             int[] f = Nav.feet(a, b.mem);
             // under a tree or a ledge is still up top, that is where the bag gets packed
             boolean top = a.openSky() || a.hasSky() && b.skyPos != Long.MIN_VALUE && P.y(b.skyPos) - a.y() <= 4 && Math.hypot(P.x(b.skyPos) - a.x(), P.z(b.skyPos) - a.z()) < 12;
-            if (!a.openSky()) { if (kit == 4 && !top) under = true; } else if (under) { under = false; kit = 0; woodTrip = bedLooked = extras = fed = handles = box = false; } // came up for something: fill up again
+            if (!a.openSky()) { if (kit == 4 && !top) under = true; } else if (under) { under = false; kit = 0; woodTrip = unloaded = bedLooked = extras = fed = handles = box = false; } // came up for something: fill up again
             if (want.ore && a.openSky() && a.dayTime() < 12000 && !b.armed() && b.recipes != null && blades++ < 2) { b.push(Work.obtain(b, "minecraft:stone_sword", 1), "not down there without a weapon"); return R.RUN; }
             if (kit < 4 && depth == 0 && top && pack()) return R.RUN;
             if (top && !fed && (want.ore || sealed) && !b.hasTask("food") && !b.hasTask("forage") && !b.hasTask("hunt")) {
@@ -1863,6 +1902,15 @@ public final class Tasks {
                 // lanes side by side, five blocks apart, like mowing a lawn: never through ground already looked at
                 if (sideStep != null && Math.hypot(f[0] - sideStep[0], f[2] - sideStep[1]) >= (poked != null ? 10 : 5)) { dirX = -mainX; dirZ = -mainZ; sideStep = null; }
                 for (int k = 0; k < 5 && !goodWay(f, dirX, dirZ); k++) turn(f);
+                // right along an old tunnel there is nothing to find: where the rock is new
+                if (want.ore && sideStep == null && b.mem.info(f[0], f[1], f[2]).height <= 0 && (judged == null || Math.abs(f[0] - judged[0]) + Math.abs(f[2] - judged[2]) + Math.abs(f[1] - judged[1]) >= 6)) {
+                    judged = f.clone();
+                    if (fresh(f, dirX, dirZ, 3, 12) < 0.3) {
+                        int[] q = freshest(f);
+                        if (q != null && (q[0] != dirX || q[1] != dirZ)) { b.log("gather: old tunnels along there, on to the " + (q[0] > 0 ? "east" : q[0] < 0 ? "west" : q[1] > 0 ? "south" : "north")); dirX = mainX = q[0]; dirZ = mainZ = q[1]; b.nav.stop(); poked = null; }
+                        else if (q == null && b.tick - levelAt > 1200) { levelAt = b.tick; b.log("gather: old tunnels on every side at y " + f[1] + ", another level"); b.nav.stop(); deeper(); return R.RUN; }
+                    }
+                }
                 note += ", tunnelling";
                 g = null;
             }
@@ -2037,7 +2085,7 @@ public final class Tasks {
         private int looks, clicks, tries, empties, taken, blind, digs, downs;
         private final Set<String> left = new HashSet<>();
         private long wait, dig = Long.MIN_VALUE;
-        private boolean seen, sunk, counted; private int filled;
+        private boolean seen, sunk, counted, retraced; private int filled;
         public Recover(Brain b) { this(b, b.graves.isEmpty() ? null : b.byWorth().get(0)); }
         Recover(Brain b, Brain.Grave g) { super(b, "recover_items"); grave = g; told = false; at = g == null ? Long.MIN_VALUE : g.at; dim = g == null ? "" : g.dim; if (g != null) at(at); }
         /** A place someone told us about. */
@@ -2046,7 +2094,12 @@ public final class Tasks {
         Recover beside() { told = true; return this; }
         private R over(R r) { if (grave != null) { if (r == R.DONE && (seen || taken > 0) || ++grave.tries > 2) b.graves.remove(grave); b.save(); } return r; }
         protected R fail(String w) { return over(super.fail(w)); }
-        protected R done(String w) { R r = over(super.done(w)); next(); return r; }
+        protected R done(String w) {
+            R r = over(super.done(w)); next();
+            // a bag full of what I had on me then: home with it, everything else can wait
+            if (b.after == null && taken >= 8 && b.bag.free() < 20 && b.home != null && !b.doing(Set.of("raid"))) { b.event("note", "home with my things first"); b.after = new HomeWith(b).within(1200); }
+            return r;
+        }
         /** I died here more than once: the other bodies close by are on the same trip. */
         private void next() {
             if (b.bag.free() < 4 || b.me.health() < 12 || b.threats.busy()) return;
@@ -2118,6 +2171,11 @@ public final class Tasks {
                     if (blind > 400) return fail("I cannot get a clear view of my body");
                 }
                 return R.RUN;
+            }
+            // the way I went that time is open and known: along it, not through new rock from somewhere else
+            if (!arrived && !retraced && grave != null && grave.route.size() > 5 && P.dist(at, b.me.x(), b.me.y(), b.me.z()) > 14 && b.me.onGround()) {
+                long s = grave.route.get(0);
+                if (P.dist(s, b.me.x(), b.me.y(), b.me.z()) < 40) { retraced = true; b.nav.stop(); b.push(new WayBack(b, grave.route).within(500), "the way I went that time"); return R.RUN; }
             }
             if (!arrived) {
                 if (downs < 2 && b.me.onGround() && Descend.fits(b, P.x(at), P.y(at), P.z(at))) { downs++; b.nav.stop(); b.push(new Descend(b, P.x(at), P.y(at), P.z(at)).within(420), "my things lie down there"); return R.RUN; }
@@ -2525,6 +2583,20 @@ public final class Tasks {
             return l;
         }
         /** What stays in the bag when it is emptied: the good tools, some food, one stack to build with, light and a table. */
+        private static int plate(String id) { String p = Names.path(id); return p.startsWith("netherite") ? 6 : p.startsWith("diamond") ? 5 : p.startsWith("iron") ? 4 : p.startsWith("chainmail") ? 3 : p.startsWith("golden") ? 2 : 1; }
+        /** A piece no better than what I have on: it takes a place in the bag and is lost with me. A golden helmet keeps the piglins quiet. */
+        static boolean spareArmour(Brain b, ItemView i) {
+            String[] part = {"_boots", "_leggings", "_chestplate", "_helmet"};
+            if (i.empty() || i.maxDamage <= 0 || i.id.endsWith("golden_helmet")) return false;
+            for (int k = 0; k < 4 && b.me.bag().size() > 39; k++) if (i.id.endsWith(part[k])) { ItemView on = b.me.bag().get(36 + k); return !on.empty() && plate(on.id) >= plate(i.id); }
+            return false;
+        }
+        /** Stacks that are of no use down in a mine and would be missed: worth the few steps to a chest at home before going. */
+        static int ballast(Brain b) {
+            Set<Integer> stay = holdOn(b); int n = 0;
+            for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !stay.contains(s) && !b.wanted(i.id) && b.worths.price(i) >= 20) n += spareArmour(b, i) ? 2 : 1; }
+            return n;
+        }
         static Set<Integer> holdOn(Brain b) {
             Set<Integer> hold = new HashSet<>();
             Map<String, Integer> n = new HashMap<>();
@@ -2535,6 +2607,7 @@ public final class Tasks {
             // best first: strong tools, then those with the most left in them, then big stacks
             l.sort(Comparator.comparingDouble(i -> i.maxDamage > 0 ? -Math.min(i.left(), 400) - i.attack * 60 - (i.id.contains("diamond") || i.id.contains("netherite") ? 1000 : 0) : i.nutrition > 0 ? -i.nutrition * (double) i.count : -i.count - (i.id.equals("minecraft:cobblestone") ? 100 : 0)));
             for (ItemView i : l) {
+                if (spareArmour(b, i)) continue;
                 String k = i.kind.equals("torch") ? "torch" : !i.kind.isEmpty() ? i.kind : i.maxDamage > 0 ? i.id : i.nutrition > 0 && !i.riskyFood ? "food" : i.id.equals("minecraft:stick") ? "stick" : i.id.equals("minecraft:crafting_table") ? "table" : i.id.equals("minecraft:water_bucket") ? "bucket" : i.building ? "build" : "";
                 int most = switch (k) { case "" -> 0; case "pickaxe" -> 3; case "food", "torch" -> 2; default -> 1; };
                 // down in the mine: what the job at hand is made of stays with me, or I come back for it from the top of the stairs
