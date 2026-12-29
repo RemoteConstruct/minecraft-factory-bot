@@ -231,6 +231,8 @@ public final class PathSearch {
         if (down > o.dive) return;
         if (down > 0) cost += 25;
         if (!o.off.isEmpty() && !inside && on(x, y, z)) return;
+        // not one stone of mine goes into a machine: it stands in the way of what has to run or flow there
+        if ((k == Kind.PILLAR || k == Kind.BRIDGE) && !o.off.isEmpty()) for (int[] q : o.off) if (x >= q[0] && x <= q[3] && z >= q[2] && z <= q[5] && y - 1 >= q[1] && y - 1 <= q[4]) return;
         double ng = g[cur] + cost;
         long p = P.pack(x, y, z);
         int i = at.get(p);

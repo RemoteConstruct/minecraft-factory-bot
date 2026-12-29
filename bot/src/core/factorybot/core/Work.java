@@ -1773,7 +1773,7 @@ public final class Work {
                     if (!b.mem.known(cx, h + 1, cz) || b.mem.info(cx, h + 1, cz).height > 0 || b.mem.info(cx, h, cz).height > 0) continue;
                     if (view(cx + 0.5, h + 1.62, cz + 0.5) == null) continue;
                     int need = h - g - 1;
-                    double s = need * 3 + Math.hypot(cx + 0.5 - b.me.x(), cz + 0.5 - b.me.z()) * 0.4 + (on ? 9 : 0);
+                    double s = need * 3 + Math.hypot(cx + 0.5 - b.me.x(), cz + 0.5 - b.me.z()) * 0.4 + (on ? 60 : 0);
                     if (s < bs) { bs = s; best = new int[] {cx, g + 1, cz, h}; }
                 }
             }
@@ -2109,6 +2109,7 @@ public final class Work {
         private int fires;
         private boolean mended;
         /** Blown up or dug away by mistake: the cannon puts in what is missing and leaves the rest alone. */
+        private int hands;
         private boolean mend() {
             if (b.cannon == null || b.job != null && b.job.started && b.job.stage != Build.Stage.DONE) return false;
             try {
@@ -2121,6 +2122,15 @@ public final class Work {
                 };
                 Map<String, Integer> all = h.materials(b.cannon::cost), miss = h.materials(b.cannon::cost, gone);
                 if (miss.isEmpty()) return false;
+                // a few plain stones: by hand, the cannon and its powder are for more than that
+                if (hands < 3 && miss.keySet().stream().allMatch(k -> k.matches("minecraft:(polished_)?andesite|minecraft:cobblestone")) && miss.values().stream().mapToInt(Integer::intValue).sum() <= 10) {
+                    hands++; fixed++; int n = 0;
+                    List<int[]> l = new ArrayList<>(); for (int[] p : h.blocks) if (gone.test(p)) l.add(p);
+                    l.sort(Comparator.comparingInt((int[] p) -> -h.world(p, s.x, s.y, s.z, s.turns)[1])); // the last pushed is done first: from the ground up
+                    for (int[] p : l) { int[] w = h.world(p, s.x, s.y, s.z, s.turns); b.push(new Tasks.Place(b, Schem.id(h.palette.get(p[3])), w[0], w[1], w[2], false).within(60), "a stone that is missing in " + s.id); n++; }
+                    for (var e : miss.entrySet()) if (b.bag.count(e.getKey()) < e.getValue()) b.push(new Get(b, Map.of(e.getKey(), e.getValue()), true), "stones for " + s.id);
+                    return n > 0;
+                }
                 Orders.Order o = new Orders.Order();
                 o.task = "build"; o.args.put("what", m.schematic.toLowerCase(Locale.ROOT)); o.args.put("x", s.x); o.args.put("y", s.y); o.args.put("z", s.z); o.args.put("rotation", s.turns * 90);
                 String no = Build.say(b, o);
@@ -2136,6 +2146,20 @@ public final class Work {
             } catch (java.io.IOException | RuntimeException e) { b.log("mend: " + e); return false; }
         }
         /** Blocks of the plan that are not there. */
+        /** Stones of mine that lie inside a machine where nothing belongs, the highest first. */
+        static List<int[]> litter(Brain b, Stations.Built s) {
+            List<int[]> l = new ArrayList<>(); Stations.Module m = b.stations.modules.get(s.id);
+            if (b.cannon == null || m == null) return l;
+            try {
+                Schem h = Schem.read(b.cannon.read(m.schematic)); Set<Long> own = new HashSet<>();
+                for (int[] p : h.blocks) if (!Schem.id(h.palette.get(p[3])).endsWith(":air")) { int[] w = h.world(p, s.x, s.y, s.z, s.turns); own.add(P.pack(w[0], w[1], w[2])); }
+                int[] q = b.stations.box(s);
+                for (int y = q[4] + 3; y >= q[1]; y--) for (int x = q[0]; x <= q[3]; x++) for (int z = q[2]; z <= q[5]; z++) if (!own.contains(P.pack(x, y, z)) && b.mem.known(x, y, z) && Set.of("minecraft:cobblestone", "minecraft:dirt", "minecraft:cobbled_deepslate", "minecraft:netherrack", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff").contains(b.mem.info(x, y, z).id)) l.add(new int[] {x, y, z});
+            } catch (java.io.IOException | RuntimeException e) { }
+            // a generator makes its own cobblestone in there
+            if (m.harvest && s.after >= m.after.size()) l.clear();
+            return l;
+        }
         private String gaps() {
             if (b.cannon == null) return "";
             try {
@@ -2599,7 +2623,8 @@ public final class Work {
         private boolean ok = true, moved;
         private String childNote = "";
         public MakeModule(Brain b, Stations.Module m, Integer x, Integer y, Integer z, int turns) { super(b, "build_module"); this.m = m; fx = x; fy = y; fz = z; this.turns = turns; note = m.id; }
-        public void childDone(Task c, boolean good) { ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
+        private int swept; private boolean sweeping;
+        public void childDone(Task c, boolean good) { if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
         private int dug;
         private int[] made; private boolean flatOk;
         private final Set<Long> notHere = new HashSet<>();
@@ -2700,6 +2725,7 @@ public final class Work {
                 if (!ok && checked) return bad(childNote);
                 if (!ok) { ok = true; if (s.after > 0) s.after--; if (++tries > 3) return bad("starting it: " + childNote); }
                 if (s.after < m.after.size()) {
+                    if (swept < 24) { List<int[]> l = Repair.litter(b, s); if (!l.isEmpty()) { if (swept++ == 0) b.log("clearing " + l.size() + " stones out of " + m.id); int[] c = l.get(0); sweeping = true; b.push(new Tasks.Mine(b, c[0], c[1], c[2]).within(70), "that does not belong in the machine"); return R.RUN; } }
                     Stations.Step t = m.after.get(s.after);
                     if (!t.use.isEmpty() && b.bag.count(t.use) == 0) { if (++tries > 4) return bad("no " + t.use + ": " + childNote); b.push(new Get(b, Map.of(t.use, 1), true), "to start " + m.id); return R.RUN; }
                     int[] w = b.stations.at(s, t.x, t.y, t.z);
