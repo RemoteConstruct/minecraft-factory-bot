@@ -205,6 +205,8 @@ public final class Nav {
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
+        // down here what I have not seen is rock, not air: else every way looks short and open, and falls through with the first block I take out
+        if (s.dig && !s.underground && !s.flee && !a.openSky() && !a.inWater()) { o.unknownIsRock = true; o.unknownCost = 1; o.rockTicks = rock(a) + (a.hasSky() ? 14 : 34); }
         // over there every step beside a drop or lava costs so much that a careful search looks at everything near before it goes on
         o.greed = a.hasSky() ? 1.15 : 2.2;
         if (think > 1) { o.maxNodes = Math.max(o.maxNodes, near ? 300000 : 1500000); o.maxMillis = near ? 2000 : 8000; o.greed = 5; }
@@ -212,6 +214,12 @@ public final class Nav {
         return o;
     }
 
+    /** How long the common rock here takes with what I have. */
+    private double rock(Avatar a) {
+        int id = b.mem.cells.find(a.hasSky() ? a.y() < 8 ? "minecraft:deepslate[axis=y]" : "minecraft:stone" : "minecraft:netherrack");
+        double t = id == 0 ? a.hasSky() ? 12 : 4 : b.bag.bestDigTicks(id, a.bag());
+        return t < 0 ? 60 : Math.min(120, t);
+    }
     private static Goal freeze(Goal g, Remembered snap) {
         if (g instanceof Goal.Reach r) return new Goal.Reach(r.bx(), r.by(), r.bz(), r.reach(), snap);
         if (g instanceof Goal.Face f) return new Goal.Face(f.bx(), f.by(), f.bz(), f.face(), f.reach(), snap, f.over(), f.not());
