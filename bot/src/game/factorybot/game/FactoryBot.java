@@ -71,7 +71,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private <T extends net.neoforged.bus.api.Event> void on(EventPriority p, Class<T> k, java.util.function.Consumer<T> c) { hooks.add(c); NeoForge.EVENT_BUS.addListener(p, false, k, c); }
     private boolean closed;
     @Override public void command(String line) { guard("command", () -> chat(line)); }
-    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
+    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "look", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
     @Override public void close() {
         if (closed) return;
         closed = true;
@@ -403,14 +403,12 @@ public final class FactoryBot implements factorybot.shell.Live {
         n = n.replaceAll("[^A-Za-z0-9 _.-]", "_").trim();
         return n.isEmpty() || n.startsWith(".") ? "world_" + n : n;
     }
-    private long lidAt = Long.MIN_VALUE; private MenuView lid; private boolean told;
+    private long lidAt = Long.MIN_VALUE; private MenuView lid; /** Switched on by the player with /bot look, for this visit only. */ private boolean look;
     /** On a server that is only to be looked at: eyes open, hands in the pockets. What the player opens there is noted as well. */
     private void looking() {
-        String ip = mc.getCurrentServer() == null ? "" : mc.getCurrentServer().ip;
-        if (ip.isEmpty() || SafetyGate.check(true, false, ip, cfg.watchServers) != null || cfg.watchServers.contains("*") || body.dead()) return;
+        if (!look || body.dead()) return;
         String w = worldName(), key = w + "|" + eyes.dimension();
         if (!key.equals(worldKey)) { brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
-        if (!told) { told = true; say("I only look here: what you see is remembered, I press nothing."); }
         brain.perceive(125, 80, mc.options.getEffectiveRenderDistance() * 16);
         MenuView m = body.menu();
         if (m == null) {
@@ -418,7 +416,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             lid = null; Avatar.Cross c = body.cross(); lidAt = c != null && c.block() ? P.pack(c.x(), c.y(), c.z()) : Long.MIN_VALUE;
         } else if (m.own > 0 && (m.kind.equals("chest") || m.kind.equals("other"))) lid = m;
     }
-    private void left() { told = false; lid = null; speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
+    private void left() { look = false; lid = null; speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
         if (brain == null || worldKey.isEmpty()) return;
         worldKey = "";
         letGo();
@@ -517,6 +515,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             case "reload" -> { List<String> bad = reload(); say(bad.isEmpty() ? "Settings loaded." : "Problems: " + String.join("; ", bad)); return; }
             case "ask" -> { if (blocked != null) { say("I will not act here: " + blocked + "."); return; } say(brain.askClaude(p.length > 1 ? p[1].trim() : "")); return; }
             case "answer" -> { say(p.length > 1 && brain.answer(null, p[1].trim()) ? "Got it." : "No open question with that answer."); return; }
+            case "look" -> { if (mc.hasSingleplayerServer()) { say("That is for a server. Here I look all the time."); return; } look = !look; if (!look) brain.leave(); if (!look) worldKey = ""; say(look ? "Looking only: walk round and open your chests. What you see is remembered, I press nothing. /bot look again ends it." : "Not looking any more. What I saw is saved."); return; }
             case "link" -> { say(link == null ? "No link folder." : "Link folder: " + cfg.linkDir + (link.problem.isEmpty() ? " (working)" : " (problem: " + link.problem + ")")); return; }
             default -> { }
         }
