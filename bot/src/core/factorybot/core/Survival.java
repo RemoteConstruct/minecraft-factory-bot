@@ -188,7 +188,8 @@ public final class Survival {
         // the stairs down are the cover from what flies and shoots: no running about in the open now
         if (b.hasTask("cover") && b.threats.mode == Threats.Mode.FLEE && b.threats.target != null && b.threats.target.type.endsWith("ghast")) return false;
         // behind my own walls: they can knock, I have better things to do
-        boolean walls = b.threats.busy() && !a.openSky() && !a.inWater() && boxed();
+        boolean walls = b.threats.busy() && !a.openSky() && !a.inWater() && (boxed() || Haven.shut(b) && b.threats.nearest() > 1.6);
+        if (walls && Haven.in(b) && b.hasTask("travel")) return false; // the trip itself waits in there until I am well
         if (walls && !b.hasTask("shelter") && b.tick > boxRest && b.hasWork()) {
             boxRest = b.tick + 400; boxSince = -999;
             b.push(new Tasks.Shelter(b).walled(), "walled in: getting better in here");
@@ -220,7 +221,7 @@ public final class Survival {
         if (eat(out)) return true;
         // badly hurt with monsters about, or in the dark: out of sight first, then heal, then on with the job
         boolean dusk = a.hasSky() && a.dayTime() > 12700 && a.dayTime() < 23000;
-        if (a.health() <= (dusk ? 11 : 9) && b.tick > hideAt && b.hasWork() && !b.hasTask("shelter") && !b.hasTask("sleep") && !a.inWater() && a.onGround() && a.menu() == null && (dusk && a.openSky() || b.threats.nearest() < 24) && b.threats.nearest() > 8 && !creeper(20) && b.bag.countBuilding() > 0 && (b.hands.canHeal() || dusk && a.openSky() && !b.nearHome(P.floor(a.x()), P.floor(a.z())))) {
+        if (a.health() <= (dusk ? 11 : 9) && b.tick > hideAt && !Haven.in(b) && b.hasWork() && !b.hasTask("shelter") && !b.hasTask("sleep") && !a.inWater() && a.onGround() && a.menu() == null && (dusk && a.openSky() || b.threats.nearest() < 24) && b.threats.nearest() > 8 && !creeper(20) && b.bag.countBuilding() > 0 && (b.hands.canHeal() || dusk && a.openSky() && !b.nearHome(P.floor(a.x()), P.floor(a.z())))) {
             hideAt = b.tick + 2400;
             resting = 0;
             b.push(new Tasks.Shelter(b).heal(), "badly hurt: hide and get better");
@@ -656,7 +657,7 @@ public final class Survival {
         // far enough for the moment: into the ground, before they are here again
         boolean archers = DIGIN && b.threats.archersOnly();
         boolean run4 = homeward() != null;
-        if (b.threats.hide && !fuse && !run4 && (archers || b.tick - fleeSince > 30) && (archers || b.threats.nearest() > GAP || b.tick - fleeSince > 140 && b.threats.nearest() > 8) && a.onGround() && !a.inWater() && b.tick > digAt && !b.hasTask("shelter") && !b.hasTask("sleep") && b.hasWork() && b.bag.countBuilding() > 0) {
+        if (b.threats.hide && !fuse && !run4 && !Haven.in(b) && (archers || b.tick - fleeSince > 30) && (archers || b.threats.nearest() > GAP || b.tick - fleeSince > 140 && b.threats.nearest() > 8) && a.onGround() && !a.inWater() && b.tick > digAt && !b.hasTask("shelter") && !b.hasTask("sleep") && b.hasWork() && b.bag.countBuilding() > 0) {
             digAt = b.tick + 300; hideAt = b.tick + 1200;
             b.push(new Tasks.Shelter(b).heal(), "too many of them: out of sight until I am well");
             return false;
@@ -829,6 +830,7 @@ public final class Survival {
         if (l.isEmpty()) {
             if (!on) return false;
             boxSince = -999; boxNot = b.tick + 200;
+            if (Haven.in(b)) return false;
             if (b.tasks().isEmpty() || !b.tasks().get(0).name.equals("shelter")) b.push(new Tasks.Shelter(b).walled(), "walled in: getting better in here");
             return true;
         }

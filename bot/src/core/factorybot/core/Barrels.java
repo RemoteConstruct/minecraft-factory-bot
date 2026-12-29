@@ -347,7 +347,7 @@ public final class Barrels {
      * nobody waits beside it. Walls that no barrels stand in yet get plain stone for now, the barrels take its place later.
      */
     public static final class Bedroom extends Task {
-        private int tries, looks, clicks; private String err = "";
+        private int tries, looks, clicks, shuts; private String err = "";
         private long wait; private boolean carry;
         private final Map<Long, Integer> tried = new HashMap<>();
         public Bedroom(Brain b) { super(b, "bedroom"); note = "my bed goes behind the barrels"; }
@@ -424,6 +424,7 @@ public final class Barrels {
                 b.push(new Tasks.Place(b, d, s.x, s.y, dz, true).within(20), "a door");
                 return R.RUN;
             }
+            if ("true".equals(b.mem.info(s.x, s.y, dz).prop("open")) && shuts < 6) { if (!at(s.x, s.z + 1, out)) return R.RUN; if (b.hands.click(out, s.x, s.y, dz)) { shuts++; wait = b.tick + 15; } return R.RUN; }
             // 3. light, or something hatches in here
             if (b.bag.count("minecraft:torch") > 0 && b.mem.info(s.x - 2, s.y, s.z + 2).is(Cells.AIR) && tried.merge(2L, 1, Integer::sum) < 3) { b.push(new Tasks.Place(b, "minecraft:torch", s.x - 2, s.y, s.z + 2, true).within(20), "light in here"); return R.RUN; }
             // 4. the bed

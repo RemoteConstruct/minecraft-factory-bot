@@ -1,0 +1,144 @@
+package factorybot.core;
+
+import java.util.*;
+
+/**
+ * A small room round the Nether side of the portal: the back of it walled up, two by two in front of it with a roof, a door at the end.
+ * Whoever waits outside does not get at me while the world loads, I get well in there before I go out, and nobody follows me home through it.
+ */
+public final class Haven extends Task {
+    private static final String BRICK = "minecraft:cobblestone";
+    static final int NEED = 44;
+    /** Lowest left portal block, along which axis it runs, and to which side of it the room lies. */
+    private int x, y, z, wide, high, ax, az, side;
+    private boolean laid; private int shuts, steps; private long shutAt;
+    private int fails, looks, rounds; private String err = "";
+    private final Map<Long, Integer> tried = new HashMap<>();
+    public Haven(Brain b) { super(b, "haven"); note = "a safe room round the portal"; }
+    public void childDone(Task c, boolean good) { if (!good) { fails++; err = c.note; } }
+
+    static String key() { return "haven minecraft:the_nether"; }
+    /** The spot in the room to stand on, when there is one, and only while it belongs to the portal I use. */
+    static long spot(Brain b) { long p = b.portals.getOrDefault(key(), Long.MIN_VALUE); Long g = b.portals.get("minecraft:the_nether"); return p == Long.MIN_VALUE || g == null || P.dist(p, P.x(g), P.y(g), P.z(g)) > 8 ? Long.MIN_VALUE : p; }
+    /** In there, or still in the portal that opens into it: no hole in the ground is any better. */
+    static boolean in(Brain b) { if (!b.me.dimension().equals("minecraft:the_nether")) return false; long p = spot(b); return p != Long.MIN_VALUE && Math.hypot(P.x(p) + 0.5 - b.me.x(), P.z(p) + 0.5 - b.me.z()) < 2.6 && Math.abs(P.y(p) - b.me.y()) < 2; }
+    /** In there with the door closed. */
+    static boolean shut(Brain b) {
+        if (!in(b)) return false;
+        long p = spot(b); boolean door = false;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { Cells.Info i = b.mem.info(P.x(p) + dx, P.y(p), P.z(p) + dz); if (i.is(Cells.DOOR)) { door = true; if ("true".equals(i.prop("open"))) return false; } }
+        return door;
+    }
+    static boolean wanted(Brain b) {
+        return b.me.dimension().equals("minecraft:the_nether") && spot(b) == Long.MIN_VALUE && b.tick > b.havenAt && b.bag.count(BRICK) >= NEED && !b.threats.busy() && b.threats.nearest() > 12 && b.me.health() > 11 && !b.foreign(P.floor(b.me.x()), P.floor(b.me.z()));
+    }
+    private boolean portal(int a, int c, int d) { return b.mem.info(a, c, d).id.endsWith("nether_portal"); }
+    /** u along the portal from its lowest left block, v up, w away from it to the side of the room. */
+    private int[] at(int u, int v, int w) { return new int[] {x + ax * u + az * side * w, y + v, z + az * u + ax * side * w}; }
+    private boolean find() {
+        Long g = b.portals.get("minecraft:the_nether"); if (g == null) return false;
+        long best = Long.MIN_VALUE; double bd = 9;
+        for (int a = -6; a <= 6; a++) for (int c = -4; c <= 4; c++) for (int d = -6; d <= 6; d++) if (portal(P.x(g) + a, P.y(g) + c, P.z(g) + d)) { double q = Math.sqrt(a * a + c * c + d * d); if (q < bd) { bd = q; best = P.pack(P.x(g) + a, P.y(g) + c, P.z(g) + d); } }
+        if (best == Long.MIN_VALUE) return false;
+        x = P.x(best); y = P.y(best); z = P.z(best);
+        while (portal(x, y - 1, z)) y--;
+        boolean alongX = portal(x + 1, y, z) || portal(x - 1, y, z); ax = alongX ? 1 : 0; az = alongX ? 0 : 1;
+        while (portal(x - ax, y, z - az)) { x -= ax; z -= az; }
+        wide = 1; while (wide < 8 && portal(x + ax * wide, y, z + az * wide)) wide++;
+        high = 1; while (high < 8 && portal(x, y + high, z)) high++;
+        // the side that takes less work, and never one with lava in it
+        double[] cost = new double[2];
+        for (int s = 0; s < 2; s++) { side = s == 0 ? 1 : -1; for (int u = -1; u <= wide; u++) for (int v = -1; v <= high; v++) for (int w = 1; w <= 4; w++) { int[] c = at(u, v, w); Cells.Info i = b.mem.info(c[0], c[1], c[2]); if (i.is(Cells.LAVA)) cost[s] += 100; else if (!b.mem.known(c[0], c[1], c[2])) cost[s] += 0.5; else if (v >= 0 && v < high && u >= 0 && u < wide && i.height > 0) cost[s] += i.breakable() ? 2 : 100; else if (v == -1 && i.height <= 0) cost[s] += 1.5; } }
+        side = cost[0] <= cost[1] ? 1 : -1;
+        return high <= 4 && wide <= 4 && Math.min(cost[0], cost[1]) < 100;
+    }
+    private boolean firm(int[] c) { Cells.Info i = b.mem.info(c[0], c[1], c[2]); return b.mem.known(c[0], c[1], c[2]) && i.is(Cells.FULL) && !i.is(Cells.GRAVITY); }
+    /** What has to stand, in the order in which it can be put there. */
+    private List<int[]> walls() {
+        List<int[]> l = new ArrayList<>();
+        // the back of the portal first, from outside
+        for (int v = -1; v < high; v++) for (int u = 0; u < wide; u++) l.add(at(u, v, -1));
+        for (int w = 1; w <= 3; w++) for (int u = 0; u < wide; u++) l.add(at(u, -1, w));
+        for (int v = 0; v < high; v++) for (int w = 1; w <= 2; w++) { l.add(at(-1, v, w)); l.add(at(wide, v, w)); }
+        for (int w = 1; w <= 2; w++) for (int u = 0; u < wide; u++) l.add(at(u, high, w));
+        for (int v = 0; v < high; v++) for (int u = 0; u < wide; u++) if (u != 0 || v > 1) l.add(at(u, v, 3));
+        return l;
+    }
+    private static String door(Brain b) { for (int k = 0; k < 36; k++) { ItemView i = b.me.bag().get(k); if (!i.empty() && i.id.endsWith("_door") && !i.id.contains("iron") && !i.id.contains("trap")) return i.id; } return ""; }
+    static boolean hasDoor(Brain b) { return !door(b).isEmpty(); }
+    private R stop(String why) { b.havenAt = b.tick + 6000; b.nav.stop(); return fail(why); }
+    private boolean go(int[] c, Out out) {
+        double dx = c[0] + 0.5 - b.me.x(), dz = c[2] + 0.5 - b.me.z();
+        if (Math.hypot(dx, dz) < 0.36 && Math.abs(b.me.y() - c[1]) < 0.6) { b.nav.stop(); return true; }
+        if (Math.hypot(dx, dz) < 0.9 && b.me.onGround() && b.me.footY() == c[1]) { b.nav.stop(); out.move(b.me, dx, dz); out.sneak = true; return false; }
+        Nav.State s = Tasks.walk(b, out, new Goal.At(c[0], c[1], c[2]), new Nav.Style().place(true));
+        if (s == Nav.State.FAILED) { b.nav.stop(); fails++; err = "no way to " + P.str(P.pack(c[0], c[1], c[2])) + ": " + b.nav.why; }
+        return false;
+    }
+    public R tick(Out out) {
+        if (!b.me.dimension().equals("minecraft:the_nether")) return fail("that was in the Nether");
+        if (!laid) { if (!find()) { if (++looks > 60) return stop("no place for a room at this portal"); b.lookAround(out); return R.RUN; } laid = true; b.nav.stop(); }
+        if (fails > 14) return stop("the safe room does not get on: " + err);
+        if (b.threats.busy() && b.threats.nearest() < 8) return stop("not while they are here");
+        at(P.pack(x, y, z));
+        // four seconds in there and I am gone again: out of it before anything else
+        if (b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) {
+            int[] o = at(0, 0, 1); double dx = o[0] + 0.5 + ax * 0 - b.me.x(), dz = o[2] + 0.5 - b.me.z();
+            if (++steps > 200) return stop("I do not get out of the portal");
+            if (b.mem.info(o[0], o[1], o[2]).height > 0 || b.mem.info(o[0], o[1] + 1, o[2]).height > 0) { side = -side; if (steps % 40 != 0) { for (int v = 1; v >= 0; v--) if (clear(at(0, v, 1))) return R.RUN; } }
+            b.nav.stop(); out.move(b.me, dx, dz); return R.RUN;
+        }
+        // out of the way with what fills the room, never a chest or a machine
+        for (int v = high - 1; v >= 0; v--) for (int w = 1; w <= 2; w++) for (int u = 0; u < wide; u++) { int[] c = at(u, v, w); if (clear(c)) return R.RUN; }
+        for (int v = 1; v >= 0; v--) { int[] c = at(0, v, 3); if (!b.mem.info(c[0], c[1], c[2]).is(Cells.DOOR) && clear(c)) return R.RUN; }
+        int open = 0; int[] next = null;
+        for (int[] c : walls()) if (!firm(c)) {
+            if (tried.getOrDefault(P.pack(c[0], c[1], c[2]), 0) > 3) continue;
+            open++;
+            if (next == null && held(c)) next = c;
+        }
+        if (next != null) {
+            note = "a safe room round the portal, " + open + " to go";
+            if (b.bag.count(BRICK) == 0) return stop("no more stone for the safe room");
+            tried.merge(P.pack(next[0], next[1], next[2]), 1, Integer::sum);
+            b.push(new Tasks.Place(b, BRICK, next[0], next[1], next[2], false).within(15), "a wall round the portal"); return R.RUN;
+        }
+        if (open > 0 && rounds++ < 3) { tried.clear(); return R.RUN; }
+        if (open > 0 && rounds == 4) for (int[] c : walls()) if (!firm(c)) b.log("haven: nothing holds " + P.str(P.pack(c[0], c[1], c[2])));
+        int[] d = at(0, 0, 3), in = at(0, 0, 2);
+        if (!b.mem.info(d[0], d[1], d[2]).is(Cells.DOOR)) {
+            String q = door(b);
+            if (q.isEmpty()) return stop("no door for the safe room");
+            if (!go(in, out)) return R.RUN;
+            if (tried.merge(1L, 1, Integer::sum) > 4) return stop("the door will not stand: " + err);
+            b.push(new Tasks.Place(b, q, d[0], d[1], d[2], true).within(15), "a door"); return R.RUN;
+        }
+        // a click too many opens it again right after it is put up
+        if ("true".equals(b.mem.info(d[0], d[1], d[2]).prop("open")) && shuts < 6) { if (b.tick < shutAt) return R.RUN; if (!go(in, out)) return R.RUN; if (b.hands.click(out, d[0], d[1], d[2])) { shuts++; shutAt = b.tick + 15; } return R.RUN; }
+        String leak = leak();
+        if (!leak.isEmpty()) return stop("the safe room stays open at " + leak);
+        int[] t = at(wide - 1, 0, 2);
+        if (b.bag.count("minecraft:torch") > 0 && b.mem.info(t[0], t[1], t[2]).is(Cells.AIR) && tried.merge(2L, 1, Integer::sum) < 3) { b.push(new Tasks.Place(b, "minecraft:torch", t[0], t[1], t[2], true).within(10), "light in the safe room"); return R.RUN; }
+        int[] s = at(0, 0, 2);
+        b.portals.put(key(), P.pack(s[0], s[1], s[2])); b.save();
+        b.event("haven", "a safe room stands round the portal in the Nether, at " + P.str(P.pack(s[0], s[1], s[2])));
+        return done("a safe room round the portal");
+    }
+    private boolean held(int[] c) { for (int[] f : Avatar.FACE) if (firm(new int[] {c[0] + f[0], c[1] + f[1], c[2] + f[2]})) return true; return false; }
+    private boolean clear(int[] c) {
+        Cells.Info i = b.mem.info(c[0], c[1], c[2]);
+        if (!b.mem.known(c[0], c[1], c[2]) || i.height <= 0 || i.is(Cells.CONTAINER | Cells.MACHINE) || !i.breakable() || tried.merge(-P.pack(c[0], c[1], c[2]) - 7, 1, Integer::sum) > 3) return false;
+        b.push(new Tasks.Mine(b, c[0], c[1], c[2]).within(15), "room for the safe room"); return true;
+    }
+    /** From inside on foot to somewhere outside, or "" when there is no way but the door. */
+    private String leak() {
+        Deque<int[]> q = new ArrayDeque<>(); Set<Long> been = new HashSet<>(); q.add(new int[] {0, 0, 1});
+        while (!q.isEmpty()) {
+            int[] c = q.poll(); int[] p = at(c[0], c[1], c[2]);
+            if (!been.add(P.pack(p[0], p[1], p[2]))) continue;
+            if (c[0] < 0 || c[0] >= wide || c[1] < 0 || c[1] >= high || c[2] < 0 || c[2] > 2) return P.str(P.pack(p[0], p[1], p[2]));
+            for (int[] f : Avatar.FACE) { int[] n = {c[0] + f[0], c[1] + f[1], c[2] + f[2]}, w = at(n[0], n[1], n[2]); Cells.Info i = b.mem.info(w[0], w[1], w[2]); if (i.height < 0.9 && !i.is(Cells.DOOR)) q.add(n); }
+        }
+        return "";
+    }
+}

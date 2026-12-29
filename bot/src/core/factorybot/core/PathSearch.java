@@ -162,7 +162,7 @@ public final class PathSearch {
 
     private boolean theirs(int x, int z) { return !o.foreign.isEmpty() && o.foreign.contains(P.pack(x >> 4, 0, z >> 4)); }
     private double extras(int x, int y, int z) {
-        double c = 0;
+        double c = w.info(x, y, z).is(Cells.PORTAL) ? 150 : 0; // whoever goes through there by chance is somewhere else
         for (Danger d : o.dangers) {
             double dy = (d.y - y) * 0.6, r = Math.sqrt((d.x - x - 0.5) * (d.x - x - 0.5) + dy * dy + (d.z - z - 0.5) * (d.z - z - 0.5));
             if (r < d.r) c += d.weight * (1 - r / d.r);

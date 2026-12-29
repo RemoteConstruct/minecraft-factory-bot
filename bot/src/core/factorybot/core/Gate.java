@@ -160,7 +160,7 @@ public final class Gate {
             if (kit == 3) { kit = 4; if (hard && b.bag.weapon().empty() && b.recipes != null) { b.push(Work.obtain(b, "minecraft:stone_sword", 1).within(200), "not there with bare hands"); return true; } }
             // most of what kills over there throws or shoots, and one ingot and a few planks stop that
             if (kit == 4 && !guarded) { guarded = true; if (noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield against what they throw"); return true; } if (b.bag.count("minecraft:shield") > 0) { Task w = Work.wear(b, true); if (w != null) { b.push(w, "putting it on"); return true; } } }
-            if (kit == 4) { kit = 5; if (b.bag.countBuilding() < (hard ? 32 : 12)) { b.push(new Tasks.Gather(b, "minecraft:cobblestone", hard ? 32 : 12).within(240), "blocks to build with over there"); return true; } }
+            if (kit == 4) { kit = 5; boolean room = b.plan.on && Haven.spot(b) == Long.MIN_VALUE && b.tick > b.havenAt; if (room && !Haven.hasDoor(b) && b.recipes != null) b.push(Work.obtain(b, "minecraft:oak_door", 1).within(120), "a door for the safe room"); int n = room ? Haven.NEED + 8 : hard ? 32 : 12; if ((room ? b.bag.count("minecraft:cobblestone") : b.bag.countBuilding()) < n) { b.push(room ? Work.obtain(b, "minecraft:cobblestone", n).within(240) : new Tasks.Gather(b, "minecraft:cobblestone", n).within(240), "blocks to build with over there"); return true; } }
             return false;
         }
         /** The nearest of my graves in the Nether that is worth it, close enough to where the portal comes out. */
@@ -196,7 +196,7 @@ public final class Gate {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean near, covered, retraced, meal, hunted, spare; private long rested;
+        private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
         boolean bare;
         /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
         private boolean out, calm; private long hurtAt; private float was = 99;
@@ -224,6 +224,17 @@ public final class Gate {
             }
             if (b.me.dimension().equals(to)) {
                 if (arrived == 0) { arrived = b.tick; b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
+                if (to.equals("minecraft:the_nether")) {
+                    long home = Haven.spot(b);
+                    // behind walls and a door: out of the portal, look, get well, and only then out
+                    if (home != Long.MIN_VALUE) {
+                        if (Math.hypot(P.x(home) + 0.5 - b.me.x(), P.z(home) + 0.5 - b.me.z()) > 0.6 && b.tick - arrived < 160) { Nav.State s = Tasks.walk(b, out, new Goal.At(P.x(home), P.y(home), P.z(home)), new Nav.Style()); if (s == Nav.State.FAILED) { b.nav.stop(); b.portals.remove(Haven.key()); b.save(); } return R.RUN; }
+                        b.nav.stop();
+                        if (b.me.health() < 17 && b.tick - arrived < 1200 && (b.me.food() >= 18 || b.hands.hasFood(false)) && b.threats.nearest() > 1.8) { note = "getting well in the safe room"; if (b.me.food() < 20 && b.hands.hasFood(false)) b.hands.eat(out, false); else b.lookAround(out); return R.RUN; }
+                        return done("arrived in " + to);
+                    }
+                    if (!built && b.tick - arrived > 20 && Haven.wanted(b)) { built = true; b.push(new Haven(b).within(240), "a safe room first"); return R.RUN; }
+                }
                 if (to.equals("minecraft:the_nether") && !bare && !covered && b.tick - arrived > 6) { covered = true; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) { b.push(new Cover(b).within(120), "out of sight of the ghasts"); return R.RUN; } }
                 if (covered) { b.nav.stop(); return done("arrived in " + to); }
                 // look before stepping out
@@ -254,6 +265,13 @@ public final class Gate {
                 if (k == 3 && noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield for the other side"); return R.RUN; }
                 if (k == 1 && b.bag.count("minecraft:stick") < 8) { b.push(Work.obtain(b, "minecraft:stick", 12).within(300), "handles for over there"); return R.RUN; }
                 if (k == 2 && b.bag.count("minecraft:crafting_table") == 0) { b.push(Work.obtain(b, "minecraft:crafting_table", 1).within(300), "a table for over there"); return R.RUN; }
+            }
+            // stone and a door for the room round the portal over there, once
+            if (!stones && !this.out && to.equals("minecraft:the_nether") && b.plan.on && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension()) && Haven.spot(b) == Long.MIN_VALUE && b.tick > b.havenAt) {
+                stones = true;
+if (b.bag.count("minecraft:cobblestone") < Haven.NEED && !Work.bring(b, Map.of("minecraft:cobblestone", Haven.NEED + 12), "stone for a safe room over there")) b.push(Work.obtain(b, "minecraft:cobblestone", Haven.NEED + 12).within(300), "stone for a safe room over there");
+                if (!Haven.hasDoor(b)) b.push(Work.obtain(b, "minecraft:oak_door", 1).within(200), "a door for the safe room");
+                return R.RUN;
             }
             // one shield on the arm is enough: the spare one stays in a chest at home, not in a slot over there
             if (!spare && !this.out && !bare && to.equals("minecraft:the_nether") && b.home != null && b.home.dim().equals(b.me.dimension())) {

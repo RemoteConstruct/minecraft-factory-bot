@@ -1405,6 +1405,7 @@ public final class Brain {
     /** Whatever job or reflex is moving us: never walk into lava, fire or a deadly drop that is in plain sight. */
     private int[] peek;
     /** Stepping into a portal: the last tick of it. */
+    long havenAt;
     long entering = -99, covering = -99, noSail, sailing = -99, getOut = -99;
     private int peeked;
     /** A running jump carries four blocks: is there ground to land on, or a cliff? */
