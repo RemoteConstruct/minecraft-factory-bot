@@ -25,7 +25,12 @@ public abstract class Task {
     java.util.function.LongPredicate watch;
     Task within(int seconds) { deadline = b.tick + seconds * 20L; return this; }
 
-    protected Task(Brain b, String name) { this.b = b; this.name = name; this.startTick = b.tick; }
+    /** The world it was started in. A walk, a hole, a look round belong to one world: carried on in another they lead anywhere. */
+    final String born;
+    private static final java.util.Set<String> LOCAL = java.util.Set.of("goto", "gather", "stairs", "mine", "place", "collect", "explore", "look_around", "look_at", "survey", "cover", "catch_blaze", "descend", "way_back", "way_down", "hunt", "into_cave", "surface", "rise", "break_out", "pokes", "bore", "visit", "withdraw", "deposit", "shelter", "perch", "steps_down", "torch", "sail", "pour", "use", "forage", "loot");
+    boolean lost() { return LOCAL.contains(name) && b.me != null && !born.isEmpty() && !born.equals(b.me.dimension()); }
+
+    protected Task(Brain b, String name) { this.b = b; this.name = name; this.startTick = b.tick; born = b.me == null ? "" : b.me.dimension(); }
     public abstract R tick(Out out);
     /** Something else took over: let go of anything held open. */
     public void pause() {}

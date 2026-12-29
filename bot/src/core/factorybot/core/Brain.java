@@ -1498,7 +1498,8 @@ public final class Brain {
         shutIn();
         Task t = stack.peek();
         Task.R r;
-        if (t.refused != null) { t.note = t.refused; r = Task.R.FAIL; }
+        if (t.lost()) { t.note = "that was in " + t.born; nav.stop(); r = Task.R.FAIL; }
+        else if (t.refused != null) { t.note = t.refused; r = Task.R.FAIL; }
         else if (tick > t.deadline) { t.note = "it took too long: " + t.describe(); r = Task.R.FAIL; }
         else if (++t.active > 4800 && SMALL.contains(t.name)) { t.note = "it took too long: " + t.describe() + (nav.why.isEmpty() ? "" : " (" + nav.why + ")"); event("too_long", t.note + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z())); r = Task.R.FAIL; }
         else try { r = stuck(t) ? Task.R.FAIL : t.tick(out); }
@@ -1590,6 +1591,12 @@ public final class Brain {
     private long outAt;
     /** Walled in, by my own blocks as often as not: every way fails, whatever the job is. */
     private void shutIn() {
+        // up on a tree or on a pillar of my own, and no way down that the search can see: down through what I stand on
+        if (nav.hopeless >= 4 && tick >= outAt && me.openSky() && me.onGround() && me.menu() == null && !stack.isEmpty() && !hasTask("climb_down") && !hasTask("pour") && !hasTask("build") && ClimbDown.high(this)) {
+            outAt = tick + 600; nav.hopeless = 0; nav.stop();
+            event("note", "up here there is no way on: down through what I stand on");
+            push(new ClimbDown(this).within(90), "down from up here"); return;
+        }
         if (nav.hopeless < 6 || tick < outAt || me.openSky() || hasTask("break_out") || hasTask("shelter") || hasTask("sleep") || hasTask("station") || me.menu() != null || stack.isEmpty() || !me.dimension().equals("minecraft:overworld")) return;
         outAt = tick + 2400; nav.hopeless = 0;
         event("note", "no way out of here, digging straight up");

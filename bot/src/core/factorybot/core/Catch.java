@@ -12,8 +12,9 @@ public final class Catch extends Task {
     private int tries, legs, taps;
     private long spawner = Long.MIN_VALUE, next, brave;
     private boolean there;
+    private final List<double[]> seen = new ArrayList<>();
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
-    public void childDone(Task c, boolean good) { if (!good) tries++; }
+    public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
     public void pause() { there = false; }
     private static boolean fort(Cells.Info i) { return i.is(Cells.SPAWNER) || i.id.startsWith("minecraft:nether_brick") || i.id.equals("minecraft:nether_bricks"); }
     public R tick(Out out) {
@@ -39,11 +40,19 @@ public final class Catch extends Task {
             b.scanNear(i -> i.is(Cells.SPAWNER), 300, (p, d) -> { if (d < bd[0] && b.avoid.getOrDefault(p, 0L) <= b.tick) { bd[0] = d; spawner = p; } });
             there = false; taps = 0;
             if (spawner == Long.MIN_VALUE) {
-                if (++legs > 14) return fail("I found no blaze spawner");
+                if (++legs > 45) return fail("I found no blaze spawner");
                 // the dark brick of a fortress is a good reason to go that way
                 double[] fd = {1e9}; long[] f = {Long.MIN_VALUE};
-                b.scanNear(Catch::fort, 300, (p, d) -> { if (d > 14 && d < fd[0] && b.avoid.getOrDefault(p, 0L) <= b.tick) { fd[0] = d; f[0] = p; } });
-                if (f[0] != Long.MIN_VALUE) { b.avoid.put(f[0], b.tick + 6000); b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 4), "a look round the fortress"); b.push(new Tasks.Goto(b, P.x(f[0]), P.y(f[0]) + 1, P.z(f[0]), 5), "to the fortress"); return R.RUN; }
+                // corridor by corridor: the nearest floor of it that lies away from every spot I have stood on, so that it goes on and not round and round
+                seen.add(new double[] {a.x(), a.y(), a.z()});
+                b.scanNear(Catch::fort, 300, (p, d) -> {
+                    if (d >= fd[0] || d < 6 || b.avoid.getOrDefault(p, 0L) > b.tick || b.zoned(p)) return;
+                    int px = P.x(p), py = P.y(p), pz = P.z(p);
+                    if (!b.mem.info(px, py, pz).is(Cells.FULL) || !b.mem.known(px, py + 1, pz) || !b.mem.known(px, py + 2, pz) || b.mem.info(px, py + 1, pz).height > 0 || b.mem.info(px, py + 2, pz).height > 0) return;
+                    for (double[] q : seen) if (Math.hypot(q[0] - px, q[2] - pz) < 13 && Math.abs(q[1] - py) < 7) return;
+                    fd[0] = d; f[0] = p;
+                });
+                if (f[0] != Long.MIN_VALUE) { seen.add(new double[] {P.x(f[0]), P.y(f[0]) + 1, P.z(f[0])}); b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 1), "a look round the fortress"); b.push(new Tasks.Goto(b, P.x(f[0]), P.y(f[0]) + 1, P.z(f[0]), 3).within(60), "along the fortress"); return R.RUN; }
                 b.push(new Tasks.Explore(b, 120, 2, null, Catch::fort), "looking for a fortress");
                 return R.RUN;
             }
