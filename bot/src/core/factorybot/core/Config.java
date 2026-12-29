@@ -6,7 +6,6 @@ import java.util.*;
 
 /** Plain "key = value" settings file with a comment above every key. */
 public final class Config {
-    public List<String> allowedServers = new ArrayList<>();
     public String linkDir = "factory-bot/bot-link";
     public String routesFile = "factory-bot/item_routes.json";
     public boolean linkCommands = true, watchWhilePlaying = true, runUnfocused = true, protectHome = true, travelDig = true, travelPlace = true,
@@ -24,8 +23,6 @@ public final class Config {
     private record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
     private List<Key> keys() {
         List<Key> k = new ArrayList<>();
-        k.add(new Key("allowed_servers", "Servers where the bot may act, separated by commas. Empty = singleplayer only, * = any server. Only list servers whose owner is fine with bots.", () -> String.join(", ", allowedServers),
-                v -> { allowedServers = new ArrayList<>(); for (String s : v.split(",")) if (!s.isBlank()) allowedServers.add(s.trim()); }));
         k.add(new Key("link_dir", "Folder used to talk to Claude (state.json, commands.jsonl and so on).", () -> linkDir, v -> linkDir = v));
         k.add(new Key("link_commands", "Take orders from commands.jsonl in that folder. false = report only.", () -> "" + linkCommands, v -> linkCommands = bool(v)));
         k.add(new Key("routes_file", "Recipe data for /bot need and /bot craft.", () -> routesFile, v -> routesFile = v));
@@ -85,7 +82,7 @@ public final class Config {
         for (Key k : keys()) m.put(k.name, k);
         for (String line : text.split("\r?\n")) {
             String l = line.trim();
-            if (l.isEmpty() || l.startsWith("#")) continue;
+            if (l.isEmpty() || l.startsWith("#") || l.startsWith("allowed_servers")) continue; // an older setting that is gone
             if (l.matches("night\\s*=.*") && !text.contains("at_night")) { if (l.contains("work")) night = "work"; continue; } // older name of at_night
             int e = l.indexOf('=');
             Key k = e < 0 ? null : m.get(l.substring(0, e).trim());

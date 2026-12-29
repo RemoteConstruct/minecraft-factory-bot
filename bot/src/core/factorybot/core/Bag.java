@@ -80,7 +80,7 @@ public final class Bag {
             if (i.empty() || i.maxDamage == 0 || i.spent() || i.kind.equals("hammer")) continue;
             double t = b.me.digTicks(cell, s) * (s < 9 ? 1 : 1.4) * (must && !b.me.harvests(cell, s) ? 20 : 1);
             // two of the same: finish the worn one first
-            if (t < bt - 0.5 || best >= 0 && i.cheap() && i.id.equals(l.get(best).id) && i.left() < l.get(best).left() && (s < 9 || best >= 9)) { bt = Math.min(t, bt); best = s; }
+            if (t < bt - 0.5 || best >= 0 && i.plain() && i.id.equals(l.get(best).id) && i.left() < l.get(best).left() && (s < 9 || best >= 9)) { bt = Math.min(t, bt); best = s; }
         }
         // three iron for 250 blocks of plain rock is a bad bargain while iron is what I am short of
         if (best >= 0 && l.get(best).id.equals("minecraft:iron_pickaxe") && b.thrifty()) for (int s = 0; s < 36; s++) {

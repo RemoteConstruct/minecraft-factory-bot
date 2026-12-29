@@ -477,7 +477,7 @@ final class Sim implements WorldEye, Avatar {
                 if (cell == LEAVES) leavesDug++;
                 if (cell == LOG || cell == STONE || cell == IRON) { mineDist += Math.hypot(Math.max(0, Math.abs(c.x() + 0.5 - x) - 0.5), Math.max(0, Math.abs(c.z() + 0.5 - z) - 0.5)); mineN++; }
                 dig = 0;
-                if (!inv[sel].empty() && inv[sel].maxDamage > 0) inv[sel].damage++;
+                if (!inv[sel].empty() && inv[sel].maxDamage > 0 && ++inv[sel].damage >= inv[sel].maxDamage) inv[sel] = ItemView.EMPTY;
                 String d = cell == BED ? "minecraft:white_bed" : drops.containsKey(cell) ? drops.get(cell) : cell == STONE ? "minecraft:cobblestone" : cell == GRASS ? "minecraft:dirt" : cell == IRON ? "minecraft:raw_iron" : cell == COAL ? "minecraft:coal" : cell == LEAVES || cell == GLASS ? "" : i.id;
                 if (harvest && !d.isEmpty()) drop(c.x(), c.y(), c.z(), d, 1);
                 if (cell == WHEAT) drop(c.x(), c.y(), c.z(), "minecraft:wheat_seeds", 2);

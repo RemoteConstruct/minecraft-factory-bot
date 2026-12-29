@@ -2122,7 +2122,7 @@ public final class Tasks {
             // with iron to spare a stone one that has seen its days only takes up room
             if (!b.thrifty()) for (int s = 0; s < 36; s++) {
                 ItemView i = b.me.bag().get(s);
-                if (!i.empty() && i.cheap() && i.left() < 45 && !l.contains(s) && b.bag.count(q -> q.kind.equals(i.kind) && !q.cheap() && q.left() > 60) > 0) l.add(s);
+                if (!i.empty() && i.cheap() && !l.contains(s) && b.bag.count(q -> q.kind.equals(i.kind) && !q.cheap() && q.left() > 60) > 0) l.add(s);
             }
             if (b.bag.free() + l.size() < 4 && !b.hasTask("collect_all")) for (int s = 0; s < 36 && b.bag.free() + l.size() < 7; s++) {
                 ItemView i = b.me.bag().get(s);

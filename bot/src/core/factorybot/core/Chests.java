@@ -10,6 +10,8 @@ public final class Chests {
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
         public final Map<String, Integer> items = new TreeMap<>();
+        /** Tools in it with little life left: two of them make a good one. Known from the last look inside. */
+        final Map<String, Integer> worn = new TreeMap<>();
     }
     public final Map<String, Rec> all = new LinkedHashMap<>();
     public boolean dirty;
@@ -55,7 +57,7 @@ public final class Chests {
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
-            if (v.empty()) r.free++; else r.items.merge(v.id, v.count, Integer::sum);
+            if (v.empty()) r.free++; else { r.items.merge(v.id, v.count, Integer::sum); if (v.maxDamage > 0 && !v.enchanted && v.left() < v.maxDamage * 0.3) r.worn.merge(v.id, 1, Integer::sum); }
         }
         all.put(key(dim, pos), r);
         dirty = true;
@@ -77,6 +79,7 @@ public final class Chests {
         for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
         return m;
     }
+    int worn(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && athome.test(r) && !closed.test(r)) n = Math.max(n, r.worn.getOrDefault(id, 0)); return n; }
     /** Nearest container known to hold the item. */
     public Rec with(String id, String dim, double x, double y, double z, Set<Long> skip) {
         Rec b = null;

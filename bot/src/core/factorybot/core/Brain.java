@@ -1637,6 +1637,7 @@ public final class Brain {
     /** Less than a stack of iron to my name: stone tools do for plain rock. */
     boolean thrifty() {
         if (tick - thriftAt > 200) { thriftAt = tick; Map<String, Integer> o = owned(true); thrift = o.getOrDefault("minecraft:iron_ingot", 0) + o.getOrDefault("minecraft:raw_iron", 0) + 9 * o.getOrDefault("minecraft:iron_block", 0) < 64; }
+        ItemView.rich = !thrift;
         return thrift;
     }
     boolean surfaceJob() {

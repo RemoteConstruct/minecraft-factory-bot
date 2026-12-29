@@ -520,7 +520,7 @@ public final class Work {
         static Map<String, Integer> junk(Brain b) {
             Map<String, Integer> m = new LinkedHashMap<>();
             for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(b.me.dimension()) && b.home != null && P.dist(r.pos, P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())) < 30 && !b.chests.machine.test(r) && !r.block.startsWith("lootr:"))
-                for (var e : r.items.entrySet()) if (JUNK.matcher(e.getKey()).matches() && b.worths.need(e.getKey()) <= 0 && !b.wanted(e.getKey())) m.merge(e.getKey(), e.getValue(), Integer::sum);
+                for (var e : r.items.entrySet()) if ((JUNK.matcher(e.getKey()).matches() || !b.thrifty() && e.getKey().matches("minecraft:(stone|wooden)_(pickaxe|axe|shovel|sword|hoe)")) && b.worths.need(e.getKey()) <= 0 && !b.wanted(e.getKey())) m.merge(e.getKey(), e.getValue(), Integer::sum);
             return m;
         }
         /** Hardly a free place left at home, and a good part of it is rubbish. */

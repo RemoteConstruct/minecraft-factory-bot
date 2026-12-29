@@ -18,7 +18,10 @@ public final class ItemView {
     public boolean empty() { return count <= 0; }
     /** Wooden and stone tools are used until they break, there is always more stone. Better ones keep their last bit, for a repair. */
     public boolean cheap() { return id.startsWith("minecraft:wooden_") || id.startsWith("minecraft:stone_"); }
-    public boolean spent() { return maxDamage > 0 && !cheap() && left() <= 2; }
+    /** Iron in plenty: nobody saves the last bit of an iron tool for a repair then, it is used until it breaks. */
+    static volatile boolean rich;
+    boolean plain() { return cheap() || rich && !enchanted && id.startsWith("minecraft:iron_"); }
+    public boolean spent() { return maxDamage > 0 && !plain() && left() <= 2; }
     /** So little left that it does not count as having one. */
     public boolean worn() { return maxDamage > 0 && left() < Math.min(20, maxDamage / 3 + 1); }
     public int left() { return maxDamage == 0 ? Integer.MAX_VALUE : maxDamage - damage; }
