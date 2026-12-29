@@ -902,38 +902,6 @@
    }
   },
   {
-   "id": "arrows",
-   "phase": 2,
-   "title": "Bow and arrows",
-   "why": "Good against ghasts and blazes, but no reason to wait for the Nether",
-   "needs": [],
-   "do": [
-    {
-     "get": "minecraft:bow",
-     "count": 1
-    },
-    {
-     "get": "minecraft:arrow",
-     "count": 64
-    }
-   ],
-   "danger": "medium",
-   "after": [
-    "gear"
-   ],
-   "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets",
-   "status": "ready",
-   "hours": {
-    "game_low": 1.5,
-    "game": 3,
-    "game_high": 6,
-    "real_1x": 3,
-    "real_3_8x": 0.8,
-    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
-   },
-   "minutes": 15
-  },
-  {
    "id": "portal",
    "phase": 2,
    "title": "Portal at home",
@@ -2228,6 +2196,38 @@
     "basis": "guess: setup 7.0 h + stocking 3.7 h (calculated amounts x assumed speeds)"
    },
    "new_code": "build a dark tower (schematic to make), stand and collect, breed animals"
+  },
+  {
+   "id": "arrows",
+   "phase": 2,
+   "title": "Bow and arrows",
+   "why": "For ghasts and the dragon. The mob farm gives arrows by the way; the bot has to learn to shoot first",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:bow",
+     "count": 1
+    },
+    {
+     "get": "minecraft:arrow",
+     "count": 64
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "mob_farm"
+   ],
+   "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets",
+   "status": "ready",
+   "hours": {
+    "game_low": 1.5,
+    "game": 3,
+    "game_high": 6,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "minutes": 15
   },
   {
    "id": "castle_stock",

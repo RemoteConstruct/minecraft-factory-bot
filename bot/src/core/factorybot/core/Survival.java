@@ -241,7 +241,10 @@ public final class Survival {
                 if (b.tick - e.getValue() > 60) { it.remove(); continue; }
                 long p = e.getKey();
                 Cells.Info i = b.mem.info(P.x(p), P.y(p), P.z(p));
-                if (!i.is(Cells.WATER | Cells.LAVA) || i.height > 0) continue;
+                // lava looks in through the hole I just made: it takes half a second to run, so shut it before it does
+                boolean soon = false;
+                if (i.is(Cells.AIR) && b.mem.known(P.x(p), P.y(p), P.z(p)) && !a.openSky() && b.bag.countBuilding() > 0) for (int[] d : Avatar.FACE) if (d[1] >= 0 && b.mem.info(P.x(p) + d[0], P.y(p) + d[1], P.z(p) + d[2]).is(Cells.LAVA)) soon = true;
+                if (!soon && (!i.is(Cells.WATER | Cells.LAVA) || i.height > 0)) continue;
                 it.remove();
                 if (a.openSky() || b.hasTask("obsidian") || b.hasTask("pour") || b.hasTask("fill")) continue; // a pond outside is no danger
                 hole = p; holeAt = b.tick; plugged = 0;
@@ -264,6 +267,14 @@ public final class Survival {
         // not while I stand in the hole myself: a step back the way I came
         if (Math.abs(a.x() - x - 0.5) < 0.8 && Math.abs(a.z() - z - 0.5) < 0.8 && y - a.y() > -0.9 && y - a.y() < 1.8) {
             double dx = a.x() - x - 0.5, dz = a.z() - z - 0.5;
+            // to the open side that has the least of it round it
+            int fx = P.floor(a.x()), fy = a.footY(), fz = P.floor(a.z()); double few = 99;
+            for (int[] d : Avatar.FACE) {
+                if (d[1] != 0 || b.mem.info(fx + d[0], fy, fz + d[2]).height > 0 || b.mem.info(fx + d[0], fy + 1, fz + d[2]).height > 0 || b.mem.info(fx + d[0], fy, fz + d[2]).is(Cells.LAVA) || b.mem.info(fx + d[0], fy + 1, fz + d[2]).is(Cells.LAVA) || Double.isNaN(PathSearch.floorY(b.mem, fx + d[0], fy, fz + d[2]))) continue;
+                double n = b.opened.containsKey(P.pack(fx + d[0], fy, fz + d[2])) ? 0.5 : 0;
+                for (int[] e : Avatar.FACE) for (int h = 0; h < 2; h++) if (b.mem.info(fx + d[0] + e[0], fy + h + e[1], fz + d[2] + e[2]).is(Cells.LAVA)) n++;
+                if (n < few) { few = n; dx = fx + d[0] + 0.5 - a.x(); dz = fz + d[2] + 0.5 - a.z(); }
+            }
             for (int k = b.crumbs.size() - 1; k >= 0; k--) { long c = b.crumbs.get(k); double l = Math.hypot(P.x(c) - x, P.z(c) - z); if (l >= 1.5 && l < 6) { dx = P.x(c) + 0.5 - a.x(); dz = P.z(c) + 0.5 - a.z(); break; } }
             out.move(a, dx, dz);
             out.lookAt(a, x + 0.5, y + 0.5, z + 0.5);
@@ -276,6 +287,23 @@ public final class Survival {
         return true;
     }
 
+    /** The cell beside me the lava comes through: where I dug last if it is that, else the side where it stands highest. My own two cells never. */
+    private long inflow() {
+        Avatar a = b.me;
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        long best = Long.MIN_VALUE; double bd = 1e9;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
+            if (Math.abs(dx) + Math.abs(dz) > 2 || dx == 0 && dz == 0 && dy < 2) continue;
+            int cx = x + dx, cy = y + dy, cz = z + dz;
+            if (!b.mem.info(cx, cy, cz).is(Cells.LAVA)) continue;
+            // not where my own shoulders are
+            if (dy < 2 && Math.abs(cx + 0.5 - a.x()) < 0.8 && Math.abs(cz + 0.5 - a.z()) < 0.8) continue;
+            String l = b.mem.info(cx, cy, cz).prop("level"); int lv = l.isEmpty() ? 0 : Integer.parseInt(l); if (lv >= 8) lv = 1;
+            double d = lv * 3 + Math.hypot(cx + 0.5 - a.x(), cz + 0.5 - a.z()) + (b.opened.containsKey(P.pack(cx, cy, cz)) ? -2 : 0);
+            if (d < bd && b.hands.support(cx, cy, cz, false) != null) { bd = d; best = P.pack(cx, cy, cz); }
+        }
+        return best;
+    }
     /** Step by step through what is open, lava too, to the nearest place that is dry: the cells of the way there, or null. */
     private int[][] ashore(int x, int y, int z) {
         Map<Long, Long> from = new HashMap<>();
@@ -310,6 +338,18 @@ public final class Survival {
         double bd = 1e9;
         int[] best = null;
         int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        // it runs as fast as I wade: only what shuts it off gets me out of a tunnel. A stone into the hole it comes from, and backwards out of it at the same time
+        if (lava && b.bag.countBuilding() > 0 && a.menu() == null) {
+            long c = inflow();
+            if (c != Long.MIN_VALUE) {
+                doing = what + ", shutting it off";
+                b.hands.place(out, P.x(c), P.y(c), P.z(c), q -> q.building, false);
+                int[][] w = ashore(x, y, z);
+                if (w != null) out.move(a, w[0][0] + 0.5 - a.x(), w[0][2] + 0.5 - a.z());
+                out.jump = false; out.sneak = false; out.urgent = true;
+                return true;
+            }
+        }
         // the nearest dry place counted in steps, not through the wall: in a tunnel there is only the way I came
         int[][] out2 = lava ? ashore(x, y, z) : null;
         if (out2 != null) {

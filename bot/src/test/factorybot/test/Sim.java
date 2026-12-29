@@ -397,11 +397,12 @@ final class Sim implements WorldEye, Avatar {
         if (fake != null) fake.step();
         if (game % 4 == 0) guard();
         if (flows && game % 5 == 0) flow();
+        if (hotFlows > 0 && game % hotFlows == 0) hotFlow();
         game++; time++;
         charge++;
         if (attackerT > 0) attackerT--;
         if (eyesInWater()) { if (--air < 0 && game % 20 == 0) hurt(2, -1); } else air = Math.min(300, air + 4);
-        if (inLava() && game % 10 == 0) hurt(4, -1);
+        if (inLava() && game % 10 == 0) hurt(armor >= 15 ? 2 : 4, -1);
         if (sleeping && time % 24000 < 12500) sleeping = false;
         if (sleeping) time += 200;
         cookAll();
@@ -567,6 +568,21 @@ final class Sim implements WorldEye, Avatar {
     java.util.function.IntSupplier drain = () -> 0;
     public int level(int x, int y, int z) { return in(x, y, z).id.equals("create:item_drain") ? drain.getAsInt() : -1; }
     /** Water that runs: out of a source into every opened cell, down first, then up to seven to the side. It dries up when it is cut off. */
+    /** Lava runs: every so many ticks one block on, up to seven away in the Nether, and dries up when what feeds it is shut off. */
+    int hotFlows; final Map<Long, Integer> hot = new HashMap<>(); private int[] HOT;
+    private void hotFlow() {
+        if (HOT == null) { HOT = new int[8]; for (int i = 1; i < 8; i++) HOT[i] = reg("minecraft:lava[level=" + i + "]", Cells.LAVA | Cells.LIGHT | Cells.REPLACEABLE, 0, 100, "", false); }
+        hot.keySet().removeIf(p -> { int c = get(P.x(p), P.y(p), P.z(p)); for (int i = 1; i < 8; i++) if (c == HOT[i]) return false; return true; });
+        int px = P.floor(x), py = P.floor(y), pz = P.floor(z); Map<Long, Integer> next = new HashMap<>();
+        for (int a = px - 14; a <= px + 14; a++) for (int c = pz - 14; c <= pz + 14; c++) for (int b = py + 8; b >= py - 5; b--) {
+            int cell = get(a, b, c); Integer lv = cell == LAVA ? Integer.valueOf(0) : hot.get(P.pack(a, b, c)); if (lv == null) continue;
+            if (get(a, b - 1, c) == AIR || hot.containsKey(P.pack(a, b - 1, c))) { next.merge(P.pack(a, b - 1, c), 1, Math::min); if (lv > 0 || get(a, b - 1, c) != LAVA) { if (lv > 0) continue; } }
+            if (lv >= 7) continue;
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { int q = get(a + d[0], b, c + d[1]); if (q == AIR || hot.containsKey(P.pack(a + d[0], b, c + d[1]))) next.merge(P.pack(a + d[0], b, c + d[1]), lv + 1, Math::min); }
+        }
+        for (long p : new ArrayList<>(hot.keySet())) if (!next.containsKey(p)) { hot.remove(p); set(P.x(p), P.y(p), P.z(p), AIR); }
+        next.forEach((p, l) -> { hot.put(p, l); set(P.x(p), P.y(p), P.z(p), HOT[l]); });
+    }
     Mob ride; double rideYaw, rideTurn, rideX, rideZ, sailed; int boats;
     private boolean floatable(double a, double b, double c) { for (double i : new double[] {-0.68, 0, 0.68}) for (double k : new double[] {-0.68, 0, 0.68}) if (top(P.floor(a + i), P.floor(b + 0.3), P.floor(c + k)) > 0) return false; return true; }
     private void sail() {
