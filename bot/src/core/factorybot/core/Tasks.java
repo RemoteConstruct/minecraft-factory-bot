@@ -2617,7 +2617,7 @@ public final class Tasks {
             l.sort(Comparator.comparingDouble(i -> i.maxDamage > 0 ? -Math.min(i.left(), 400) - i.attack * 60 - (i.id.contains("diamond") || i.id.contains("netherite") ? 1000 : 0) : i.nutrition > 0 ? -i.nutrition * (double) i.count : -i.count - (i.id.equals("minecraft:cobblestone") ? 100 : 0)));
             for (ItemView i : l) {
                 if (spareArmour(b, i)) continue;
-                String k = i.kind.equals("torch") ? "torch" : !i.kind.isEmpty() ? i.kind : i.maxDamage > 0 ? i.id : i.nutrition > 0 && !i.riskyFood ? "food" : i.id.equals("minecraft:stick") ? "stick" : i.id.equals("minecraft:crafting_table") ? "table" : i.id.equals("minecraft:water_bucket") ? "bucket" : i.building ? "build" : "";
+                String k = i.kind.equals("torch") ? "torch" : !i.kind.isEmpty() ? i.kind : i.maxDamage > 0 ? i.id : i.nutrition > 0 && !i.riskyFood ? "food" : i.id.equals("minecraft:stick") ? "stick" : i.id.equals("minecraft:crafting_table") ? "table" : i.id.equals("minecraft:water_bucket") ? "bucket" : i.id.endsWith("blaze_burner") ? "burner" : i.building ? "build" : "";
                 int most = switch (k) { case "" -> 0; case "pickaxe" -> 3; case "food", "torch" -> 2; default -> 1; };
                 // down in the mine: what the job at hand is made of stays with me, or I come back for it from the top of the stairs
                 if (k.isEmpty() && deep && (i.id.matches("minecraft:(coal|charcoal|stick|raw_iron|iron_ingot)") || Names.isLog(i.id) || i.id.endsWith("_planks") || b.wanted(i.id))) { k = i.id; most = 2; }

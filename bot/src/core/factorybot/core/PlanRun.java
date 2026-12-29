@@ -252,6 +252,13 @@ public final class PlanRun extends Task {
                 for (; k < step.acts.size(); k++) { Plan.Act q = step.acts.get(k); if (!q.kind.equals("get") || Work.meal(q.what)) break; if (!have(q)) m.merge(q.what, q.count, Math::max); if (single) { k++; break; } }
                 group = k - i;
                 String there = dimensionFor(m.keySet());
+                // the empty burners come along from home: over there is no press to make them with
+                int empty = m.getOrDefault("create:blaze_burner", 0) - total("create:blaze_burner") - b.bag.count("create:empty_blaze_burner");
+                if (empty > 0 && there.equals("minecraft:the_nether")) {
+                    group = 0;
+                    if (!b.me.dimension().equals("minecraft:overworld")) return travel("minecraft:overworld");
+                    return Work.obtain(b, "create:empty_blaze_burner", b.bag.count("create:empty_blaze_burner") + empty);
+                }
                 if (!there.equals(b.me.dimension())) { group = 0; return travel(there); }
                 // what lies in another dimension's chests counts for the step, not for the shopping
                 m.replaceAll((id, n) -> Math.max(1, n - (total(id) - b.owned(true).getOrDefault(id, 0))));
