@@ -85,7 +85,7 @@ public final class Bag {
         // three iron for 250 blocks of plain rock is a bad bargain while iron is what I am short of
         if (best >= 0 && l.get(best).id.equals("minecraft:iron_pickaxe") && b.thrifty()) for (int s = 0; s < 36; s++) {
             ItemView i = l.get(s);
-            if (i.id.equals("minecraft:stone_pickaxe") && i.left() > 1 && (!must || b.me.harvests(cell, s))) return s;
+            if (i.id.equals("minecraft:stone_pickaxe") && (!must || b.me.harvests(cell, s))) return s;
         }
         return best;
     }
