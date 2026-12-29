@@ -1105,7 +1105,7 @@ public final class Brain {
      * a chest that changed or somewhere to wait for all count. Otherwise the job is given up, and what asked for it too when it happens again.
      */
     /** Ticks without new ground, new things or anything else that is different: whatever I am at, it is no use. */
-    static final int BARREN = Integer.getInteger("BARREN", 2400);
+    static final int BARREN = Integer.getInteger("BARREN", 1200);
     private final ArrayDeque<Long> bagsHad = new ArrayDeque<>(); private int busyFor;
     private int barren() {
         for (Task t : stack) if ((t != stack.peekLast() || !t.name.equals("plan")) && t.patient() || t.name.equals("idle") || t.name.equals("follow")) { gainAt = tick; return 0; }
