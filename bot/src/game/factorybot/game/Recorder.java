@@ -36,7 +36,7 @@ final class Recorder {
         } catch (IOException | RuntimeException e) { w = null; return "Could not make the file: " + e.getMessage(); }
         start = System.currentTimeMillis(); tick = 0; lines = sayings = 0; last = menu = hit = ""; had = Map.of(); dead = false; health = -1;
         put("{\"type\":\"start\",\"version\":1,\"world\":" + q(world) + ",\"time\":" + q(LocalDateTime.now().toString()) + "}");
-        return "Recording. Type in chat why you do things. /bot record stop ends it.";
+        return "Recording. Type in chat why you do things. /bot record once more ends it.";
     }
     String stop() {
         if (w == null) return "Not recording. /bot record start begins.";

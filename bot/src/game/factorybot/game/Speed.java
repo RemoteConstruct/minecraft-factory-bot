@@ -19,11 +19,15 @@ final class Speed {
         if (server == null) return "Speed only works in your own singleplayer world.";
         if (server.isPublished()) return "Not while the world is open to LAN.";
         try { hook(mc); } catch (ReflectiveOperationException | RuntimeException e) { return "Speed does not work with this game version: " + e.getClass().getSimpleName(); }
+        if (f > 1) before = f; else if (want > 1) before = want;
         factor = want = f;
         server.execute(() -> server.tickRateManager().setTickRate(NORMAL * f));
         return f == 1 ? "Back to normal speed." : "The world now runs " + f + "x as fast.";
     }
     private volatile float want = 1;
+    private float before = 1;
+    /** As fast as it was before somebody slowed it down to do something by hand. Empty when there is nothing to put back. */
+    String back(Minecraft mc) { return want == 1 && before > 1 && mc.getSingleplayerServer() != null && !mc.getSingleplayerServer().isPublished() ? set(mc, "" + before) : ""; }
     private long calmAt;
     /** With several ticks to a frame everything I see is old: near monsters the world slows down, and speeds up again afterwards. */
     void danger(Minecraft mc, boolean near) {
@@ -37,7 +41,7 @@ final class Speed {
         server.execute(() -> server.tickRateManager().setTickRate(NORMAL * f));
     }
     float wanted() { return want; }
-    void reset() { factor = 1; want = 1; picture(Minecraft.getInstance()); }
+    void reset() { factor = 1; want = 1; before = 1; picture(Minecraft.getInstance()); }
 
     private boolean light;
     private long drawn, since, ticks0;

@@ -479,7 +479,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private static String item(net.minecraft.world.item.ItemStack s) { return s.isEmpty() ? "hand" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString(); }
     /** For the person at the keyboard: the bot keeps its hands off, and they see the dark as it is. */
     private String record(String word) {
-        if (word.equals("stop")) { if (recorder.on()) cfg.fullbright = brightWas; return recorder.stop(); }
+        if (word.equals("stop") || word.isEmpty() && recorder.on()) { if (recorder.on()) cfg.fullbright = brightWas; String s = recorder.stop(); return brain != null && !brain.plan.steps.isEmpty() && brain.run == Brain.Run.STOPPED ? s + ". /bot resume lets me go on" : s; }
         if (!word.equals("start") && !word.isEmpty()) return "Use /bot record start or /bot record stop.";
         if (blocked != null) return "Recording works once you are in a world.";
         if (recorder.on()) return recorder.start(cfg.linkDir, "");
@@ -515,7 +515,9 @@ public final class FactoryBot implements factorybot.shell.Live {
             String odd = Complete.check(o, lists);
             if (odd != null) { say(odd); return; }
             ignoreInputUntil = System.currentTimeMillis() + 400; // the Enter key that sent this
-            say(brain.order(o));
+            String told = brain.order(o);
+            if (told.startsWith("started the plan") || told.startsWith("carrying on")) { String s = speed.back(mc); if (!s.isEmpty()) told += ". " + s; }
+            say(told);
         } catch (Orders.Bad e) { say(e.getMessage()); }
     }
 

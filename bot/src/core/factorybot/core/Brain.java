@@ -1106,7 +1106,12 @@ public final class Brain {
         switch (o.task) {
             case "stop" -> { if (plan.on) { plan.on = false; diary("Stopped by order."); save(); } stop("told to stop"); return "stopped"; }
             case "pause" -> { pause("told to pause"); return "paused"; }
-            case "resume" -> { if (run != Run.PAUSED) return "not paused"; resume(); return "carrying on"; }
+            case "resume" -> {
+                if (run == Run.PAUSED) { resume(); return "carrying on"; }
+                // stopped, for a recording say: people mean the plan, whatever it is called in here
+                if (!plan.steps.isEmpty() && !(plan.on && stack.stream().anyMatch(t -> t instanceof PlanRun))) return plan("start", null);
+                return run == Run.RUNNING ? "I am at it already: " + status() : "there is nothing to go on with, /bot plan start begins";
+            }
             case "status" -> { return status(); }
             case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
             case "map" -> { Path f = link.folder(); return f == null || store == null ? "nowhere to put it" : puzzle("asked for") + " pieces of what I remember"; }
