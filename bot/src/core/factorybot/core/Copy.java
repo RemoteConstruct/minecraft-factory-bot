@@ -23,6 +23,17 @@ public final class Copy {
     /** slot, id, count, damage */
     public record Item(int slot, String id, int count, int damage) {}
     public final List<Item> bag = new ArrayList<>();
+    /** What a storage terminal showed: everything on its network, some of it perhaps also in chests that were opened. */
+    public final Map<String, Integer> stock = new TreeMap<>();
+    /** What of that is in no chest I know: it was in something that has no window, a vault. */
+    public Map<String, Integer> rest() {
+        Map<String, Integer> r = new TreeMap<>(stock);
+        for (Box q : boxes) q.items.forEach((k, v) -> r.computeIfPresent(k, (i, n) -> n > v ? n - v : null));
+        return r;
+    }
+    public boolean main() { return dim.equals("minecraft:overworld"); }
+    /** The world and the time, for the file name: "overworld-..." */
+    public String called(String time) { return dim.substring(dim.indexOf(':') + 1).replaceAll("[^A-Za-z0-9_]", "_") + "-" + time + ".copy.gz"; }
     public final Map<String, Long> portals = new TreeMap<>();
     public long blocks;
 
@@ -56,6 +67,7 @@ public final class Copy {
             w.write("factorybot-copy 1\nW " + world.replace('\n', ' ') + "\nD " + dim + "\nA " + x + " " + y + " " + z + " " + yaw + "\n");
             for (int i = 1; i < palette.size(); i++) w.write("P " + palette.get(i) + "\n");
             for (Item i : bag) w.write("I " + i.slot + " " + i.id + " " + i.count + " " + i.damage + "\n");
+            if (!stock.isEmpty()) { StringBuilder l = new StringBuilder("T 0"); stock.forEach((k, v) -> l.append(' ').append(k).append('*').append(v)); w.write(l.append('\n').toString()); }
             for (var e : portals.entrySet()) w.write("G " + e.getKey() + " " + e.getValue() + "\n");
             for (Box q : boxes) { StringBuilder l = new StringBuilder("C " + q.pos + " " + (q.block.isEmpty() ? "-" : q.block)); q.items.forEach((k, v) -> l.append(' ').append(k).append('*').append(v)); w.write(l.append('\n').toString()); }
             for (Part p : parts) {
@@ -78,6 +90,7 @@ public final class Copy {
                     case 'A' -> { c.x = Double.parseDouble(q[0]); c.y = Double.parseDouble(q[1]); c.z = Double.parseDouble(q[2]); c.yaw = Double.parseDouble(q[3]); }
                     case 'I' -> c.bag.add(new Item(Integer.parseInt(q[0]), q[1], Integer.parseInt(q[2]), Integer.parseInt(q[3])));
                     case 'G' -> c.portals.put(q[0], Long.parseLong(q[1]));
+                    case 'T' -> { for (int i = 1; i < q.length; i++) { int k = q[i].lastIndexOf('*'); c.stock.put(q[i].substring(0, k), Integer.parseInt(q[i].substring(k + 1))); } }
                     case 'C' -> { Map<String, Integer> m = new TreeMap<>(); for (int i = 2; i < q.length; i++) { int s = q[i].lastIndexOf('*'); m.put(q[i].substring(0, s), Integer.parseInt(q[i].substring(s + 1))); } c.boxes.add(new Box(Long.parseLong(q[0]), q[1].equals("-") ? "" : q[1], m)); }
                     case 'S' -> {
                         char[] a = new char[4096]; int n = 0;
@@ -90,16 +103,16 @@ public final class Copy {
         }
         return c;
     }
-    /** The newest one in that folder, or the one whose name begins like this. */
+    /** The newest one in that folder, or the one with this in its name. */
     public static Path find(Path dir, String name) throws IOException {
         if (!Files.isDirectory(dir)) return null;
-        try (var s = Files.list(dir)) { return s.filter(p -> p.getFileName().toString().endsWith(".copy.gz") && p.getFileName().toString().startsWith(name)).max(Comparator.comparingLong(p -> p.toFile().lastModified())).orElse(null); }
+        try (var s = Files.list(dir)) { return s.filter(p -> p.getFileName().toString().endsWith(".copy.gz") && p.getFileName().toString().contains(name)).max(Comparator.comparingLong(p -> p.toFile().lastModified())).orElse(null); }
     }
     /** The bot in the new world knows what the player knew: the chests, the portal, and that this is home. */
     public void tell(Brain b, int dx) {
         for (Box q : boxes) { Chests.Rec r = new Chests.Rec(); r.dim = dim; r.pos = P.add(q.pos, dx, 0, 0); r.block = q.block; r.slots = 27; r.items.putAll(q.items); r.free = Math.max(0, 27 - q.items.size()); r.when = "copied"; b.chests.all.put(Chests.key(dim, r.pos), r); }
         portals.forEach((k, v) -> b.portals.put(k, P.add(v, dx, 0, 0)));
-        b.homeAt(dim, P.pack(P.floor(x) + dx, P.floor(y), P.floor(z)));
+        if (main()) b.homeAt(dim, P.pack(P.floor(x) + dx, P.floor(y), P.floor(z)));
         b.chests.dirty = true; b.save();
     }
 }

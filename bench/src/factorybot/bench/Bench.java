@@ -103,8 +103,10 @@ public final class Bench {
                     me.level().setBlock(new net.minecraft.core.BlockPos(bx + 2 * i, by, bz), net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(me.level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), l[i], false).blockState(), 18);
                     brain.mem.see(bx + 2 * i, by, bz, eyes.blockAt(bx + 2 * i, by, bz), 15, me.level().getGameTime());
                 }
+                for (int q = 0; q < 18; q++) { int vx = bx - 6 + q % 3, vy = by + 4 + q / 3 % 3, vz = bz + q / 9; me.level().setBlock(new net.minecraft.core.BlockPos(vx, vy, vz), net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(me.level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), "create:item_vault[axis=z,large=true]", false).blockState(), 18); brain.mem.see(vx, vy, vz, eyes.blockAt(vx, vy, vz), 15, me.level().getGameTime()); }
                 for (int x = 185; x < 200; x++) for (int z = -5; z < 5; z++) me.level().setChunkForced(x + (bx >> 4) - 190 + 187, z + (bz >> 4), true);
-                Copy c = Copy.of(brain, world); c.boxes.add(new Copy.Box(P.pack(bx, by, bz), "minecraft:chest", Map.of("minecraft:iron_ingot", 76, "minecraft:diamond_pickaxe", 2, "create:andesite_alloy", 104))); Path f = Path.of("copies/place.copy.gz").toAbsolutePath(); c.save(f); Copy d = Copy.load(f);
+                Copy c = Copy.of(brain, world); c.boxes.add(new Copy.Box(P.pack(bx, by, bz), "minecraft:chest", Map.of("minecraft:iron_ingot", 76, "minecraft:diamond_pickaxe", 2, "create:andesite_alloy", 104)));
+                c.stock.putAll(Map.of("minecraft:cobblestone", 20000, "minecraft:iron_ingot", 176, "minecraft:diamond", 25)); Path f = Path.of("copies/place.copy.gz").toAbsolutePath(); c.save(f); Copy d = Copy.load(f);
                 LOG.info("[bench] copy: {} blocks, {} kinds, {} chests, {} things carried, {} bytes; read again {} blocks", c.blocks, c.palette.size(), c.boxes.size(), c.bag.size(), Files.size(f), d.blocks);
                 rebuild = new Rebuild(d, me.level(), 3000);
             } else if (rebuild != null && stood == 0) { if (rebuild.step(20)) { stood = (int) ticks; LOG.info("[bench] rebuilt: {} set, {} unknown {}, {} things in chests, {} lost. {}", rebuild.put, rebuild.odd, rebuild.strange, rebuild.filled, rebuild.lost, rebuild.check()); } }

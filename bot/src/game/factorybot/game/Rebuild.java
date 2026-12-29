@@ -29,6 +29,7 @@ public final class Rebuild {
             catch (CommandSyntaxException | RuntimeException e) { strange.add(c.palette.get(i)); }
         }
     }
+    public boolean main() { return c.main(); }
     public String progress() { return phase > 0 ? "chests" : 100 * part / Math.max(1, c.parts.size()) + "%"; }
     /** A few pieces of it, called once a tick. True when all of it stands. */
     public boolean step(int parts) {
@@ -37,7 +38,9 @@ public final class Rebuild {
             if (part < c.parts.size()) return false;
             phase = 1; return false;
         }
-        if (phase == 1) { for (Copy.Box q : c.boxes) fill(q); phase = 2; return false; }
+        // vaults of several blocks find each other in the first ticks
+        if (phase < 60) { phase++; return false; }
+        if (phase == 60) { for (Copy.Box q : c.boxes) fill(q); vaults(); phase = 61; return false; }
         return true;
     }
     private void section(Copy.Part s) {
@@ -69,6 +72,24 @@ public final class Rebuild {
                 if (in == 0) { lost += left; break; }
             }
         }
+    }
+    /** What only the terminal showed goes into the vaults, and what is over into the chests. */
+    private void vaults() {
+        Map<String, Integer> r = c.rest(); if (r.isEmpty()) return;
+        List<Long> at = new ArrayList<>(), chests = new ArrayList<>();
+        for (Copy.Part s : c.parts) for (int i = 0; i < 4096; i++) {
+            char k = s.cells()[i]; if (k == 0 || !c.palette.get(k).contains("vault")) continue;
+            at.add(P.pack(s.x() + (i & 15), s.y() + (i >> 8), s.z() + (i >> 4 & 15)));
+        }
+        for (Copy.Box q : c.boxes) chests.add(q.pos());
+        at.addAll(chests);
+        for (long p : at) {
+            if (r.isEmpty()) return;
+            int was = lost; Map<String, Integer> left = new TreeMap<>();
+            for (var e : r.entrySet()) { lost = 0; fill(new Copy.Box(p, "", Map.of(e.getKey(), e.getValue()))); if (lost > 0) left.put(e.getKey(), lost); }
+            lost = was; r = left;
+        }
+        for (int n : r.values()) lost += n;
     }
     /** To where the other one stood, with what they had on them. */
     public void player(ServerPlayer pl) {

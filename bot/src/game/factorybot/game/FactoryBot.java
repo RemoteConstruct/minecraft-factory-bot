@@ -402,12 +402,16 @@ public final class FactoryBot implements factorybot.shell.Live {
     private void lids() {
         if (brain.run == Brain.Run.RUNNING) { lid = null; return; }
         MenuView m = body.menu();
+        var t = m == null ? null : body.terminal();
+        if (t != null) { if (!t.isEmpty()) stock = t; lid = null; return; }
         if (m == null) {
             if (lid != null && lidAt != Long.MIN_VALUE) brain.noteChest(lidAt, lid);
             lid = null; Avatar.Cross c = body.cross(); lidAt = c != null && c.block() ? P.pack(c.x(), c.y(), c.z()) : Long.MIN_VALUE;
         } else if (m.own > 0 && (m.kind.equals("chest") || m.kind.equals("other"))) lid = m;
     }
-    private void left() { lid = null; speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
+    /** What the last storage terminal showed. */
+    private Map<String, Integer> stock = Map.of();
+    private void left() { lid = null; stock = Map.of(); speed.reset(); if (recorder.on()) LOG.info("[bot] {}", record("stop"));
         if (brain == null || worldKey.isEmpty()) return;
         worldKey = "";
         letGo();
@@ -497,13 +501,14 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (cfg.linkDir == null || cfg.linkDir.isBlank()) return "No link folder to write to.";
         try {
             Copy c = Copy.of(brain, worldName());
+            c.stock.putAll(stock);
             if (c.blocks == 0) return "I have not seen anything here yet.";
-            Path f = copies().resolve("place-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")) + ".copy.gz");
+            Path f = copies().resolve(c.called(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss"))));
             c.save(f);
             int full = 0, boxes = 0; Set<Long> known = new HashSet<>(); for (Copy.Box q : c.boxes) known.add(q.pos());
             StringBuilder l = new StringBuilder();
             for (var e : brain.mem.notable.long2IntEntrySet()) if (brain.mem.cells().info(e.getIntValue()).is(Cells.CONTAINER) && P.dist(e.getLongKey(), body.x(), body.y(), body.z()) < 48) { boxes++; if (known.contains(e.getLongKey())) full++; else if (l.length() < 90) l.append(l.isEmpty() ? "" : "; ").append(P.str(e.getLongKey())); }
-            return "Copied " + c.blocks + " blocks I have seen within " + Copy.AROUND + " blocks. I know what is in " + full + " of " + boxes + " chests and machines near you" + (l.isEmpty() ? "." : ", not opened yet: " + l + ".") + " Walk round, open them, type /bot copy again.";
+            return "Copied " + c.blocks + " blocks I have seen within " + Copy.AROUND + " blocks. I know what is in " + full + " of " + boxes + " chests and machines near you" + (l.isEmpty() ? "." : ", not opened yet: " + l + ".") + (stock.isEmpty() ? " Open a storage terminal and I know what is in the vault too." : " From the terminal I know " + stock.size() + " kinds of things.") + " Walk round, open them, type /bot copy again.";
         } catch (java.io.IOException | RuntimeException e) { LOG.warn("Factory Bot copy", e); return "That did not work: " + e.getMessage(); }
     }
     /** Puts the copied place up in this world, over whatever is there. Only in a world of one's own, and only when it was asked for twice. */
@@ -514,11 +519,11 @@ public final class FactoryBot implements factorybot.shell.Live {
         boolean yes = name.equals("yes");
         try {
             if (!yes) {
-                Path f = Copy.find(copies(), name);
+                Path f = Copy.find(copies(), name.isEmpty() ? "overworld" : name.equals("nether") ? "the_nether" : name);
                 if (f == null) return "No copy found. Type /bot copy at the place first.";
                 chosen = f; chosenAt = System.currentTimeMillis();
                 Copy c = copied = Copy.load(f);
-                return "This puts " + c.blocks + " blocks from " + c.world + " into \"" + worldName() + "\" round " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", over what is there, and gives you what you carried then instead of what you carry now. It cannot be undone. Best in a new world of the same kind. /bot rebuild yes does it.";
+                return "This puts " + c.blocks + " blocks from " + c.world + " into \"" + worldName() + "\" round " + (int) c.x + " " + (int) c.y + " " + (int) c.z + ", over what is there" + (c.main() ? ", and gives you what you carried then instead of what you carry now" : "") + ". It cannot be undone. Best in a new world of the same kind. /bot rebuild yes does it.";
             }
             if (chosen == null || copied == null || System.currentTimeMillis() - chosenAt > 120000) return "First /bot rebuild, then yes.";
             Copy c = copied; chosen = null;
@@ -529,7 +534,7 @@ public final class FactoryBot implements factorybot.shell.Live {
                 try {
                     var w = s.getLevel(key); if (w == null) { rebuilt = "This world has no " + c.dim + "."; return; }
                     rebuilding = new Rebuild(c, w, 0);
-                    var pl = s.getPlayerList().getPlayer(me); if (pl != null) { pl.teleportTo(w, c.x, w.getMaxBuildHeight() + 5, c.z, 0, 0); pl.setNoGravity(true); }
+                    var pl = s.getPlayerList().getPlayer(me); if (pl != null && c.main()) { pl.teleportTo(w, c.x, w.getMaxBuildHeight() + 5, c.z, 0, 0); pl.setNoGravity(true); }
                 } catch (RuntimeException e) { LOG.warn("Factory Bot rebuild", e); rebuilding = null; rebuilt = "That did not work: " + e.getMessage(); }
             });
             return "Building it up, stay here.";
@@ -545,7 +550,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         s.execute(() -> {
             try {
                 if (!q.step(6)) return;
-                var pl = s.getPlayerList().getPlayer(me); if (pl != null) { pl.setNoGravity(false); q.player(pl); }
+                var pl = s.getPlayerList().getPlayer(me); if (pl != null && q.main()) { pl.setNoGravity(false); q.player(pl); }
                 rebuilding = null;
                 rebuilt = "It stands: " + q.put + " blocks set, " + q.filled + " things in the chests" + (q.lost > 0 ? ", " + q.lost + " found no room" : "") + (q.odd > 0 ? ", " + q.odd + " blocks this game does not know" : "") + ". /bot plan start begins from here.";
             } catch (RuntimeException e) { LOG.warn("Factory Bot rebuild", e); rebuilding = null; rebuilt = "That did not work: " + e.getMessage(); }

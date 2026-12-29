@@ -178,6 +178,22 @@ final class Body implements Avatar {
         v.carried = view(m.getCarried(), -1);
         return v;
     }
+    /** All that a storage terminal lists while it is open, or null. Read off the screen's own list; by name, since the mod may not be there. */
+    java.util.Map<String, Integer> terminal() {
+        if (!containerOpen()) return null;
+        Object m = pl().containerMenu;
+        for (Class<?> c = m.getClass(); c != null; c = c.getSuperclass()) if (c.getName().endsWith(".StorageTerminalMenu")) try {
+            java.util.List<?> l = (java.util.List<?>) c.getField("itemListClient").get(m), k = (java.util.List<?>) c.getField("itemList").get(m);
+            if (l == null || k != null && k.size() > l.size()) l = k;
+            java.util.Map<String, Integer> r = new java.util.TreeMap<>();
+            if (l != null) for (Object o : new java.util.ArrayList<>(l)) if (o != null) {
+                ItemStack s = (ItemStack) o.getClass().getMethod("getStack").invoke(o); long n = (Long) o.getClass().getMethod("getQuantity").invoke(o);
+                if (!s.isEmpty() && n > 0) r.merge(view(s, -1).id, (int) Math.min(1000000, n), Integer::sum);
+            }
+            return r;
+        } catch (ReflectiveOperationException | RuntimeException e) { return null; }
+        return null;
+    }
     // --- screens, as the server sees them
     private boolean bagOpen;
     boolean containerOpen() { return bagOpen || pl() != null && pl().containerMenu != pl().inventoryMenu; }

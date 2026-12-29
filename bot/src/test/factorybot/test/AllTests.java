@@ -490,8 +490,9 @@ public final class AllTests {
         TESTS.put("copy: a place to a file and back", () -> {
             Sim s = plan("{\"steps\":[]}"); s.brain.order(chat("idle 1")); s.run(40);
             Chests.Rec r = new Chests.Rec(); r.dim = s.brain.dimension(); r.pos = P.pack(3, 64, 3); r.block = "minecraft:chest"; r.items.put("minecraft:iron_ingot", 76); s.brain.chests.all.put(r.dim + "|copytest", r);
-            Copy a = Copy.of(s.brain, "server_x y"); Path f = Files.createTempDirectory("copy").resolve("copies/place-1.copy.gz"); a.save(f);
-            Copy c = Copy.load(Copy.find(f.getParent(), ""));
+            Copy a = Copy.of(s.brain, "server_x y"); a.stock.put("minecraft:iron_ingot", 100); a.stock.put("create:andesite_alloy", 9); Path f = Files.createTempDirectory("copy").resolve("copies/" + a.called("1")); a.save(f);
+            Copy c = Copy.load(Copy.find(f.getParent(), "overworld"));
+            check(c.stock.equals(a.stock) && c.rest().equals(Map.of("minecraft:iron_ingot", 24, "create:andesite_alloy", 9)), "terminal " + c.rest());
             check(a.blocks > 500 && c.blocks == a.blocks && c.palette.equals(a.palette) && c.parts.size() == a.parts.size(), "blocks " + a.blocks + " " + c.blocks);
             for (int i = 0; i < a.parts.size(); i++) check(Arrays.equals(a.parts.get(i).cells(), c.parts.get(i).cells()), "part " + i);
             check(c.world.equals("server_x y") && c.dim.equals(a.dim) && c.x == a.x && c.boxes.equals(a.boxes) && c.bag.equals(a.bag), "the rest");
