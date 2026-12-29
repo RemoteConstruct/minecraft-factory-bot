@@ -290,7 +290,7 @@ public final class Survival {
         return true;
     }
     private long hole = Long.MIN_VALUE, holeAt;
-    private int plugged;
+    private int plugged; private boolean lavaHole;
     /** Water or lava comes in where I just dug: shut that hole at once, before anything else. */
     private boolean leak(Out out) {
         Avatar a = b.me;
@@ -317,12 +317,13 @@ public final class Survival {
         Cells.Info i = b.mem.info(x, y, z);
         boolean shut = b.mem.known(x, y, z) && i.height > 0;
         if (shut || b.tick - holeAt > 70 || b.bag.countBuilding() == 0 || P.dist(hole, a.x(), a.eyeY(), a.z()) > 5 || a.menu() != null && b.tick - holeAt > 20) {
-            if (shut) b.log("shut a leak at " + P.str(hole));
+            if (shut) { b.log("shut a leak at " + P.str(hole)); if (lavaHole) b.lavaNear(x, y, z); }
             hole = Long.MIN_VALUE;
             b.nav.stop();
             return false;
         }
         if (a.menu() != null) { a.closeMenu(); return true; }
+        lavaHole = i.is(Cells.LAVA); for (int[] d : Avatar.FACE) lavaHole |= b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA);
         doing = i.is(Cells.LAVA) ? "shutting the lava out" : "shutting the water out";
         // not while I stand in the hole myself: a step back the way I came
         if (Math.abs(a.x() - x - 0.5) < 0.8 && Math.abs(a.z() - z - 0.5) < 0.8 && y - a.y() > -0.9 && y - a.y() < 1.8) {

@@ -305,8 +305,34 @@ public final class Brain {
         if (mine != null && mineDim.equals(dim) && mine.stream().anyMatch(this::zoned)) mine = null;
         log("keeping away from " + x + " " + z + " below y " + top + ", 18 blocks round: people drown there");
     }
+    private final List<long[]> hotSpots = new ArrayList<>();
+    /** Lava came in here. The third time within a few steps the rock is full of it: not one more block out of it, there is other rock. */
+    void lavaNear(int x, int y, int z) {
+        long now = me.gameTime();
+        hotSpots.removeIf(q -> now - q[1] > 24000 || q[1] > now);
+        hotSpots.add(new long[] {P.pack(x, y, z), now, dim.hashCode()});
+        int n = 0; for (long[] q : hotSpots) if (q[2] == dim.hashCode() && P.dist(q[0], x, y, z) < 9) n++;
+        if (n < 3 || zoned(x, y, z)) return;
+        zones.add(new Zone(x, y, z, dim, false, now + 240000));
+        event("note", "lava behind every other block round " + x + " " + y + " " + z + ": I go on somewhere else");
+        if (mine != null && mineDim.equals(dim) && mine.stream().anyMatch(this::zoned)) mine = null;
+        ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::zoned));
+        nav.stop();
+    }
     private void killedAt(int x, int y, int z) {
         long now = me.gameTime();
+        if (lavaDeath) {
+            // died of lava within a few steps of where that happened before: for good, and what lies there stays there
+            boolean again = false; for (Zone q : zones) again |= !q.water && q.dim.equals(dim) && P.dist(P.pack(q.x, q.y, q.z), x, y, z) < 20;
+            zones.add(new Zone(x, y, z, dim, false, Long.MAX_VALUE));
+            if (again) {
+                for (int[] o : new int[][] {{9, 0}, {-9, 0}, {0, 9}, {0, -9}}) zones.add(new Zone(x + o[0], y, z + o[1], dim, false, Long.MAX_VALUE));
+                graves.removeIf(g -> g.dim.equals(dim) && P.dist(g.at, x, y, z) < 14); fetching = false; worth = false;
+                log("lava killed me here twice: never again round " + x + " " + y + " " + z);
+            }
+            ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::zoned));
+            if (mine != null && mineDim.equals(dim) && mine.stream().anyMatch(this::zoned)) mine = null;
+        }
         deaths.removeIf(q -> q.until < now);
         boolean twice = false; int often = 0;
         for (Zone q : deaths) if (q.dim.equals(dim) && P.dist(P.pack(q.x, q.y, q.z), x, y, z) < 17) { twice = true; often++; }
