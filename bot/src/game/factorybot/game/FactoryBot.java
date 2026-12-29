@@ -34,11 +34,10 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 /** Mod entry point: hooks the brain to the running client. */
-@Mod(value = "factorybot", dist = Dist.CLIENT)
-public final class FactoryBot {
+public final class FactoryBot implements factorybot.shell.Live {
     static final Logger LOG = LogUtils.getLogger();
-    private final KeyMapping killKey = new KeyMapping("Stop the bot", GLFW.GLFW_KEY_K, "Factory Bot");
-    private final KeyMapping resumeKey = new KeyMapping("Resume the bot", GLFW.GLFW_KEY_J, "Factory Bot");
+    private final KeyMapping killKey, resumeKey;
+    private final factorybot.shell.Shell shell;
 
     private final Config cfg = new Config();
     private final Path cfgFile = FMLPaths.CONFIGDIR.get().resolve("factorybot.cfg");
@@ -67,36 +66,49 @@ public final class FactoryBot {
         return Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, name); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY + 1); return t; });
     }
 
-    public FactoryBot(IEventBus modBus) {
+    /** Kept, so that each can be taken down again when a newer build comes. */
+    private final List<Object> hooks = new ArrayList<>();
+    private <T extends net.neoforged.bus.api.Event> void on(EventPriority p, Class<T> k, java.util.function.Consumer<T> c) { hooks.add(c); NeoForge.EVENT_BUS.addListener(p, false, k, c); }
+    private boolean closed;
+    @Override public void command(String line) { guard("command", () -> chat(line)); }
+    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
+    @Override public void close() {
+        if (closed) return;
+        closed = true;
+        for (Object h : hooks) NeoForge.EVENT_BUS.unregister(h);
+        try { restoreGrab(); left(); lastRan = 0; focus(false); if (mc != null) control.release(mc); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
+        try { if (link != null) link.close(); if (brain != null && brain.oracle != null) brain.oracle.close(); pool.shutdown(); io.shutdown(); io.awaitTermination(3, TimeUnit.SECONDS); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
+    }
+
+    public FactoryBot(factorybot.shell.Shell shell) {
+        this.shell = shell; killKey = shell.killKey; resumeKey = shell.resumeKey;
+        control.swap = () -> { Path j = Path.of(cfg.linkDir).toAbsolutePath().getParent().resolve("bot-mod").resolve("factorybot-0.4.58.jar"); shell.replace(j); return "taking the build from bot-mod"; };
         control.record = this::record;
-        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(killKey); e.register(resumeKey); });
-        IEventBus bus = NeoForge.EVENT_BUS;
-        bus.addListener(EventPriority.HIGHEST, (ClientTickEvent.Pre e) -> guard("tick", this::pre));
-        bus.addListener((ClientTickEvent.Post e) -> post());
-        bus.addListener((ClientTickEvent.Post e) -> { try { bright.tick(Minecraft.getInstance(), cfg.fullbright); } catch (Throwable t) { cfg.fullbright = false; LOG.warn("Factory Bot: no full brightness", t); } });
-        bus.addListener((ClientTickEvent.Post e) -> { try { control.tick(Minecraft.getInstance(), cfg.linkDir); } catch (Throwable t) { LOG.warn("Factory Bot control", t); } });
-        bus.addListener((ClientTickEvent.Post e) -> { if (recorder.on() && brain != null && mc.player != null && blocked == null) try { recorder.tick(mc, body, brain); } catch (Throwable t) { LOG.warn("Factory Bot recorder", t); } });
-        bus.addListener((RenderGuiEvent.Post e) -> { if (recorder.on()) recorder.draw(e.getGuiGraphics(), mc); });
-        bus.addListener((ClientChatEvent e) -> { if (recorder.on()) recorder.event("say", e.getMessage()); });
-        bus.addListener((PlayerInteractEvent.LeftClickBlock e) -> { if (recorder.on() && e.getSide().isClient()) recorder.once("dig", block(e.getPos())); });
-        bus.addListener((PlayerInteractEvent.RightClickBlock e) -> { if (recorder.on() && e.getSide().isClient()) recorder.event("use_on", item(e.getItemStack()) + " on " + block(e.getPos()) + " face " + e.getFace()); });
-        bus.addListener((PlayerInteractEvent.RightClickItem e) -> { if (recorder.on() && e.getSide().isClient()) recorder.once("use", item(e.getItemStack())); });
-        bus.addListener((PlayerInteractEvent.EntityInteract e) -> { if (recorder.on() && e.getSide().isClient()) recorder.event("use_on", item(e.getItemStack()) + " on " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType())); });
-        bus.addListener((AttackEntityEvent e) -> { if (recorder.on() && e.getEntity() instanceof net.minecraft.client.player.LocalPlayer) recorder.event("hit", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType()) + " with " + item(e.getEntity().getMainHandItem())); });
-        bus.addListener((RenderFrameEvent.Pre e) -> guard("frame", this::frame));
-        bus.addListener((RenderGuiEvent.Post e) -> { if (brain != null && !cfg.overlay) guard("status", () -> status.draw(e.getGuiGraphics(), mc, brain, blocked)); });
-        bus.addListener((RenderGuiEvent.Post e) -> { if (brain != null && cfg.overlay) guard("overlay", () -> overlay(e.getGuiGraphics())); });
-        bus.addListener(EventPriority.HIGHEST, (InputEvent.Key e) -> guard("key", () -> { if (e.getAction() == GLFW.GLFW_PRESS) keyPressed(e.getKey(), e.getScanCode()); }));
-        bus.addListener(EventPriority.HIGHEST, (InputEvent.MouseButton.Pre e) -> guard("mouse", () -> { if (e.getAction() == GLFW.GLFW_PRESS) playerInput("mouse button"); }));
-        bus.addListener(EventPriority.HIGHEST, (InputEvent.MouseScrollingEvent e) -> guard("mouse", () -> playerInput("mouse wheel")));
-        bus.addListener(EventPriority.HIGHEST, (ScreenEvent.KeyPressed.Pre e) -> guard("key", () -> { if (mc != null && mc.screen instanceof AbstractContainerScreen<?>) keyPressed(e.getKeyCode(), e.getScanCode()); }));
-        bus.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> guard("logout", this::left));
-        bus.addListener((GameShuttingDownEvent e) -> { try { left(); if (link != null) link.close(); io.shutdown(); io.awaitTermination(3, TimeUnit.SECONDS); } catch (Throwable t) { LOG.warn("Factory Bot shutdown", t); } });
-        bus.addListener(this::commands);
+        on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> guard("tick", this::pre));
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> post());
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { bright.tick(Minecraft.getInstance(), cfg.fullbright); } catch (Throwable t) { cfg.fullbright = false; LOG.warn("Factory Bot: no full brightness", t); } });
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { control.tick(Minecraft.getInstance(), cfg.linkDir); } catch (Throwable t) { LOG.warn("Factory Bot control", t); } });
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { if (recorder.on() && brain != null && mc.player != null && blocked == null) try { recorder.tick(mc, body, brain); } catch (Throwable t) { LOG.warn("Factory Bot recorder", t); } });
+        on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (recorder.on()) recorder.draw(e.getGuiGraphics(), mc); });
+        on(EventPriority.NORMAL, ClientChatEvent.class, e -> { if (recorder.on()) recorder.event("say", e.getMessage()); });
+        on(EventPriority.NORMAL, PlayerInteractEvent.LeftClickBlock.class, e -> { if (recorder.on() && e.getSide().isClient()) recorder.once("dig", block(e.getPos())); });
+        on(EventPriority.NORMAL, PlayerInteractEvent.RightClickBlock.class, e -> { if (recorder.on() && e.getSide().isClient()) recorder.event("use_on", item(e.getItemStack()) + " on " + block(e.getPos()) + " face " + e.getFace()); });
+        on(EventPriority.NORMAL, PlayerInteractEvent.RightClickItem.class, e -> { if (recorder.on() && e.getSide().isClient()) recorder.once("use", item(e.getItemStack())); });
+        on(EventPriority.NORMAL, PlayerInteractEvent.EntityInteract.class, e -> { if (recorder.on() && e.getSide().isClient()) recorder.event("use_on", item(e.getItemStack()) + " on " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType())); });
+        on(EventPriority.NORMAL, AttackEntityEvent.class, e -> { if (recorder.on() && e.getEntity() instanceof net.minecraft.client.player.LocalPlayer) recorder.event("hit", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType()) + " with " + item(e.getEntity().getMainHandItem())); });
+        on(EventPriority.NORMAL, RenderFrameEvent.Pre.class, e -> guard("frame", this::frame));
+        on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (brain != null && !cfg.overlay) guard("status", () -> status.draw(e.getGuiGraphics(), mc, brain, blocked)); });
+        on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (brain != null && cfg.overlay) guard("overlay", () -> overlay(e.getGuiGraphics())); });
+        on(EventPriority.HIGHEST, InputEvent.Key.class, e -> guard("key", () -> { if (e.getAction() == GLFW.GLFW_PRESS) keyPressed(e.getKey(), e.getScanCode()); }));
+        on(EventPriority.HIGHEST, InputEvent.MouseButton.Pre.class, e -> guard("mouse", () -> { if (e.getAction() == GLFW.GLFW_PRESS) playerInput("mouse button"); }));
+        on(EventPriority.HIGHEST, InputEvent.MouseScrollingEvent.class, e -> guard("mouse", () -> playerInput("mouse wheel")));
+        on(EventPriority.HIGHEST, ScreenEvent.KeyPressed.Pre.class, e -> guard("key", () -> { if (mc != null && mc.screen instanceof AbstractContainerScreen<?>) keyPressed(e.getKeyCode(), e.getScanCode()); }));
+        on(EventPriority.NORMAL, ClientPlayerNetworkEvent.LoggingOut.class, e -> guard("logout", this::left));
     }
 
     /** Nothing in the bot may ever take the game down: on any error let go of the keys, stop and log. */
     private void guard(String what, Runnable r) {
+        if (closed) return;
         try { r.run(); }
         catch (Throwable t) {
             if (errors++ < 20) LOG.error("Factory Bot error in {}", what, t);
@@ -461,14 +473,6 @@ public final class FactoryBot {
     }
     private final Control control = new Control(speed);
 
-    private void commands(RegisterClientCommandsEvent e) {
-        List<String> extra = List.of("help", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link");
-        e.getDispatcher().register(Commands.literal("bot")
-                .executes(c -> { guard("command", () -> chat("status")); return 1; })
-                .then(Commands.argument("order", StringArgumentType.greedyString())
-                        .suggests((c, b) -> suggest(b, extra))
-                        .executes(c -> { String s = StringArgumentType.getString(c, "order"); guard("command", () -> chat(s)); return 1; })));
-    }
     /** Orders typed by the player at this keyboard. Messages from other people never come through here. */
     private void chat(String line) {
         if (brain == null) return;

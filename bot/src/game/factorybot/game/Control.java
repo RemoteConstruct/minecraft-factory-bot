@@ -15,6 +15,7 @@ final class Control {
     private final Speed speed;
     private int tick;
     private boolean hold, was, quit;
+    java.util.function.Supplier<String> swap = () -> "";
     java.util.function.UnaryOperator<String> record = s -> "";
     private int calm;
     /** One of my own test worlds that runs by itself: nobody may be there to press resume. */
@@ -146,6 +147,7 @@ final class Control {
                 case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
                 case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
                 case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }
+                case "swap" -> { if (out || mine) FactoryBot.LOG.info("Factory Bot control: {}", swap.get()); }
                 case "leave" -> { if (mine) { leave(mc); return; } }
                 case "quit" -> { if (out || mine) { quit = true; calm = 0; if (mine) leave(mc); return; } }
                 default -> { }
