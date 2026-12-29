@@ -593,6 +593,16 @@ public final class Brain {
     }
     /** Where animals worth hunting were seen, one spot for every 24 blocks or so, and when. */
     final Map<Long, Long> herds = new HashMap<>();
+    private int puzzles; private long puzzledAt = -99999;
+    /** What I know of the place where nothing worked, put on file for whoever looks into it: the last six of them. */
+    int puzzle(String why) {
+        Path f = link.folder();
+        if (f == null || store == null || !why.equals("asked for") && tick - puzzledAt < 6000) return 0;
+        puzzledAt = tick; Path d = f.resolve("map").resolve(String.valueOf(puzzles++ % 6));
+        String t = why + "\n" + me.dimension() + " " + P.floor(me.x()) + " " + me.footY() + " " + P.floor(me.z()) + "\nblocks " + bag.countBuilding() + ", think " + nav.goal() + "\n" + status() + "\n";
+        io.execute(() -> { try { java.nio.file.Files.createDirectories(d); java.nio.file.Files.writeString(d.resolve("about.txt"), t.replaceAll("snap=.*?[,\\]]", "")); } catch (java.io.IOException ignored) { } });
+        return store.copy(d, me.x(), me.z());
+    }
     /** Where I stood when I saw monsters that live in one place only, by kind: the closest I have been to them. Survives a restart. */
     private void lairs() {
         if (!me.onGround()) return;
@@ -1029,7 +1039,7 @@ public final class Brain {
             case "resume" -> { if (run != Run.PAUSED) return "not paused"; resume(); return "carrying on"; }
             case "status" -> { return status(); }
             case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
-            case "map" -> { Path f = link.folder(); return f == null || store == null ? "nowhere to put it" : store.copy(f.resolve("map"), me.x(), me.z()) + " pieces of what I remember"; }
+            case "map" -> { Path f = link.folder(); return f == null || store == null ? "nowhere to put it" : puzzle("asked for") + " pieces of what I remember"; }
             case "avoid" -> { drownedAt(o.i("x", 0), o.i("y", 0), o.i("z", 0)); save(); return "keeping away from there, 18 blocks round and up to 20 above"; }
             case "sethome" -> { setHome(); return "home is " + P.str(home.pos); }
             case "plan" -> { return plan(o.s("what") == null ? "status" : o.s("what"), o.s("step")); }
@@ -1093,6 +1103,12 @@ public final class Brain {
                 nav.stop();
                 if (r != null) r.skip(s); else { plan.skipped.add(s); save(); }
                 return "skipped " + s;
+            }
+            case "redo" -> {
+                if (id == null || plan.steps.stream().noneMatch(x -> x.id.equals(id))) return "which step? /bot plan redo <step>";
+                plan.finished.remove(id); plan.skipped.remove(id); plan.parts.removeIf(q -> q.startsWith(id + "/")); save();
+                if (r != null) r.now(null);
+                return "once more: " + id;
             }
             case "next" -> { if (r == null) return "the plan is not running"; while (stack.peek() != r) stack.pop().pause(); nav.stop(); r.next(); return "leaving this step for later"; }
             case "castle" -> {
@@ -1493,7 +1509,7 @@ public final class Brain {
         int give = pacing(stack.peek());
         if (give > 0) {
             // the job itself, and when that was no help, whoever keeps asking for it as well
-            event("pacing", "I walk up and down and get nowhere: " + stack.peek().describe());
+            puzzle("pacing"); event("pacing", "I walk up and down and get nowhere: " + stack.peek().describe());
             for (int i = 1; i < give && stack.size() > 2; i++) stack.pop().pause();
             stack.peek().deadline = 0;
         }
@@ -1501,7 +1517,7 @@ public final class Brain {
         int lost = barren();
         if (lost > 0) {
             Task q = stack.peek();
-            event("barren", "two minutes and nothing to show for it, whatever the reason: leaving " + q.describe() + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z()));
+            puzzle("barren"); event("barren", "two minutes and nothing to show for it, whatever the reason: leaving " + q.describe() + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z()));
             for (Task u : stack) if (u.target != null) { long p = P.pack(P.floor(u.target[0]), P.floor(u.target[1]), P.floor(u.target[2])); for (int dy = -2; dy <= 2; dy++) avoid.put(P.pack(P.x(p), P.y(p) + dy, P.z(p)), tick + 24000); break; }
             for (int i = 1; i < lost && stack.size() > 2; i++) stack.pop().pause();
             nav.stop();

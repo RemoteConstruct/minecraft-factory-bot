@@ -207,6 +207,8 @@ public final class Nav {
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
+        // over there every step beside a drop or lava costs so much that a careful search looks at everything near before it goes on
+        o.greed = a.hasSky() ? 1.15 : 2.2;
         if (think > 1) { o.maxNodes = Math.max(o.maxNodes, near ? 300000 : 1500000); o.maxMillis = near ? 2000 : 8000; o.greed = 5; }
         else if (a.openSky()) o.maxMillis = Math.min(o.maxMillis, (long) Math.max(150, Math.min(400, 16 * b.pace())));
         return o;

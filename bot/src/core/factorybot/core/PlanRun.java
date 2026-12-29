@@ -9,6 +9,7 @@ public final class PlanRun extends Task {
     private final Plan plan;
     private Plan.Step step;
     private int part = -1, group;
+    private boolean came;
     private boolean ok = true, single;
     private String childNote = "";
     /** Steps that wait: for an answer, or for another try later. */
@@ -25,7 +26,7 @@ public final class PlanRun extends Task {
     public PlanRun(Brain b) { super(b, "plan"); plan = b.plan; }
     public void childDone(Task c, boolean good) {
         if (care) { care = false; if (!good) b.log("plan: looking after myself: " + c.note); return; }
-        ok = good; childNote = c.note;
+        ok = good; came = true; childNote = c.note;
     }
     private void diary(String s) { b.diary(s); }
     private int total(String id) { int n = b.bag.count(i -> i.id.equals(id) && !i.worn()); for (Chests.Rec r : b.chests.all.values()) n += r.items.getOrDefault(id, 0); for (int s = 36; s < b.me.bag().size(); s++) if (b.me.bag().get(s).id.equals(id) && !b.me.bag().get(s).empty()) n += b.me.bag().get(s).count; return n; }
@@ -57,7 +58,8 @@ public final class PlanRun extends Task {
         note = step.title;
         if (part >= 0) {
             // a part has come back
-            if (ok) { for (int i = part; i < part + group; i++) plan.parts.add(step.id + "/" + i); part = -1; b.save(); }
+            if (!came) part = -1; // called off from elsewhere, neither done nor gone wrong: from the start again
+            else if (ok) { for (int i = part; i < part + group; i++) plan.parts.add(step.id + "/" + i); part = -1; b.save(); }
             else return failed();
         }
         if (b.tick % 40 == 0) {
@@ -74,10 +76,10 @@ public final class PlanRun extends Task {
             if (a.kind.equals("get") && have(a)) { plan.parts.add(step.id + "/" + i); continue; }
             if (a.kind.equals("note")) { diary("Note: " + a.text); plan.parts.add(step.id + "/" + i); continue; }
             note = step.title + ": " + a;
-            part = i; group = 1; ok = true; childNote = "";
+            part = i; group = 1; ok = true; came = false; care = false; childNote = "";
             Task t;
             try { t = make(a, i); } catch (RuntimeException e) { t = null; childNote = "" + e.getMessage(); }
-            if (t == null) { ok = childNote.isEmpty(); if (!ok) return failed(); return R.RUN; }
+            if (t == null) { came = true; ok = childNote.isEmpty(); if (!ok) return failed(); return R.RUN; }
             b.push(t, "plan: " + step.title);
             return R.RUN;
         }

@@ -379,6 +379,7 @@ public final class Tasks {
                 b.push(climbs == 1 && top == P.y(b.skyPos) ? new Goto(b, P.x(b.skyPos), top, P.z(b.skyPos), 1) : new Goto(b, px + d[0] * 5, top, pz + d[2] * 5, 2.5), "out of this hole");
                 return R.RUN;
             }
+            if (b.tick > until && leg == 0) b.puzzle("no way to anything new, last to " + note + ": " + b.nav.why);
             if (b.tick > until) return done("looked around for a while, " + leg + " legs");
             if (leg >= legs) return done("explored " + leg + (leg == 1 ? " leg" : " legs"));
             if (looks > 0 && round == null && misses == 0 && !b.worthScan(true)) looks = 0;
