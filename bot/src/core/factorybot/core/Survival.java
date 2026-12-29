@@ -457,6 +457,7 @@ public final class Survival {
         return true;
     }
     private long dressAt, pickAt, shieldAt, lastSpare = -6000, lastToss = -1000, resting, blindSince;
+    private long mendAt;
     private double blindYaw;
     // --- breath
     private boolean gasping;
@@ -1458,6 +1459,11 @@ public final class Survival {
                 b.push(new Tasks.GoHome(b), "too weak to go on");
                 return;
             }
+        }
+        // two nearly broken ones are worth one good one
+        if (b.tick % 100 == 0 && b.tick > mendAt && a.onGround() && !a.inWater() && a.menu() == null && !b.hands.busy() && b.threats.nearest() > 16 && b.nav.state != Nav.State.MOVING && Set.of("mend", "craft_step", "visit", "place", "wear", "shelter", "sleep", "throw_away").stream().noneMatch(b::hasTask)) {
+            String two = Mend.pair(b);
+            if (two != null) { mendAt = b.tick + 1200; b.push(new Mend(b, two).within(12), "two worn ones make one"); return; }
         }
         // no pickaxe with any life left but the stuff for one in the bag: never dig on by hand
         if (b.tick % 20 == 0 && b.tick > pickAt && a.onGround() && !a.inWater() && b.recipes != null && !b.threats.near() && !b.hasTask("craft_step") && !b.hasTask("smelt_many") && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 5) == 0 && b.bag.count(i -> i.kind.equals("pickaxe")) > 0) {

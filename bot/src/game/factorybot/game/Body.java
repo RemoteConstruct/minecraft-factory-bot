@@ -110,7 +110,7 @@ final class Body implements Avatar {
     static ItemView view(ItemStack s, int slot) {
         if (s.isEmpty()) return ItemView.EMPTY;
         ItemView v = new ItemView();
-        v.slot = slot; v.count = s.getCount(); v.max = s.getMaxStackSize(); v.damage = s.getDamageValue(); v.maxDamage = s.getMaxDamage();
+        v.slot = slot; v.count = s.getCount(); v.max = s.getMaxStackSize(); v.damage = s.getDamageValue(); v.maxDamage = s.getMaxDamage(); v.enchanted = s.isEnchanted();
         var key = BuiltInRegistries.ITEM.getKey(s.getItem());
         v.id = key.toString();
         var food = s.get(DataComponents.FOOD);

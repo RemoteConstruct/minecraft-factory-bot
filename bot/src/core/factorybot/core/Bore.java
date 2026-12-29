@@ -4,7 +4,8 @@ import java.util.function.Predicate;
 
 /** A level tunnel three wide and three high with a hammer: one blow at the block in front of the face takes nine, never the floor. */
 final class Bore extends Task {
-    private static final int MOST = 8;
+    private int most = 8;
+    Bore only(int n) { most = n; return this; }
     private final int dx, dz;
     private final Predicate<Cells.Info> want;
     private int steps, looked;
@@ -31,7 +32,7 @@ final class Bore extends Task {
             out.move(a, mx, mz);
             return R.RUN;
         }
-        if (steps >= MOST || b.bag.free() < 1) return done(steps + " blocks on");
+        if (steps >= most || b.bag.free() < 1) return done(steps + " blocks on");
         int slot = hammer(b);
         if (slot < 0) return done("the hammer is worn out");
         // nothing that runs, nothing of anybody's and nothing the hammer would spoil in what one blow takes, nor right behind it

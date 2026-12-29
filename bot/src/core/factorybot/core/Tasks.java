@@ -1802,6 +1802,64 @@ public final class Tasks {
             dirX = -mainZ * sideways; dirZ = mainX * sideways;
             sideStep = new int[] {f[0], f[2]};
         }
+        private int pitLine = 99, pitTries; private long pitBad = -1, pitLeak = b.tick;
+        /** The laid out mine: back to where the digging stopped, whatever led me away, and on along the same line. Null when there is none to be had here. */
+        private R pit(Out out, int[] f, Avatar a) {
+            if (!want.ore || sealed || !a.dimension().equals("minecraft:overworld") || a.openSky() || b.tick < pitBad) return null;
+            if (!a.onGround() && !a.inWater()) { if (b.nav.state == Nav.State.MOVING) b.nav.tick(out); return R.RUN; }
+            Pit p = b.pit(want.bestY, f);
+            if (p == null) {
+                if (b.pits.stream().anyMatch(q -> q.dim.equals(a.dimension()) && Math.abs(q.y - want.bestY) <= 4 && Math.hypot(q.x - f[0], q.z - f[2]) < 60)) return null; // worked out here: another level
+                aim(a);
+                if (Math.abs(dirX) + Math.abs(dirZ) != 1 || !goodWay(f, -dirZ, dirX) && !goodWay(f, dirZ, -dirX)) return null;
+                int s = goodWay(f, -dirZ, dirX) ? 1 : -1;
+                p = new Pit(a.dimension(), f[0], f[1], f[2], -dirZ * s, dirX * s);
+                b.pits.add(p); b.save(); b.event("note", "" + p);
+            }
+            int n = p.next(), line = p.hall < p.off(n) ? 0 : n, got = line == 0 ? p.hall : p.got(n), end = line == 0 ? p.off(n) : Pit.LONG;
+            if (line != pitLine) { pitLine = line; pitTries = 0; }
+            int in = p.along(line, f[0], f[1], f[2]);
+            boolean flood = b.leakTick > pitLeak; if (flood) { pitLeak = leakSeen = b.tick; }
+            if (flood && in >= 0 || pitTries > 3) {
+                // water, lava or no way on: this one ends here, and with the hall shut the whole level does
+                pitTries = 0; b.nav.stop();
+                b.log("mine: " + (line == 0 ? "the hall" : "branch " + n) + " ends at " + Math.max(in, got) + " blocks");
+                if (line != 0) p.close(n); else if (p.hall >= Pit.FIRST) for (int k = 1; k <= Pit.HALL; k++) { if (p.off(k) > p.hall) { p.close(k); p.close(-k); } } else { b.pits.remove(p); pitBad = b.tick + 6000; }
+                b.save();
+                return R.RUN;
+            }
+            if (in < got - 1 || in < 0) {
+                int[] h = p.spot(line, got);
+                pitTries++; b.nav.stop();
+                if (pitTries > 1) b.log("mine: at " + f[0] + " " + f[1] + " " + f[2] + " and not at " + h[0] + " " + h[1] + " " + h[2]);
+                note += ", back to where I was digging";
+                b.push(new Goto(b, h[0], h[1], h[2], 0.5).within(110), "back to my branch");
+                return R.RUN;
+            }
+            if (in > got) { pitTries = 0; newGround = b.tick; if (line == 0) p.hall = in; else p.dug.put(n, in); if (in % 8 == 0) b.save(); }
+            if (in >= end) { b.save(); return R.RUN; }
+            dirX = mainX = p.dx(line); dirZ = mainZ = p.dz(line); sideStep = null;
+            note += line == 0 ? ", digging the hall" : ", branch " + n + ", " + in + " blocks in";
+            for (int s = 1; s <= 2; s++) for (int h = 0; h <= 2; h++) for (int l = -1; l <= 1; l++) if (b.mem.info(f[0] + dirX * s + dirZ * l, f[1] + h, f[2] + dirZ * s + dirX * l).is(Cells.LAVA)) { pitTries = 9; return R.RUN; }
+            if (line != 0 && in % Pit.POKE == 0 && (poked == null || poked[0] != f[0] || poked[1] != f[1] || poked[2] != f[2]) && !a.inWater() && b.threats.nearest() > 9 && b.bag.free() > 1 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.cheap() && i.left() > 40) > 0) {
+                poked = f.clone(); b.nav.stop();
+                b.push(new Pokes(b, dirX, dirZ, main), "more rock to see from here");
+                return R.RUN;
+            }
+            if (b.tick > boreBad && !a.inWater() && b.threats.nearest() > 9 && b.bag.free() > 2 && in < end && Bore.hammer(b) >= 0 && f[1] == p.y) {
+                b.nav.stop(); b.push(new Bore(b, dirX, dirZ, main).only(Math.min(end - in, Pit.POKE - in % Pit.POKE)), "wide and fast");
+                return R.RUN;
+            }
+            int[] g = p.spot(line, Math.min(end, line == 0 ? in + 4 : in - in % Pit.POKE + Pit.POKE));
+            Goal to = new Goal.At(g[0], g[1], g[2]);
+            if (b.nav.state != Nav.State.MOVING || !to.equals(b.nav.goal())) {
+                if (b.nav.state == Nav.State.FAILED && to.equals(b.nav.goal())) { b.nav.stop(); pitTries++; return R.RUN; }
+                Nav.Style st = new Nav.Style().dig(true).place(true).under(true); st.maxY = f[1];
+                b.nav.go(to, st);
+            }
+            b.nav.tick(out);
+            return R.RUN;
+        }
         /** Staircase down to a good depth, then a two high tunnel, watching the walls. */
         private R strip(Out out) {
             if (halt != null) for (long p : b.freshSeen) if (halt.test(b.mem.info(P.x(p), P.y(p), P.z(p)))) { b.nav.stop(); return done("found something as good at " + P.str(p)); }
@@ -1885,6 +1943,7 @@ public final class Tasks {
                 int[] q = ground(b, 24, null);
                 if (q != null) { b.push(new Goto(b, q[0], q[1], q[2], 0.5).within(30), "firm ground for the stairs"); return R.RUN; }
             }
+            if (f[1] <= want.bestY + 2) { R q = pit(out, f, a); if (q != null) return q; }
             if (b.leakTick > leakSeen) {
                 // there is water behind this wall: another way, and not down here again
                 leakSeen = b.tick;
@@ -2051,6 +2110,11 @@ public final class Tasks {
                 if (i.empty() || !i.spent() || !i.id.matches("minecraft:(wooden|stone|iron)_(pickaxe|axe|shovel|sword|hoe)")) continue;
                 if (b.bag.count(q -> q.kind.equals(i.kind) && !q.spent()) > 0) l.add(s);
             }
+            // with iron to spare a stone one that has seen its days only takes up room
+            if (!b.thrifty()) for (int s = 0; s < 36; s++) {
+                ItemView i = b.me.bag().get(s);
+                if (!i.empty() && i.cheap() && i.left() < 45 && !l.contains(s) && b.bag.count(q -> q.kind.equals(i.kind) && !q.cheap() && q.left() > 60) > 0) l.add(s);
+            }
             if (b.bag.free() + l.size() < 4 && !b.hasTask("collect_all")) for (int s = 0; s < 36 && b.bag.free() + l.size() < 7; s++) {
                 ItemView i = b.me.bag().get(s);
                 if (!i.empty() && !l.contains(s) && LITTER.matcher(i.id).matches() && !b.wanted(i.id)) l.add(s);
@@ -2121,6 +2185,9 @@ public final class Tasks {
         Recover(Brain b, Brain.Grave g) { super(b, "recover_items"); grave = g; told = false; at = g == null ? Long.MIN_VALUE : g.at; dim = g == null ? "" : g.dim; if (g != null) at(at); }
         /** A place someone told us about. */
         Recover(Brain b, int x, int y, int z) { super(b, "recover_items"); grave = null; told = true; at = P.pack(x, y, z); dim = b.me.dimension(); at(at); }
+        /** Killed close by: go and look first. Only when the one that did it still stands there is it worth dressing up for. */
+        Recover peek() { peek = true; return this; }
+        private boolean peek;
         /** I am standing next to it: none of the questions about a trip back there matter any more. */
         Recover beside() { told = true; return this; }
         private R over(R r) { if (grave != null) { if (r == R.DONE && (seen || taken > 0) || ++grave.tries > 2) b.graves.remove(grave); b.save(); } return r; }
@@ -2144,8 +2211,12 @@ public final class Tasks {
         public R tick(Out out) {
             if (at == Long.MIN_VALUE) return fail("I do not know of a death to go back to");
             if (!dim.equals(b.me.dimension())) return fail("my things are in " + dim);
+            if (peek && taken == 0 && b.me.menu() == null) for (Sighting s : b.threats.hostile) if (!s.heard && P.dist(at, s.x, s.y, s.z) < 16 && P.dist(at, b.me.x(), b.me.y(), b.me.z()) > 5) {
+                b.nav.stop(); b.event("note", "a " + Names.path(s.type) + " still stands there: better armour first"); b.later = true;
+                return super.fail("not while it stands there");
+            }
             // over there at the portal already, to fetch just this: no second thoughts. And not going now does not make the things worth less
-            if (!told && !b.dares(grave) && b.zoned(at) && !b.doing(Set.of("raid"))) return super.fail("that is where the monsters come from, not without armour");
+            if (!told && !peek && !b.dares(grave) && b.zoned(at) && !b.doing(Set.of("raid"))) return super.fail("that is where the monsters come from, not without armour");
             if (!counted) { counted = true; if (grave != null && ++grave.goes > 3) { b.graves.remove(grave); b.save(); return fail("I have been there often enough, those things are lost"); } }
             MenuView m = b.me.menu();
             if (m != null) {

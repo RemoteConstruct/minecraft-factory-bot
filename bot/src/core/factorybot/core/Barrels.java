@@ -198,7 +198,7 @@ public final class Barrels {
                 return R.RUN;
             }
             // where wheat grows no barrel goes: that corner stays open
-            for (int[] c : cells) if (!stands(c) && !b.mem.info(c[0], c[1], c[2]).is(Cells.CROP) && !b.mem.info(c[0], c[1] - 1, c[2]).id.equals("minecraft:farmland")) want.add(c);
+            for (int[] c : cells) if (!stands(c) && b.care().inTheWay(c[0], s.y, c[2]) <= 0) want.add(c);
             if (want.isEmpty()) {
                 if (b.me.footY() > s.y || !b.scaffold.isEmpty() && wait++ < 2) { up = 0; b.push(new Work.StepsDown(b, s.x, s.y, s.z, null).within(40), "taking my steps down"); return R.RUN; }
                 s.walls++;

@@ -152,7 +152,7 @@ final class Sim implements WorldEye, Avatar {
             if (m.type.equals("minecraft:boat")) { s.width = 1.375; s.height = 0.56; }
             if (s.item) { s.width = 0.25; s.height = 0.25; }
             if (s.type.equals("corpse:corpse")) { s.tame = true; s.height = 0.5; }
-            s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider|blaze)") || m.type.startsWith("mod:");
+            s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider|blaze|wither_skeleton)") || m.type.startsWith("mod:");
             s.animal = m.type.equals("minecraft:cow") || loot.containsKey(m.type) && !m.type.contains("creeper") && !m.type.contains("spider");
             if (s.animal) { s.height = 1.4; s.width = 0.9; }
             s.swelling = was[4] > 0; try { Sighting.class.getField("drawing").setBoolean(s, m.draw); } catch (ReflectiveOperationException e) { /* older core */ }
@@ -295,6 +295,7 @@ final class Sim implements WorldEye, Avatar {
     }
     ItemView result() {
         int side = grid.length == 4 ? 2 : 3;
+        { ItemView a = null, c = null; int n = 0; for (ItemView g : grid) if (!g.empty()) { n++; if (a == null) a = g; else c = g; } if (n == 2 && a.maxDamage > 0 && a.id.equals(c.id)) { ItemView r = item(a.id, 1); r.damage = Math.max(0, r.maxDamage - (a.left() + c.left() + r.maxDamage / 20)); return r; } }
         for (Recipes.Grid g : recipes) {
             boolean ok = true;
             for (int gy = 0; gy < 3 && ok; gy++) for (int gx = 0; gx < 3 && ok; gx++) {

@@ -141,6 +141,17 @@ public final class Brain {
         }
         return steps;
     }
+    /** The levels of my mines, laid out for good. */
+    final List<Pit> pits = new ArrayList<>();
+    /** The one for this depth that I can walk to and that still has rock in it, or null. */
+    Pit pit(int depth, int[] f) {
+        Pit best = null; double bd = 130;
+        for (Pit p : pits) { double d = Math.hypot(p.x - f[0], p.z - f[2]); if (p.dim.equals(dim) && Math.abs(p.y - depth) <= 4 && d < bd && p.next() != 0) { bd = d; best = p; } }
+        return best;
+    }
+    /** For the tests: what the mines look like. */
+    public String mines() { return pits.toString(); }
+    public boolean onLine() { int[] f = Nav.feet(me, mem); for (Pit p : pits) if (p.y == f[1]) return true; return false; }
     void lostWay(List<Long> way) { ways.removeIf(w -> w.at.get(0).equals(way.get(0))); }
     void keepMine() {
         if (crumbs.size() > 3) keepWay();
@@ -699,7 +710,7 @@ public final class Brain {
         store = dir == null ? null : new MemStore(dir.resolve(dimension.replaceAll("[^A-Za-z0-9_.-]", "_")), mem, io);
         if (store != null) store.loadNotable();
         vision.sightings.clear();
-        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
+        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
         been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
@@ -735,6 +746,7 @@ public final class Brain {
                         if (o.has("route") && route.isEmpty()) { JsonObject q = o.getAsJsonObject("route"); routeDim = q.get("dimension").getAsString(); for (JsonElement r : q.getAsJsonArray("at")) route.add(r.getAsLong()); }
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
+                        if (o.has("pits")) for (JsonElement e : o.getAsJsonArray("pits")) pits.add(Pit.from(e.getAsJsonObject()));
                         if (o.has("mine")) { JsonObject q = o.getAsJsonObject("mine"); mineDim = q.get("dimension").getAsString(); mine = new ArrayList<>(); for (JsonElement e : q.getAsJsonArray("way")) mine.add(e.getAsLong()); if (mine.size() < 2) mine = null; }
                         if (o.has("fell")) for (JsonElement e : o.getAsJsonArray("fell")) fell.add(e.getAsLong());
                         if (o.has("ways")) for (JsonElement e : o.getAsJsonArray("ways")) { JsonObject q = e.getAsJsonObject(); List<Long> l = new ArrayList<>(); for (JsonElement x : q.getAsJsonArray("way")) l.add(x.getAsLong()); if (l.size() > 1) ways.add(new Way(q.get("dimension").getAsString(), l)); }
@@ -786,6 +798,7 @@ public final class Brain {
         if (route.size() > 5 && route.size() < 800) { JsonObject q = new JsonObject(); q.addProperty("dimension", routeDim); JsonArray r = new JsonArray(); route.forEach(r::add); q.add("at", r); o.add("route", q); }
         if (!portals.isEmpty()) { JsonObject q = new JsonObject(); portals.forEach(q::addProperty); o.add("portals", q); }
         if (oldGear != null) o.add("old_gear", oldGear);
+        if (!pits.isEmpty()) { JsonArray q = new JsonArray(); for (Pit p : pits) q.add(p.json()); o.add("pits", q); }
         if (mine != null) { JsonObject q = new JsonObject(); q.addProperty("dimension", mineDim); JsonArray w = new JsonArray(); for (long p : mine) w.add(p); q.add("way", w); o.add("mine", q); }
         if (!ways.isEmpty()) { JsonArray l = new JsonArray(); for (Way v : ways) { JsonObject q = new JsonObject(); q.addProperty("dimension", v.dim); JsonArray w = new JsonArray(); for (long p : v.at) w.add(p); q.add("way", w); l.add(q); } o.add("ways", l); }
         if (!fell.isEmpty()) { JsonArray w = new JsonArray(); for (long t : fell) w.add(t); o.add("fell", w); }
@@ -994,7 +1007,9 @@ public final class Brain {
             boolean light = now < 12300 || now > 23000;
             boolean fit = match(deathPos), first = fit && deathDim.equals(dim) && useful >= 3 && !lavaDeath && !zoned(P.x(deathPos), P.y(deathPos), P.z(deathPos)) && (topDeath ? far < (light ? 420 : 60) : light && far < 140 && (worth || useful >= 6));
             boolean bare = plan.on && plan.finished.contains("armor") && !topDeath && deathDim.equals(dim) && me.armor() < 6 && nearHome(P.floor(me.x()), P.floor(me.z()));
-            if (!fit) { later = worth; event("note", "that place has killed me more than once: better armour first, then my things"); }
+            boolean near = deathDim.equals(dim) && far < 64 && !lavaDeath && (useful >= 3 || worth);
+            if (near && (!fit || bare)) { event("note", "my things lie only " + Math.round(far) + " blocks from here: a look first"); push(new Tasks.Recover(this).peek(), "died close by"); run = Run.RUNNING; }
+            else if (!fit) { later = worth; event("note", "that place has killed me more than once: better armour first, then my things"); }
             else if (bare) { later = worth; event("note", worth ? "something to wear first, then my things" : "nothing I lost is worth another fight"); }
             else if (first) { event("note", "my things lie " + Math.round(far) + " blocks from here, fetching them first"); push(new Tasks.Recover(this), "died"); run = Run.RUNNING; }
             else if (risky && !(day && (worth || !bag.weapon().empty()))) { later = worth; event("note", worth ? "my things can wait until it is day and I have a weapon" : "nothing I lost is worth another fight"); }

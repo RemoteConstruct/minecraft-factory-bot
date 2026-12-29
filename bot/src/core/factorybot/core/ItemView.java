@@ -14,7 +14,7 @@ public final class ItemView {
     public double attack = 1, attackSpeed = 4;
     /** A plain full cube with no gravity that is fine to use as scaffolding. */
     public boolean building;
-    public boolean isBlock;
+    public boolean isBlock, enchanted;
     public boolean empty() { return count <= 0; }
     /** Wooden and stone tools are used until they break, there is always more stone. Better ones keep their last bit, for a repair. */
     public boolean cheap() { return id.startsWith("minecraft:wooden_") || id.startsWith("minecraft:stone_"); }

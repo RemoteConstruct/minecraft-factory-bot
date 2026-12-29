@@ -34,6 +34,7 @@ public final class Care {
             int[] q = b.stations.box(s);
             c.boxes.add(new Box(q[0], q[1], q[2], q[3], q[4], q[5], MACHINE, s.id));
         }
+        for (Pit p : b.pits) if (p.dim.equals(dim)) c.boxes.add(new Box(Math.min(p.x, p.x + p.hx * p.hall), p.y - 1, Math.min(p.z, p.z + p.hz * p.hall), Math.max(p.x, p.x + p.hx * p.hall), p.y - 1, Math.max(p.z, p.z + p.hz * p.hall), STAIRS, "the hall of my mine"));
         if (b.home != null && b.home.dim().equals(dim) && b.cfg.protectHome) {
             int x = P.x(b.home.pos()), y = P.y(b.home.pos()), z = P.z(b.home.pos()), r = Math.min(b.cfg.homeRadius, 14);
             c.boxes.add(new Box(x - r, y - 6, z - r, x + r, 400, z + r, HOME, "home"));

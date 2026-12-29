@@ -192,7 +192,7 @@ public final class Gate {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean near, covered, retraced;
+        private boolean near, covered, retraced, meal; private long rested;
         boolean bare;
         /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
         private boolean out, calm; private long hurtAt; private float was = 99;
@@ -250,6 +250,13 @@ public final class Gate {
                 if (k == 3 && noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield for the other side"); return R.RUN; }
                 if (k == 1 && b.bag.count("minecraft:stick") < 8) { b.push(Work.obtain(b, "minecraft:stick", 12).within(300), "handles for over there"); return R.RUN; }
                 if (k == 2 && b.bag.count("minecraft:crafting_table") == 0) { b.push(Work.obtain(b, "minecraft:crafting_table", 1).within(300), "a table for over there"); return R.RUN; }
+            }
+            // hurt or hungry nobody goes through there: it does not get better on the other side
+            if (to.equals("minecraft:the_nether") && !this.out && (b.me.health() < 16 || b.me.food() < 16) && !b.threats.busy() && (rested == 0 || b.tick - rested < 1600)) {
+                if (rested == 0) { rested = b.tick; b.log("travel: " + Math.round(b.me.health()) + " hearts halves and " + b.me.food() + " food, not through there yet"); }
+                boolean food = b.hands.hasFood(false);
+                if (!food && !meal && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension())) { meal = true; b.push(Work.obtain(b, "minecraft:bread", 8).within(400), "something to eat before I go"); return R.RUN; }
+                if (food || b.me.food() >= 18) { note = "getting well before I go through"; b.nav.stop(); if (food && b.me.food() < 19) b.hands.eat(out, false); return R.RUN; }
             }
             if (gate == Long.MIN_VALUE) {
                 gate = find(b);
