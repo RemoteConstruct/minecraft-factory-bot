@@ -1563,7 +1563,8 @@ public final class Survival {
                 return;
             }
         }
-        if (b.tick - lastTidy > 1200 && a.onGround() && !a.inWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy() && !b.hasTask("tidy") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("place") && !b.hasTask("craft_step") && !b.hasTask("visit")) {
+        boolean lamp = a.dimension().equals("minecraft:the_nether") && burnerSlot() < 0 && b.bag.count("create:empty_blaze_burner") > 0; // not a minute from now: the blaze is round the corner
+        if (b.tick - lastTidy > (lamp ? 100 : 1200) && a.onGround() && !a.inWater() && (lamp || b.nav.state != Nav.State.MOVING) && !b.hands.busy() && !b.hasTask("tidy") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("place") && !b.hasTask("craft_step") && !b.hasTask("visit")) {
             lastTidy = b.tick;
             if (Work.untidy(b) != null) { b.push(new Work.Tidy(b), "a tidy hotbar"); return; }
         }

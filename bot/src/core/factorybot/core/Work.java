@@ -843,6 +843,11 @@ public final class Work {
     static int[] untidy(Brain b) {
         List<ItemView> bag = b.me.bag();
         String[] kinds = {"sword", "pickaxe", "axe", "shovel"};
+        // over there an empty burner is a tool like the sword: whatever I am there for, a blaze may stand round the next corner
+        if (b.me.dimension().equals("minecraft:the_nether")) {
+            int at = -1; for (int s = 35; s >= 0; s--) if (bag.get(s).id.equals("create:empty_blaze_burner") && !bag.get(s).empty()) at = s;
+            if (at > 8) return new int[] {at, 8};
+        }
         for (int h = 0; h < 8; h++) {
             int best = -1;
             double bv = fits(bag.get(h), h, kinds);
