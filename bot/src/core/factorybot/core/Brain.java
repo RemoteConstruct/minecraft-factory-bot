@@ -1644,6 +1644,8 @@ public final class Brain {
         w.benches = cfg.useBenches && benchFails < 2;
         return w;
     }
+    /** Is one of these jobs anywhere under what I do now? */
+    boolean doing(Set<String> names) { return stack.stream().anyMatch(t -> names.contains(t.name)); }
     /** Distance to the closest block that would do for a gather word, 999 when none is remembered. */
     double nearestKnown(String word) {
         Names.Want t = word.contains(">") ? Names.want(word.substring(0, word.indexOf('>')), word.substring(word.indexOf('>') + 1)) : Names.want(word);

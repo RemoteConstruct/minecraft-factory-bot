@@ -2328,6 +2328,24 @@ public final class Tasks {
         return best;
     }
     abstract static class AtBox extends Task {
+        private int more_;
+        private static final Set<String> OUT = Set.of("gather", "stairs", "explore", "raid", "recover_items", "hunt", "strip", "haul", "portal", "sail", "fill");
+        /**
+         * One walk, two jobs: a chest of mine far from home is open and I go back with room in the bag. What is of use at
+         * home comes along, the dearest first, so nobody has to come back for it.
+         */
+        final boolean along(MenuView m) {
+            Chests.Rec r = b.chests.all.values().stream().filter(c -> c.pos == box && c.dim.equals(b.me.dimension())).findFirst().orElse(null);
+            if (more_ >= 30 || b.home == null || !b.home.dim().equals(b.me.dimension()) || b.bag.free() < 6 || Math.hypot(P.x(box) - P.x(b.home.pos()), P.z(box) - P.z(b.home.pos())) < 40 && Math.abs(P.y(box) - P.y(b.home.pos())) < 16) return false;
+            if (r != null && (b.chests.machine.test(r) || b.chests.closed.test(r) || r.block != null && r.block.startsWith("lootr:"))) return false;
+            if (b.doing(OUT)) return false;
+            int at = -1; double bp = 0;
+            for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (v.empty() || Haul.rk(b, v.id) >= 99 || v.spent()) continue; double p = b.worths.price(v); if (p > bp) { bp = p; at = i; } }
+            if (at < 0) return false;
+            if (more_++ == 0) b.log("while I am here: what is of use at home comes along");
+            b.me.click(at, 0, Avatar.Click.QUICK);
+            return true;
+        }
         /** No way to it: before giving up, whatever blocks it goes. */
         private boolean freeUp() {
             if (cleared >= 5) return false;
@@ -2609,6 +2627,7 @@ public final class Tasks {
                 if (low >= 0) { room++; if (empty > 0) b.me.click(m.mine[low], 0, Avatar.Click.QUICK); else b.me.click(m.mine[low], 1, Avatar.Click.THROW); return R.RUN; }
             }
             if (slot < 0 || left <= 0 || b.bag.free() == 0 || ++stall > 40) {
+                if (fixed == null && along(m)) return R.RUN;
                 b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, m);
                 if (left > 0) skip.add(box);
                 stall = 0;
@@ -2706,6 +2725,7 @@ public final class Tasks {
                 split = new Split(slot, to, want); took += want; e.setValue(0);
                 return R.RUN;
             }
+            if (along(m)) return R.RUN;
             finish(m);
             return R.DONE;
         }
