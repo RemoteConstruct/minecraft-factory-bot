@@ -14,6 +14,8 @@ public interface Link {
     default void diary(String line) {}
     /** Lines of the job log, for whoever looks at the run later. */
     default void jobs(String lines) {}
+    /** Where larger things may be put down, or null. */
+    default java.nio.file.Path folder() { return null; }
     /** Raw order lines that arrived since the last call. */
     List<String> orders();
     /** Raw contents of answer.json when it changed, or null. */

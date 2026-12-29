@@ -46,6 +46,21 @@ public final class MemStore {
         }
     }
 
+    /** What I remember round a place, written somewhere else: to look at a place that went wrong without the game. */
+    public int copy(Path to, double x, double z) {
+        int rx = P.floor(x) >> SHIFT, rz = P.floor(z) >> SHIFT, n = 0;
+        MemStore t = new MemStore(to, mem, io);
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+            long k = rk(rx + a, rz + b); List<Object[]> out = new ArrayList<>();
+            for (var e : mem.sections.long2ObjectEntrySet()) {
+                long sk = e.getLongKey(); Mem.Section s = e.getValue();
+                if (rk(P.x(sk) >> SHIFT - 4, P.z(sk) >> SHIFT - 4) != k) continue;
+                s.shared = true; out.add(new Object[] {sk, s.cells, s.light, s.seen.clone()});
+            }
+            if (!out.isEmpty()) { n++; io.execute(() -> t.write(t.file(k), o -> t.encode(o, out))); }
+        }
+        return n;
+    }
     /** Save everything that changed. */
     public void saveAll() {
         Set<Long> ks = new HashSet<>();

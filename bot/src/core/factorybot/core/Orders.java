@@ -54,7 +54,7 @@ public final class Orders {
         spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("need", "!what w", "count i 1 100000");
-        spec("sethome"); spec("stop"); spec("pause"); spec("resume"); spec("status");
+        spec("sethome"); spec("map"); spec("stop"); spec("pause"); spec("resume"); spec("status");
     }
     /** Argument names in the order they are typed, empty for unknown tasks. */
     public static List<String> argNames(String task) { List<Arg> l = SPEC.get(task); return l == null ? List.of() : l.stream().map(Arg::name).toList(); }

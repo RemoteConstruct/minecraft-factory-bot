@@ -44,6 +44,8 @@ public final class PathSearch {
         public int blocks;             // building blocks in the bag
         public int maxFall = 3, maxY = 320;
         public int maxNodes = 60000;
+        /** How much the way still to go counts: more finds a way sooner, though not the best one. */
+        public double greed = 1.05;
         public long maxMillis = 400;
         public double unknownCost = 7; // extra per step into space never seen
         /** Gravel or sand to climb on, though not to bridge with. */
@@ -52,6 +54,8 @@ public final class PathSearch {
         public double rockTicks = 20;
         public DigCost digCost = i -> -1;
         public List<Danger> dangers = List.of();
+        /** Ends of half ways I walked already and got no further from: x, y, z, what each costs when choosing where the next half way ends. */
+        public List<double[]> ends = List.of();
         /** Places that went wrong lately. */
         public Long2DoubleOpenHashMap badSpots = new Long2DoubleOpenHashMap();
         /** Never break these (chests, machines, home). */
@@ -249,7 +253,7 @@ public final class PathSearch {
         }
         if (ng >= g[i] - 1e-6) return;
         g[i] = ng;
-        f[i] = ng + goal.h(x, y, z) * 1.05;
+        f[i] = ng + goal.h(x, y, z) * o.greed;
         par[i] = cur;
         deep[i] = (byte) down;
         how[i] = new Step(x, y, z, k, digs.toLongArray(), guessed);
@@ -270,7 +274,9 @@ public final class PathSearch {
         f[0] = goal.h(sx, sy, sz);
         heap[0] = 0; hn = 1;
         // best partial path at three levels of impatience
-        double[] pat = {0.15, 0.05, 0.01}, bs = {f[0], f[0], f[0]};
+        double here = f[0];
+        for (double[] q : o.ends) { double q2 = Math.abs(q[0] - sx) + Math.abs(q[1] - sy) + Math.abs(q[2] - sz); if (q2 < 9) here += q[3] * (1 - q2 / 9); }
+        double[] pat = {0.15, 0.05, 0.01}, bs = {here, here, here};
         int[] best = new int[3];
         int end = -1, count = 0;
         double endCost = NO;
@@ -288,6 +294,7 @@ public final class PathSearch {
                 if (!goal.soft()) break;
             }
             double hh = goal.h(x, y, z);
+            if (!o.ends.isEmpty()) for (double[] q : o.ends) { double q2 = Math.abs(q[0] - x) + Math.abs(q[1] - y) + Math.abs(q[2] - z); if (q2 < 9) hh += q[3] * (1 - q2 / 9); }
             for (int i = 0; i < 3; i++) { double score = hh + g[cur] * pat[i]; if (score < bs[i] - 1e-9 && deep[cur] == 0) { /* half a way must not end under water */ bs[i] = score; best[i] = cur; } }
             if (++count > o.maxNodes || (count & 255) == 0 && System.currentTimeMillis() > stop) break;
             rim = o.ledge > 0 && count > 1 ? o.ledge * drops(x, y, z) : 0;

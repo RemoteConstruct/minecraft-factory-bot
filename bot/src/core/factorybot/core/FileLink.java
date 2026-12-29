@@ -23,6 +23,7 @@ public final class FileLink implements Link, AutoCloseable {
     private byte[] partial = new byte[0];
     public volatile String problem = "";
 
+    public Path folder() { return dir; }
     public FileLink(Path dir) { this(dir, 1000); }
     FileLink(Path dir, long period) {
         this.dir = dir;

@@ -70,12 +70,23 @@ public final class Nav {
         planned = 0;
     }
     public Goal goal() { return goal; }
+    /** Where half ways ended, and how far it still was from there to what I was after: x, y, z, that distance, when, how often. Outlives the job, or the next one starts the same way again. */
+    final List<double[]> ends = new ArrayList<>();
+    private void ended() {
+        int[] f = feet(b.me, b.mem); double h = goal.h(f[0], f[1], f[2]);
+        if (h < 20) return;
+        for (double[] e : ends) if (Math.abs(e[0] - f[0]) + Math.abs(e[1] - f[1]) + Math.abs(e[2] - f[2]) < 5 && Math.abs(e[3] - h) < 25) { e[5]++; e[4] = b.tick; return; }
+        ends.add(new double[] {f[0], f[1], f[2], h, b.tick, 1});
+        if (ends.size() > 60) ends.remove(0);
+    }
     /** Goals I found no way to from this very spot, one after the other. */
     int hopeless;
+    private int think = 1;
     private double hx, hy, hz;
     private State fail(String w) {
         if (Math.abs(b.me.x() - hx) + Math.abs(b.me.y() - hy) + Math.abs(b.me.z() - hz) > 5) { hopeless = 0; hx = b.me.x(); hy = b.me.y(); hz = b.me.z(); }
         hopeless++;
+        if (goal != null && style != null && !style.flee && !style.brief && !style.underground) { ended(); ended(); }
         why = w; path = List.of(); return state = State.FAILED; }
 
     /** Cell the feet are in, picking a neighbour with ground when hanging over an edge. */
@@ -141,6 +152,13 @@ public final class Nav {
         for (long k : b.foreign.keySet()) o.foreign.add(k);
         if (b.farm != Long.MIN_VALUE && b.farmDim.equals(a.dimension()) && Math.abs(P.y(b.farm) - a.y()) < 5) o.field = new int[] {P.x(b.farm) - Farm.HALF - 1, P.z(b.farm) - Farm.HALF - 1, P.x(b.farm) + Farm.HALF + 1, P.z(b.farm) + Farm.HALF + 1};
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
+        // the same dead ends again and again: other ends first, and a longer think, for the whole way may be one that a short look does not find
+        if (!s.flee && !s.brief && goal != null) {
+            ends.removeIf(e -> b.tick - e[4] > 9000);
+            List<double[]> l = new ArrayList<>(); double again = 0;
+            for (double[] e : ends) if (Math.abs(goal.h((int) e[0], (int) e[1], (int) e[2]) - e[3]) < 25) { l.add(new double[] {e[0], e[1], e[2], Math.min(400, 30 * e[5])}); again += e[5]; }
+            o.ends = l; think = again >= 3 && !s.underground ? 4 : 1;
+        }
         // shut in behind the holes I closed myself: the lava that ran in there may be long gone, only its source stays shut
         o.bold = hopeless >= 2 && s.dig;
         o.lavaSea = a.dimension().equals("minecraft:the_nether");
@@ -188,7 +206,8 @@ public final class Nav {
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
-        if (a.openSky()) o.maxMillis = Math.min(o.maxMillis, (long) Math.max(150, Math.min(400, 16 * b.pace())));
+        if (think > 1) { o.maxNodes = Math.max(o.maxNodes, 1500000); o.maxMillis = 8000; o.greed = 5; }
+        else if (a.openSky()) o.maxMillis = Math.min(o.maxMillis, (long) Math.max(150, Math.min(400, 16 * b.pace())));
         return o;
     }
 
@@ -276,6 +295,8 @@ public final class Nav {
             PathSearch.Step was = path.get(path.size() - 1), now = r.steps.get(r.steps.size() - 1);
             if (goal.h(now.x, now.y, now.z) > goal.h(was.x, was.y, was.z) - 12) { ready = null; r = null; }
         }
+        // the whole way in hand, and a shorter look that does not get there: no reason to leave it
+        if (r != null && !forced && reached && !r.reached && at < path.size()) { ready = null; r = null; }
         if (r != null) {
             ready = null;
             if (style.brief && !r.reached) return fail("no clear way to it");
@@ -305,6 +326,7 @@ public final class Nav {
         advance(f);
         if (at >= path.size()) {
             if (reached && goal.done(f[0], f[1], f[2])) { path = List.of(); if (!inSight(goal)) { centring = 25; return state; } return state = State.ARRIVED; }
+            if (!reached && !busy) ended();
             plan();
             return state;
         }
@@ -312,7 +334,7 @@ public final class Nav {
         // the way ends before the goal: work out the next piece while still walking this one
         boolean off = !busy && !inAir && stale();
         if (!busy && !inAir) forced = off;
-        if (!busy && !inAir && (!reached && path.size() - at <= 12 && b.tick - planned > 25 || off || b.tick - planned > (b.threats.nearest() < 10 ? 30 : 160))) plan();
+        if (!busy && !inAir && (!reached && path.size() - at <= 12 && b.tick - planned > 25 || off || b.tick - planned > (b.threats.nearest() < 10 ? 30 : think > 1 && reached ? 900 : 160))) plan();
         follow(out, f);
         if (state == State.MOVING) stuck(out, f);
         return state;

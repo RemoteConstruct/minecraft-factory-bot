@@ -1017,6 +1017,7 @@ public final class Brain {
             case "resume" -> { if (run != Run.PAUSED) return "not paused"; resume(); return "carrying on"; }
             case "status" -> { return status(); }
             case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
+            case "map" -> { Path f = link.folder(); return f == null || store == null ? "nowhere to put it" : store.copy(f.resolve("map"), me.x(), me.z()) + " pieces of what I remember"; }
             case "avoid" -> { drownedAt(o.i("x", 0), o.i("y", 0), o.i("z", 0)); save(); return "keeping away from there, 18 blocks round and up to 20 above"; }
             case "sethome" -> { setHome(); return "home is " + P.str(home.pos); }
             case "plan" -> { return plan(o.s("what") == null ? "status" : o.s("what"), o.s("step")); }
@@ -1201,7 +1202,7 @@ public final class Brain {
                 if (run == Run.DEAD && !Set.of("need", "status", "where").contains(o.task)) { result(o.id, "rejected", "the player is dead"); continue; }
                 String r;
                 try { r = order(o); } catch (RuntimeException e) { result(o.id, "failed", e.toString()); continue; }
-                boolean job = !Set.of("stop", "pause", "resume", "status", "sethome", "need", "plan", "where").contains(o.task);
+                boolean job = !Set.of("stop", "pause", "resume", "status", "sethome", "map", "need", "plan", "where").contains(o.task);
                 result(o.id, job ? "accepted" : "done", r);
             } catch (Orders.Named e) { result(e.id, "rejected", e.getMessage()); }
             catch (Orders.Bad e) { event("bad_order", e.getMessage()); }
