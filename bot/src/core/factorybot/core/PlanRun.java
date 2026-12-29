@@ -529,6 +529,8 @@ public final class PlanRun extends Task {
         // no room at home: the rubbish goes first
         if (here && off < 40 && b.tick > tablesAt && b.bag.free() > 2) { tablesAt = b.tick + 2400; if (Tables.due(b)) { tablesAt = b.tick + 12000; b.push(new Tables(b).within(400), "too many crafting tables"); return true; } }
         if (here && off < 40 && b.tick > purgeAt && b.bag.free() > 7) { purgeAt = b.tick + 3000; if (Work.Purge.due(b)) { purgeAt = b.tick + 24000; b.push(new Work.Purge(b).within(500), "room in the chests"); return true; } }
+        // chest loads of one thing into blocks
+        if (here && off < 40 && b.tick > packAt && b.bag.free() > 9) { packAt = b.tick + 4000; Task t = Work.Compact.due(b); if (t != null) { b.push(t.within(500), "it takes up less room"); return true; } }
         // the barrel room: a wall when there is wood, and what lies about in loose chests goes in
         if (here && off < 40 && b.me.openSky() && b.me.y() > P.y(b.home.pos()) - 8) { Task t = Barrels.due(b, plan.finished.contains("farm1")); if (t != null) { b.push(t, "everything in one place"); return true; } }
         // the field: twice a day or so, when I am about anyway
@@ -590,7 +592,7 @@ public final class PlanRun extends Task {
         careAt = b.tick + 200;
         return false;
     }
-    private long outAt, bedOut, chestAt, purgeAt, lampAt, kitAt;
+    private long outAt, bedOut, chestAt, purgeAt, packAt, lampAt, kitAt;
     static boolean stranded(Brain b) { return b.me.hasSky() && Tasks.Surface.deep(b) && P.y(b.skyPos) - b.me.y() > 9 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent() && i.left() > 4) == 0; }
     private final Map<String, Long> oldTool = new HashMap<>();
     private final Map<String, Integer> armTries = new HashMap<>();

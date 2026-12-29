@@ -130,7 +130,8 @@ public final class Resolver {
     static Way craft(Recipes.Grid raw) { Recipes.Grid g = sane(raw); Way y = new Way(); y.kind = Kind.CRAFT; y.out = g.out(); y.makes = g.count(); y.recipe = g.recipe(); y.grid = g; y.in = group(g.slots()); y.cost = g.small() ? 0.15 : 0.25; return y; }
 
     /** Things that lie about pressed into blocks: hay for wheat, blocks of iron. By what comes out. */
-    private Map<String, List<Way>> packed() {
+    private Map<String, List<Way>> packed() { return packed(db); }
+    static Map<String, List<Way>> packed(Recipes db) {
         if (db.pack == null) return Map.of();
         if (db.pack.unpack != null) return db.pack.unpack;
         Map<String, Set<String>> press = new HashMap<>();

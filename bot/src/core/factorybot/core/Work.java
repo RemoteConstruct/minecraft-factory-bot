@@ -543,6 +543,45 @@ public final class Work {
         }
     }
 
+    /**
+     * What lies at home by the chest load goes into blocks, nine to one: flint, coal, redstone. Only what can be taken apart again without losing any,
+     * so nothing is gone by it, and two stacks stay as they are for the hand.
+     */
+    public static final class Compact extends Task {
+        private static final int LOOSE = 128, FROM = 320;
+        private final String id, block; private final int n; private int step, tries;
+        Compact(Brain b, String id, String block, int n) { super(b, "compact"); this.id = id; this.block = block; this.n = n; note = n * 9 + " " + Names.path(id) + " into " + n + " blocks"; }
+        public void childDone(Task c, boolean good) { if (!good) tries++; }
+        public static Compact due(Brain b) {
+            if (b.home == null || b.recipes == null || b.recipes.pack == null) return null;
+            Map<String, Integer> at = new HashMap<>();
+            for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(b.me.dimension()) && !b.chests.machine.test(r) && !b.chests.closed.test(r) && P.dist(r.pos, P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())) < 48) r.items.forEach((k, v) -> at.merge(k, v, Integer::sum));
+            String best = null, into = null; int most = FROM;
+            for (var e : at.entrySet()) {
+                if (e.getValue() < most) continue;
+                for (Resolver.Way u : Resolver.packed(b.recipes).getOrDefault(e.getKey(), List.of())) {
+                    String q = u.in.get(0).any().get(0);
+                    if (u.makes != 9 || q.equals(e.getKey())) continue;
+                    // nine in and nine out, by hand on a table, and both ways the same thing
+                    boolean nine = false; for (Resolver.Way y : b.recipes.pack.ways) if (y.kind == Resolver.Kind.CRAFT && y.out.equals(q) && y.makes == 1 && y.in.size() == 1 && y.in.get(0).n() == 9 && y.in.get(0).any().contains(e.getKey())) nine = true;
+                    if (nine) { most = e.getValue(); best = e.getKey(); into = q; break; }
+                }
+            }
+            if (best == null) return null;
+            int slots = Math.min(8, b.bag.free() - 4);
+            int k = Math.min((most - LOOSE) / 9, slots * 64 / 9);
+            return k < 8 ? null : new Compact(b, best, into, k);
+        }
+        public R tick(Out out) {
+            if (tries > 2) return fail("it does not work out");
+            if (step == 0) { step = 1; if (b.bag.count(id) < n * 9) { b.push(new Tasks.Withdraw(b, id, n * 9 - b.bag.count(id), null).within(200), "out of the chests"); return R.RUN; } }
+            if (step == 1) { step = 2; int k = Math.min(n, b.bag.count(id) / 9); if (k == 0) return fail("I did not get any " + id); b.push(new Get(b, Map.of(block, b.owned(true).getOrDefault(block, 0) + k), true).just(block, b.bag.count(block) + k).within(200), "nine to one"); return R.RUN; }
+            if (step == 2) { step = 3; b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "back into the chests"); return R.RUN; }
+            b.event("packed", note);
+            return done(note);
+        }
+    }
+
     /** A row of chests at home. */
     public static final class Storage extends Task {
         /** The next free place in the rows of chests west of home, or null. */

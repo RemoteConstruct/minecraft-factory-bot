@@ -3203,7 +3203,7 @@ public final class Tasks {
             start = b.bag.count(m.item); want = (int) (m.runs * m.makes);
         }
         public void childDone(Task c, boolean ok) { if (!ok && !c.name.equals("mine") && !c.name.equals("goto")) err = c.note; }
-        private int crafted;
+        private int crafted; private boolean dragged, nodrag; private int drags;
         /** Bread is eaten while more of it is baked: what came out counts, not what is left. */
         private int made() { return Math.max(b.bag.count(m.item) - start, Work.meal(m.item) ? crafted : 0); }
         R inside(MenuView v, Out out) {
@@ -3221,6 +3221,27 @@ public final class Tasks {
             }
             int batch = Math.min(16, (int) Math.ceil((want - made()) / m.makes));
             for (String p : m.pick) if (!p.isEmpty()) batch = Math.min(batch, Math.max(1, maxStack(p)));
+            // all of one thing: a stack dragged across the squares, not piece by piece
+            if (phase == 0) {
+                String one = ""; List<Integer> on = new ArrayList<>(); boolean same = true, bare = true;
+                for (int gy = 0; gy < side; gy++) for (int gx = 0; gx < side; gx++) {
+                    int s = 1 + gy * side + gx; String id = gx < m.grid.w() && gy < m.grid.h() ? m.pick.get(gy * m.grid.w() + gx) : "";
+                    bare &= v.slots.get(s).empty();
+                    if (id.isEmpty()) continue;
+                    if (one.isEmpty()) one = id; same &= id.equals(one); on.add(s);
+                }
+                int runs = (int) Math.ceil((want - made()) / (double) m.makes), k = on.size();
+                if (same && bare && k > 1 && !nodrag) {
+                    if (v.carried.id.equals(one) && !v.carried.empty() && v.carried.count / k >= 1 && v.carried.count / k <= runs) {
+                        if (++drags > 2 + want / m.makes / 3) nodrag = true; // it does not stay there: piece by piece as before
+                        else if (b.me.spread(on)) { dragged = true; next = b.tick + 3; return R.RUN; }
+                        nodrag = true;
+                    } else if (v.carried.empty()) {
+                        int best = -1; for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (i.id.equals(one) && i.count / k >= 2 && i.count / k <= runs && (best < 0 || i.count > b.me.bag().get(best).count)) best = s; }
+                        if (best >= 0 && v.mine[best] >= 0) { b.me.click(v.mine[best], 0, Avatar.Click.PICKUP); return R.RUN; }
+                    }
+                } else if (dragged && same && !bare) { dragged = false; phase = 1; }
+            }
             boolean ready = true;
             for (int gy = 0; gy < side; gy++) for (int gx = 0; gx < side; gx++) {
                 int s = 1 + gy * side + gx;

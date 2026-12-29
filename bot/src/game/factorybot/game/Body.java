@@ -219,6 +219,17 @@ final class Body implements Avatar {
         mc.gameMode.handleInventoryMouseClick(m.containerId, slot, button, t, pl());
         newTick();
     }
+    @Override public boolean spread(java.util.List<Integer> slots) {
+        if (!containerOpen() || slots.size() < 2) return false;
+        AbstractContainerMenu m = pl().containerMenu;
+        if (m.getCarried().getCount() < slots.size()) return false;
+        // what the game sends when the button is let go after dragging
+        mc.gameMode.handleInventoryMouseClick(m.containerId, -999, AbstractContainerMenu.getQuickcraftMask(0, 0), ClickType.QUICK_CRAFT, pl());
+        for (int s : slots) mc.gameMode.handleInventoryMouseClick(m.containerId, s, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, pl());
+        mc.gameMode.handleInventoryMouseClick(m.containerId, -999, AbstractContainerMenu.getQuickcraftMask(2, 0), ClickType.QUICK_CRAFT, pl());
+        newTick();
+        return true;
+    }
     @Override public boolean cut(String result) {
         if (!containerOpen() || !(pl().containerMenu instanceof net.minecraft.world.inventory.StonecutterMenu m)) return false;
         var l = m.getRecipes();

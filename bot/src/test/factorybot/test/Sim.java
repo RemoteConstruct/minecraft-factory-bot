@@ -335,6 +335,13 @@ final class Sim implements WorldEye, Avatar {
         if (menu.kind.equals("stonecutter")) { var y = open[0].empty() || chosen.isEmpty() ? null : bench("minecraft:stonecutter", open[0].id, null, null, chosen); open[1] = y == null ? ItemView.EMPTY : copy(item(chosen, (int) y.makes), 1); }
         if (menu.kind.equals("smithing")) { var y = open[0].empty() || open[1].empty() || open[2].empty() ? null : bench("minecraft:smithing_table", open[1].id, open[2].id, open[0].id, null); open[3] = y == null ? ItemView.EMPTY : copy(item(y.out, 1), 3); }
     }
+    @Override public boolean spread(List<Integer> slots) {
+        if (menu == null || grid == null || carried.empty() || carried.count < slots.size()) return false;
+        int each = carried.count / slots.size(), left = carried.count;
+        for (int s : slots) { ItemView g = grid[s - 1]; if (!g.empty() && !g.id.equals(carried.id)) continue; int n = Math.min(each, carried.max - g.count); grid[s - 1] = copy(with(carried, g.count + n), s); left -= n; }
+        carried = with(carried, left); benchResult();
+        return true;
+    }
     public void click(int slot, int button, Click type) {
         if (menu != null && menu.kind.equals("chipped")) { chipSlot = slot >= 0 ? sinv(slot) : -1; return; }
         benchResult();
