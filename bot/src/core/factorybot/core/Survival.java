@@ -59,7 +59,7 @@ public final class Survival {
     private boolean unwell(Out out) {
         Avatar a = b.me;
         if (b.tick - ouch > 200) return false;
-        if (a.dimension().equals("minecraft:the_nether") && a.health() < 11 && b.tick - fled > 3000 && !b.hasTask("travel") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40) { fled = b.tick; b.event("note", "this place makes me ill, back through the portal"); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "out of here"); return false; }
+        if (a.dimension().equals("minecraft:the_nether") && a.health() < 11 && b.tick - fled > 3000 && !b.hasTask("travel") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40) { fled = b.tick; b.event("note", "this place makes me ill, back through the portal"); b.push(new Gate.Go(b, "minecraft:overworld").flee(true).within(400), "out of here"); return false; }
         if (b.hasTask("travel") || Math.hypot(a.x() - ox, a.z() - oz) > 6 || a.menu() != null) return false;
         doing = "something here hurts me, away from it";
         flight.go(new Goal.Away(new double[][] {{ox, oz}}, 7), new Nav.Style().dig(true));
@@ -203,7 +203,7 @@ public final class Survival {
         }
         if (b.tick - homeRun < 400 && a.health() <= 12 && a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension()) && P.dist(b.portals.get(a.dimension()), a.x(), a.y(), a.z()) < 40 && !b.hasTask("travel") && a.menu() == null) {
             homeRun = -9999; b.nav.stop();
-            b.push(new Gate.Go(b, "minecraft:overworld").within(120), "through the portal to get better");
+            b.push(new Gate.Go(b, "minecraft:overworld").flee(true).within(120), "through the portal to get better");
             return false;
         }
         // on the run home and nobody in sight for a moment: that is no time to stand and eat. On, until they are really far behind
@@ -1359,7 +1359,7 @@ public final class Survival {
                 lastNoFood = b.tick;
                 b.event("low_food", "I am hungry (" + a.food() + "/20) and have nothing to eat");
                 // nothing to eat grows over there: home, where the chests and the field are
-                if (a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension())) { if (!b.hasTask("travel") || a.health() <= 9) b.push(new Gate.Go(b, "minecraft:overworld").within(400), "hurt and nothing to eat: home"); return false; }
+                if (a.dimension().equals("minecraft:the_nether") && b.portals.containsKey(a.dimension())) { if (!b.hasTask("travel") || a.health() <= 9) b.push(new Gate.Go(b, "minecraft:overworld").flee(false).within(400), "hurt and nothing to eat: home"); return false; }
                 if (!b.hasTask("hunt") && !b.hasTask("forage") && b.hasWork()) b.push(new Work.Forage(b), "nothing else matters until I have eaten");
             }
             return false;
@@ -1499,7 +1499,7 @@ public final class Survival {
                 emptyAt = b.tick + 1500;
                 b.event("note", "no pickaxe and nothing to make one from: up again");
                 b.grant(6000);
-                if (abroad) b.push(new Gate.Go(b, "minecraft:overworld").within(600), "no pickaxe");
+                if (abroad) b.push(new Gate.Go(b, "minecraft:overworld").flee(false).within(600), "no pickaxe");
                 else b.push(new Tasks.Surface(b).within(300), "no pickaxe");
                 return;
             }

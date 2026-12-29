@@ -185,6 +185,9 @@ public final class Gate {
         private long gate = Long.MIN_VALUE, since, arrived;
         private boolean near, covered, retraced;
         boolean bare;
+        /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
+        private boolean out, calm; private long hurtAt; private float was = 99;
+        Go flee(boolean calm) { out = true; this.calm = calm; hurtAt = b.tick; return this; }
         Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
         /** In front of it or behind it, never beside the frame: from there it cannot be walked into. */
@@ -196,6 +199,12 @@ public final class Gate {
             return new Goal.Any(List.of(new Goal.Near(x + ax, y, z + az, 1.2), new Goal.Near(x - ax, y, z - az, 1.2)));
         }
         public R tick(Out out) {
+            if (this.out && b.me.dimension().equals(to)) b.dropTo = "plan";
+            if (this.out && calm && !b.me.dimension().equals(to)) {
+                float h = (float) b.me.health(); if (h < was - 0.01f || b.me.onFire() || b.me.inLava()) hurtAt = b.tick; was = h;
+                boolean quiet = b.tick - hurtAt > 100 && !b.threats.busy() && b.threats.nearest() > 14;
+                if (quiet && h >= 9 && (h >= 14 || b.hands.canHeal()) && !b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) { b.nav.stop(); return done("nothing is after me any more, on with it"); }
+            }
             if (b.me.dimension().equals(to)) {
                 if (arrived == 0) { arrived = b.tick; b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
                 if (to.equals("minecraft:the_nether") && !bare && !covered && b.tick - arrived > 6) { covered = true; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) { b.push(new Cover(b).within(120), "out of sight of the ghasts"); return R.RUN; } }

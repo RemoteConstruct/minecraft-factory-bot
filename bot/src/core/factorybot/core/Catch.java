@@ -20,6 +20,7 @@ public final class Catch extends Task {
         int got = b.bag.count(FULL) - had;
         note = got + "/" + n + " blaze burners";
         if (got >= n) return done("caught " + got + " blazes");
+        if (!b.me.dimension().equals("minecraft:the_nether")) return fail("there are no blazes here");
         if (b.bag.count(EMPTY) == 0) return got > 0 ? done("caught " + got + " blazes") : fail("I have no empty blaze burner");
         if (tries > 6) return fail("I cannot get to a blaze spawner");
         Avatar a = b.me;

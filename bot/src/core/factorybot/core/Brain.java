@@ -629,6 +629,8 @@ public final class Brain {
     private String world = "", dim = "";
     /** What the job that just ended wants done straight after it. */
     Task after;
+    /** Driven out of the other world: everything above this job belongs over there. */
+    String dropTo;
     private boolean taken, risky, worth, valuables;
     /** Good things still lie where I died. */
     boolean later;
@@ -1470,6 +1472,10 @@ public final class Brain {
             for (long p : freshSeen) if (q.watch.test(p)) { hit = true; break; }
             if (hit) { q.watch = null; while (stack.peek() != q) stack.pop().pause(); nav.stop(); log("in view: what " + q.name + " needs"); }
             break;
+        }
+        if (dropTo != null && !stack.isEmpty() && !stack.peek().name.equals("travel")) {
+            String keep = dropTo; dropTo = null;
+            if (hasTask(keep) && !hasTask("raid")) { while (!stack.peek().name.equals(keep)) stack.pop().pause(); nav.stop(); log("out of there: what I was doing on the other side ends here"); }
         }
         int give = pacing(stack.peek());
         if (give > 0) {
