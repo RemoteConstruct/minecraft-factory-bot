@@ -1,5 +1,6 @@
 package factorybot.game;
 
+import net.minecraft.world.level.EmptyBlockGetter;
 import factorybot.core.*;
 import java.util.*;
 import net.minecraft.client.KeyMapping;
@@ -122,7 +123,7 @@ final class Body implements Avatar {
         v.isBlock = s.getItem() instanceof BlockItem;
         v.kind = v.id.startsWith("justhammers:") ? "hammer" /* takes nine blocks at a time: never by accident */ : s.is(ItemTags.PICKAXES) ? "pickaxe" : s.is(ItemTags.AXES) ? "axe" : s.is(ItemTags.SHOVELS) ? "shovel" : s.is(ItemTags.HOES) ? "hoe" : s.is(ItemTags.SWORDS) ? "sword"
                 : s.getItem() instanceof ShieldItem ? "shield" : s.is(ItemTags.BEDS) ? "bed" : key.getPath().equals("torch") ? "torch" : "";
-        v.building = v.isBlock && key.getNamespace().equals("minecraft") && SCRAP.contains(key.getPath());
+        v.building = v.isBlock && (key.getNamespace().equals("minecraft") && SCRAP.contains(key.getPath()) || key.getPath().matches("coarse_dirt|soul_soil|basalt|(soul_)?sandstone|cobbled_(blackstone|basalt)")) && s.getItem() instanceof BlockItem q && q.getBlock().defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
         double[] a = {1, 4};
         var mods = s.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
         if (v.maxDamage > 0) mods.forEach(EquipmentSlot.MAINHAND, (attr, m) -> {

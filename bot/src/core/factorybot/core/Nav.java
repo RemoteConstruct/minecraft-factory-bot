@@ -74,7 +74,6 @@ public final class Nav {
     final List<double[]> ends = new ArrayList<>();
     private void ended() {
         int[] f = feet(b.me, b.mem); double h = goal.h(f[0], f[1], f[2]);
-        if (h < 20) return;
         for (double[] e : ends) if (Math.abs(e[0] - f[0]) + Math.abs(e[1] - f[1]) + Math.abs(e[2] - f[2]) < 5 && Math.abs(e[3] - h) < 25) { e[5]++; e[4] = b.tick; return; }
         ends.add(new double[] {f[0], f[1], f[2], h, b.tick, 1});
         if (ends.size() > 60) ends.remove(0);
@@ -82,10 +81,12 @@ public final class Nav {
     /** Goals I found no way to from this very spot, one after the other. */
     int hopeless;
     private int think = 1;
+    private boolean near;
     private double hx, hy, hz;
     private State fail(String w) {
         if (Math.abs(b.me.x() - hx) + Math.abs(b.me.y() - hy) + Math.abs(b.me.z() - hz) > 5) { hopeless = 0; hx = b.me.x(); hy = b.me.y(); hz = b.me.z(); }
         hopeless++;
+        near = goal != null && b.me != null && goal.h(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())) < 40;
         if (goal != null && style != null && !style.flee && !style.brief && !style.underground) { ended(); ended(); }
         why = w; path = List.of(); return state = State.FAILED; }
 
@@ -156,7 +157,7 @@ public final class Nav {
         if (!s.flee && !s.brief && goal != null) {
             ends.removeIf(e -> b.tick - e[4] > 9000);
             List<double[]> l = new ArrayList<>(); double again = 0;
-            for (double[] e : ends) if (Math.abs(goal.h((int) e[0], (int) e[1], (int) e[2]) - e[3]) < 25) { l.add(new double[] {e[0], e[1], e[2], Math.min(400, 30 * e[5])}); again += e[5]; }
+            for (double[] e : ends) if (Math.abs(goal.h((int) e[0], (int) e[1], (int) e[2]) - e[3]) < 25) { if (e[3] >= 20) l.add(new double[] {e[0], e[1], e[2], Math.min(400, 30 * e[5])}); again += e[5]; }
             o.ends = l; think = again >= 3 && !s.underground ? 4 : 1;
         }
         // shut in behind the holes I closed myself: the lava that ran in there may be long gone, only its source stays shut
@@ -206,7 +207,7 @@ public final class Nav {
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
-        if (think > 1) { o.maxNodes = Math.max(o.maxNodes, 1500000); o.maxMillis = 8000; o.greed = 5; }
+        if (think > 1) { o.maxNodes = Math.max(o.maxNodes, near ? 300000 : 1500000); o.maxMillis = near ? 2000 : 8000; o.greed = 5; }
         else if (a.openSky()) o.maxMillis = Math.min(o.maxMillis, (long) Math.max(150, Math.min(400, 16 * b.pace())));
         return o;
     }
@@ -326,7 +327,7 @@ public final class Nav {
         advance(f);
         if (at >= path.size()) {
             if (reached && goal.done(f[0], f[1], f[2])) { path = List.of(); if (!inSight(goal)) { centring = 25; return state; } return state = State.ARRIVED; }
-            if (!reached && !busy) ended();
+            if (!reached && !busy && goal.h(f[0], f[1], f[2]) >= 20) ended();
             plan();
             return state;
         }

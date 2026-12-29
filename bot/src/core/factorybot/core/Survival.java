@@ -24,7 +24,7 @@ public final class Survival {
             b.event("damage", "lost " + Math.round((lastHealth - a.health()) * 10) / 10.0 + " health, now " + Math.round(a.health()),
                     "attacker", b.vision.sightings.containsKey(a.attacker()) ? b.vision.sightings.get(a.attacker()).type : "");
             if (a.attacker() >= 0) b.threats.hit(a.attacker());
-            if (a.attacker() < 0 && !a.inLava() && a.air() > 5 && a.food() > 0 && !a.buried() && !a.freezing() && !a.dead()) {
+            if (a.attacker() < 0 && !(a.effects() + "").matches("(?s).*\\b(poison|wither):.*") && !a.inLava() && a.air() > 5 && a.food() > 0 && !a.buried() && !a.freezing() && !a.dead()) {
                 if (b.tick - oddAt > 160) odd = 0;
                 odd++; oddAt = b.tick;
                 if (odd == 3 || odd > 3 && odd % 6 == 0 && b.tick - ouch > 60) {
@@ -134,9 +134,9 @@ public final class Survival {
             out.look = true; out.pitch = b.tick / 14 % 3 == 0 ? 65 : b.tick / 14 % 3 == 1 ? 25 : -5;
             return true;
         }
-        if (feet.is(Cells.HURT)) return hazard(out, "getting off " + feet.id, false);
+        if (feet.is(Cells.HURT) && !(feet.is(Cells.PORTAL) && b.hasTask("travel"))) return hazard(out, "getting off " + feet.id, false);
         Cells.Info chest = b.mem.info(P.floor(a.x()), P.floor(a.y() + 1.2), P.floor(a.z()));
-        if (chest.is(Cells.HURT)) return hazard(out, "getting out of " + chest.id, false);
+        if (chest.is(Cells.HURT) && !(chest.is(Cells.PORTAL) && b.hasTask("travel"))) return hazard(out, "getting out of " + chest.id, false);
         // a flame in the next cell burns as well when my elbow is in it
         for (int c = 0; c < 4; c++) {
             Cells.Info i = b.mem.info(P.floor(a.x() + (c < 2 ? 0.31 : -0.31)), a.footY(), P.floor(a.z() + (c % 2 == 0 ? 0.31 : -0.31)));
@@ -412,7 +412,9 @@ public final class Survival {
             }
         }
         // the nearest dry place counted in steps, not through the wall: in a tunnel there is only the way I came
-        int[][] out2 = lava ? ashore(x, y, z) : null;
+        boolean shoved = !lava && b.tick - hazSeen <= 10 && b.tick - hazAt > 24; // straight there does not work
+        int[][] out2 = lava || shoved ? ashore(x, y, z) : null;
+        if (shoved && out2 != null) hazSeen = b.tick;
         if (out2 != null) {
             int[] n = out2[0];
             double mx = n[0] + 0.5 - a.x(), mz = n[2] + 0.5 - a.z();

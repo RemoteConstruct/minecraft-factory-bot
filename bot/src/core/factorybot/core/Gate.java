@@ -192,7 +192,11 @@ public final class Gate {
         public void childDone(Task c, boolean good) { if (!good) tries++; }
         /** In front of it or behind it, never beside the frame: from there it cannot be walked into. */
         private Goal front(int x, int y, int z) {
-            if (tries > 2) return new Goal.Near(x, y, z, 1.8 + tries * 0.4);
+            if (tries > 2) { // any side of it, but on its floor or one above: from the cellar below there is no getting in
+                List<Goal> l = new ArrayList<>(); double r = 1.8 + tries * 0.4;
+                for (int a = -3; a <= 3; a++) for (int c = -3; c <= 3; c++) if (a * a + c * c <= r * r) for (int h = 0; h <= 1; h++) l.add(new Goal.At(x + a, y + h, z + c));
+                return new Goal.Any(l);
+            }
             boolean alongX = false;
             for (int d = -1; d <= 1; d += 2) { String i = b.mem.info(x + d, y, z).id; if (i.endsWith("nether_portal") || i.endsWith("obsidian")) alongX = true; }
             int ax = alongX ? 0 : 1, az = alongX ? 1 : 0;
