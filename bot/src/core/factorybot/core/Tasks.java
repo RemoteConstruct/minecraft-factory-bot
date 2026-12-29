@@ -2210,6 +2210,7 @@ public final class Tasks {
             return l;
         }
         private int views; private int[] viewed;
+        private final List<double[]> way = new ArrayList<>();
         private boolean peek; private int backs; private long lastHot = -9999;
         /** I am standing next to it: none of the questions about a trip back there matter any more. */
         Recover beside() { told = true; return this; }
@@ -2236,7 +2237,11 @@ public final class Tasks {
             if (!dim.equals(b.me.dimension())) return fail("my things are in " + dim);
             // backed off from what stands there: walking straight back in only meets it again
             if (b.hot != null && b.tick - b.hot[3] < 1200 && taken == 0 && b.me.menu() == null && Math.hypot(b.hot[0] - P.x(at), b.hot[2] - P.z(at)) < 18 && P.dist(at, b.me.x(), b.me.y(), b.me.z()) > 9) {
-                if (b.hot[3] - lastHot > 200) backs++;
+                if (b.hot[3] - lastHot > 200) {
+                    backs++;
+                    // the next time from another side
+                    if (way.size() > 1) { b.burntWay = List.copyOf(way); b.burntTill = b.tick + 2400; way.clear(); b.log("driven off: next time another way round"); }
+                }
                 lastHot = (long) b.hot[3];
                 if (backs > 2) { b.nav.stop(); b.later = true; b.event("note", "driven off there " + backs + " times: not again like this, better gear first"); return super.fail("they still stand there"); }
                 if (!b.threats.busy() && b.tick - b.hot[3] < 700 && (b.me.health() < 18 || b.tick - b.hot[3] < 240)) {
@@ -2245,6 +2250,7 @@ public final class Tasks {
                     return R.RUN;
                 }
             }
+            { double d = P.dist(at, b.me.x(), b.me.y(), b.me.z()); if (d > 3 && d < 17 && b.tick % 3 == 0 && !b.threats.busy()) { double[] l = way.isEmpty() ? null : way.get(way.size() - 1); if (l == null || Math.hypot(l[0] - b.me.x(), l[2] - b.me.z()) > 2) { way.add(new double[] {b.me.x(), b.me.y(), b.me.z()}); if (way.size() > 14) way.remove(0); } } }
             if (peek && taken == 0 && b.me.menu() == null) for (Sighting s : b.threats.hostile) if (!s.heard && P.dist(at, s.x, s.y, s.z) < 16 && P.dist(at, b.me.x(), b.me.y(), b.me.z()) > 5) {
                 b.nav.stop(); b.event("note", "a " + Names.path(s.type) + " still stands there: better armour first"); b.later = true;
                 return super.fail("not while it stands there");

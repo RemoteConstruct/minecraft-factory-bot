@@ -147,6 +147,7 @@ public final class Nav {
         if (s.underground) { o.wetCost = 150; o.unknownCost = 0.5; o.rockTicks = 18; o.maxMillis = 120; o.maxNodes = 15000; } // short hops only
         o.maxFall = a.health() > 12 ? 3 : 2;
         o.dangers = b.threats.dangers();
+        if (b.tick < b.burntTill && !s.flee) for (double[] q : b.burntWay) o.dangers.add(new PathSearch.Danger(q[0], q[1], q[2], 4.5, 90));
         o.care = b.care();
         o.maxNodes = b.cfg.pathNodes;
         for (Stations.Built q : b.stations.built) if (q.dim.equals(a.dimension()) && b.stations.modules.containsKey(q.id) && Math.hypot(q.x - a.x(), q.z - a.z()) < 60) o.off.add(b.stations.box(q));

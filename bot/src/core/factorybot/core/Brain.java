@@ -142,7 +142,9 @@ public final class Brain {
         return steps;
     }
     /** Where the monsters stood that I backed off from, and when. */
-    double[] hot;
+    public double[] hot;
+    /** The way I came when they drove me off: they stand there and look down it. For a while every other way in is the better one, a little digging included. */
+    List<double[]> burntWay = List.of(); long burntTill;
     final Burrow burrow = new Burrow();
     /** The levels of my mines, laid out for good. */
     final List<Pit> pits = new ArrayList<>();
