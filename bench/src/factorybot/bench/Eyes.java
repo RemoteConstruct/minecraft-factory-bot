@@ -285,6 +285,7 @@ final class Eyes implements WorldEye {
                 s.swelling = e instanceof Creeper c && (c.getSwellDir() > 0 || c.getSwelling(1f) > 0.05f);
             } else if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("corpse:corpse")) s.silent = true; // our own body, from the Corpse mod
             else if (e instanceof net.minecraft.world.entity.vehicle.Boat && e.getPassengers().isEmpty()) s.silent = true;
+            else if (e.blocksBuilding) { s.silent = true; if (!e.getPassengers().isEmpty()) s.detail = "taken"; } // a stand, a cart, a crystal: harmless, but no block goes in where it is. The game itself says which ones
             else continue;
             boolean body = !s.item && !(e instanceof LivingEntity);
             s.id = e.getId();

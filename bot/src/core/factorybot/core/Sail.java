@@ -44,7 +44,7 @@ final class Sail extends Task {
     public void pause() { b.nav.stop(); }
     private Sighting boat(double r) {
         Sighting best = null; double bd = r;
-        for (Sighting s : b.vision.sightings.values()) { if (!s.type.contains("boat") || s.type.contains("chest") || b.tick - s.seenTick > 40) continue; double d = s.dist(b.me.x(), b.me.y(), b.me.z()); if (d < bd) { bd = d; best = s; } }
+        for (Sighting s : b.vision.sightings.values()) { if (!s.type.contains("boat") || s.detail.equals("taken") || s.type.contains("chest") || b.tick - s.seenTick > 40) continue; double d = s.dist(b.me.x(), b.me.y(), b.me.z()); if (d < bd) { bd = d; best = s; } }
         return best;
     }
     public R tick(Out out) {

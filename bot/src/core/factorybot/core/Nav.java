@@ -239,6 +239,8 @@ public final class Nav {
         judge = new PathSearch(b.mem, o);
         int[] f = feet(b.me, b.mem);
         Goal g = freeze(goal, snap);
+        // under the roof of the Nether a tower of my own shows nothing and hides from nobody: only when the place I am after lies up there
+        if (!style.flee && b.me.dimension().equals("minecraft:the_nether") && !(g.h(f[0], f[1] + 4, f[2]) < g.h(f[0], f[1], f[2]) - 1)) o.lift = 40;
         if (style.flee || style.now) {
             // no time to wait for the other thread, and at a fast world speed it would come many ticks late
             o.maxMillis = 10; o.maxNodes = 2500;
@@ -901,7 +903,7 @@ public final class Nav {
         if (Math.hypot(ex - a.x(), ez - a.z()) > 0.08) out.move(a, ex - a.x(), ez - a.z());
         Avatar.Cross c = a.cross();
         if (c != null && c.block() && c.y() == s.y - 1 && c.x() == px && c.z() == pz && Avatar.FACE[c.face()][0] == dx && Avatar.FACE[c.face()][2] == dz
-                && b.tick > useCooldown) { out.useTap = true; useCooldown = b.tick + 6; b.scaffold.add(P.pack(s.x, s.y - 1, s.z)); }
+                && b.tick > useCooldown && b.occupied(s.x, s.y - 1, s.z) == null) { out.useTap = true; useCooldown = b.tick + 6; b.scaffold.add(P.pack(s.x, s.y - 1, s.z)); }
         b.attend(s.x + 0.5, s.y - 0.5, s.z + 0.5);
     }
 

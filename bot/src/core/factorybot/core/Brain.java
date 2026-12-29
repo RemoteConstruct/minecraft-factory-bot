@@ -647,7 +647,7 @@ public final class Brain {
     /** Something with a body stands or lies in that cell: no block goes in there. */
     Sighting occupied(int x, int y, int z) {
         for (Sighting s : vision.sightings.values()) {
-            if (s.item || s.arrow || s.heard || tick - s.seenTick > 30) continue;
+            if (s.item || s.arrow || s.heard || tick - s.seenTick > (s.moving || s.hostile ? 30 : 600)) continue;
             double w = s.width / 2;
             if (s.x + w > x + 0.02 && s.x - w < x + 0.98 && s.z + w > z + 0.02 && s.z - w < z + 0.98 && s.y + s.height > y + 0.02 && s.y < y + 0.98) return s;
         }

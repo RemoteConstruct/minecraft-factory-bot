@@ -382,6 +382,8 @@ public final class Hands {
         if (thin && now.height > 0) { mine(out, x, y, z); return false; } // more than one layer of snow does not make way by itself
         int[] s = support(x, y, z, floorOnly);
         if (s == null) return false;
+        // no block goes in where something with a body is, dead or alive. What has no body itself, like a torch, does
+        if (b.occupied(x, y, z) != null && !b.bag.held().kind.equals("torch") && b.me.bag().stream().noneMatch(i -> !i.empty() && i.kind.equals("torch") && what.test(i))) { b.attend(x + 0.5, y + 0.3, z + 0.5); return false; }
         Avatar a = b.me;
         int[] d = Avatar.FACE[s[3]];
         double mx = s[0] + 0.5 + d[0] * 0.5, my = s[1] + 0.5 + d[1] * 0.5 + (s[3] == 1 ? b.mem.info(s[0], s[1], s[2]).height - 1 : 0), mz = s[2] + 0.5 + d[2] * 0.5;

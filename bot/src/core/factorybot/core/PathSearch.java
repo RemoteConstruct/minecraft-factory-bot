@@ -42,6 +42,8 @@ public final class PathSearch {
         /** Extra for every step beside a drop that kills. */
         public double ledge;
         public int blocks;             // building blocks in the bag
+        /** What a block up on my own stones costs on top: under a roof there is nothing to see from up there. */
+        public double lift;
         public int maxFall = 3, maxY = 320;
         public int maxNodes = 60000;
         /** How much the way still to go counts: more finds a way sooner, though not the best one. */
@@ -432,7 +434,7 @@ public final class PathSearch {
         }
         if (o.place && (o.blocks > 0 || o.loose) && grounded && !swim && headRoom && here.height <= 0 && floor(x, y, z) >= 0 || cur != 0 && how[cur] != null && how[cur].kind == Kind.PILLAR && up2 < NO && o.place) {
             start(); digs.addAll(upDig); guessed = upGuess;
-            if (!theirs(x, z)) relax(x, y + 1, z, Kind.PILLAR, 28 + up2);
+            if (!theirs(x, z)) relax(x, y + 1, z, Kind.PILLAR, 28 + o.lift + up2);
         }
         // straight down only onto something known to be solid: people do not dig blind under their feet
         if (o.dig && under.height > 0 && w.info(x, y - 2, z).height >= 1 && w.info(x, y - 2, z).height <= 1.001f) {

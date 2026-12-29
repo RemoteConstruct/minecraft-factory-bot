@@ -166,7 +166,7 @@ final class Sim implements WorldEye, Avatar {
             if (m == ride) continue;
             if (m.type.equals("minecraft:boat")) { s.width = 1.375; s.height = 0.56; }
             if (s.item) { s.width = 0.25; s.height = 0.25; }
-            if (s.type.equals("corpse:corpse")) { s.tame = true; s.height = 0.5; }
+            if (s.type.equals("corpse:corpse")) { s.tame = true; s.height = 0.5; s.moving = false; }
             if (m.type.contains("wither_skeleton")) { s.height = 2.4; s.width = 0.7; s.pack = m.power > 10; s.armor = m.power > 10 ? 10 : 0; }
             s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider|blaze|wither_skeleton)") || m.type.startsWith("mod:");
             s.animal = m.type.equals("minecraft:cow") || loot.containsKey(m.type) && !m.type.contains("creeper") && !m.type.contains("spider");

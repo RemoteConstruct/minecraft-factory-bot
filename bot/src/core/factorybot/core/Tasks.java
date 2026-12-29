@@ -2209,6 +2209,7 @@ public final class Tasks {
             }
             return l;
         }
+        private int views; private int[] viewed;
         private boolean peek; private int backs; private long lastHot = -9999;
         /** I am standing next to it: none of the questions about a trip back there matter any more. */
         Recover beside() { told = true; return this; }
@@ -2327,7 +2328,25 @@ public final class Tasks {
                 if (s == Nav.State.FAILED) { b.nav.stop(); if (++tries > 2) return fail("cannot get back to where I died: " + b.nav.why); }
                 return R.RUN;
             }
+            if (viewed != null && looks++ < 90 && clicks == 0) { out.lookAt(b.me, P.x(at) + 0.5, P.y(at) + 0.3, P.z(at) + 0.5); return R.RUN; }
             if (looks++ < 90 && clicks == 0) { b.sweep(out, 260, 70, 18); return R.RUN; }
+            // a post or a wall between me and that spot proves nothing: from two other sides, where it lies open before me
+            if (!seen && taken == 0 && !sunk && views < 2) {
+                views++;
+                int vx = P.x(at), vy = P.y(at), vz = P.z(at); int[] best = null; double bd = 1e9;
+                for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = 1; dy >= -1; dy--) {
+                    double r = Math.hypot(dx, dz), away = Math.hypot(vx + dx + 0.5 - b.me.x(), vz + dz + 0.5 - b.me.z());
+                    if (r < 1.5 || r > 4.2 || away < 1.5 || viewed != null && Math.hypot(vx + dx - viewed[0], vz + dz - viewed[2]) < 3) continue;
+                    double fl = PathSearch.floorY(b.mem, vx + dx, vy + dy, vz + dz);
+                    if (Double.isNaN(fl) || !b.mem.known(vx + dx, vy + dy, vz + dz) || b.mem.info(vx + dx, vy + dy, vz + dz).is(Cells.PORTAL | Cells.WATER | Cells.LAVA)) continue;
+                    if (!Goal.open(b.mem, vx + dx + 0.5, fl + 1.62, vz + dz + 0.5, vx + 0.5, vy + 0.4, vz + 0.5, vx, vy, vz)) continue;
+                    // rather well round it than next to where I stand
+                    double s = away * 0.5 - Math.abs((vx + 0.5 - b.me.x()) * dz - (vz + 0.5 - b.me.z()) * dx) / Math.max(1, Math.hypot(vx + 0.5 - b.me.x(), vz + 0.5 - b.me.z()));
+                    if (s < bd) { bd = s; best = new int[] {vx + dx, vy + dy, vz + dz}; }
+                }
+                if (best != null) { viewed = best; looks = 60; b.push(new Goto(b, best[0], best[1], best[2], 0.6).within(25), "a look from the side"); return R.RUN; }
+                views = 2;
+            }
             // it falls and it sinks: at the bottom below that spot, then
             if (!seen && taken == 0 && !sunk) {
                 sunk = true;

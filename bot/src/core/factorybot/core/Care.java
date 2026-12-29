@@ -22,6 +22,7 @@ public final class Care {
     /** For trying it out. */
     public Care beside(Burrow w) { tunnels = w.walls(); return this; }
     private final List<Box> boxes = new ArrayList<>();
+    private final Set<Long> bodies = new HashSet<>();
     /** The field: soil, water and wheat matter, anything else that lies on it is in the way. */
     private int[] field;
 
@@ -30,6 +31,11 @@ public final class Care {
     static Care of(Brain b) {
         Care c = new Care();
         String dim = b.me.dimension();
+        // whatever has a body and lies or stands still: no block of mine goes in there
+        for (Sighting s : b.vision.sightings.values()) if (!s.item && !s.arrow && !s.heard && !s.moving && !s.hostile) {
+            double w = s.width / 2;
+            for (int x = P.floor(s.x - w + 0.02); x <= P.floor(s.x + w - 0.02); x++) for (int z = P.floor(s.z - w + 0.02); z <= P.floor(s.z + w - 0.02); z++) for (int y = P.floor(s.y + 0.02); y <= P.floor(s.y + s.height - 0.02); y++) c.bodies.add(P.pack(x, y, z));
+        }
         if (dim.equals("minecraft:the_nether") && b.burrow.size() > 0) c.tunnels = b.burrow.walls();
         for (long p : b.steps()) c.points.merge(p, STAIRS, Math::max);
         for (long p : b.leaks) c.points.merge(p, LEAK, Math::max);
@@ -62,7 +68,8 @@ public final class Care {
         return Math.abs(f) > Math.abs(v) ? f : v;
     }
     /** What a block of mine would do harm here: a machine and a field have no room for one. Never below zero. */
-    double inTheWay(int x, int y, int z) {
+    public double inTheWay(int x, int y, int z) {
+        if (!bodies.isEmpty() && bodies.contains(P.pack(x, y, z))) return NEVER;
         for (Box q : boxes) if (q.v >= MACHINE && q.in(x, y, z)) return q.v;
         return field != null && x >= field[0] && x <= field[3] && z >= field[2] && z <= field[4] && y >= field[1] - 1 && y <= field[1] + 3 ? FIELD : 0;
     }
