@@ -196,7 +196,7 @@ public final class Gate {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean bricked; private double lookYaw; private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
+        private boolean bricked; private double lookYaw; private long outAt; private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
         boolean bare;
         /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
         private boolean out, calm; private long hurtAt; private float was = 99;
@@ -237,6 +237,11 @@ public final class Gate {
                     }
                     // they are here already: not one step out before there is something between us
                     if (!bricked && b.tick - arrived < 60) { if (Haven.besieged(b)) { bricked = true; b.push(new Haven.Front(b).within(100), "somebody waits here already"); return R.RUN; } if (b.tick - arrived < 36) { b.nav.stop(); out.look = true; out.yaw = lookYaw + (b.tick - arrived < 4 ? 0 : b.tick - arrived < 14 ? 100 : b.tick - arrived < 26 ? 200 : 290); out.pitch = 5; return R.RUN; } }
+                    if (bricked && !built && Haven.spot(b) == Long.MIN_VALUE) {
+                        if (outAt == 0) outAt = b.tick;
+                        if (Haven.anyway(b)) { built = true; b.push(new Haven(b).under().within(240), "a safe room, they are still here"); return R.RUN; }
+                        if (b.tick - outAt < 300 && b.me.health() > 6 && b.bag.count("minecraft:cobblestone") >= Haven.NEED - 12 && Haven.hasDoor(b)) { b.lookAround(out); return R.RUN; }
+                    }
                     if (!built && b.tick - arrived > 20 && Haven.wanted(b)) { built = true; b.push(new Haven(b).within(240), "a safe room first"); return R.RUN; }
                 }
                 if (to.equals("minecraft:the_nether") && !bare && !covered && b.tick - arrived > 6) { covered = true; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) { b.push(new Cover(b).within(120), "out of sight of the ghasts"); return R.RUN; } }

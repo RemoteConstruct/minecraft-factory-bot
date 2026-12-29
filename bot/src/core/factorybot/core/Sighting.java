@@ -16,6 +16,8 @@ public final class Sighting {
     public boolean hostile, animal, baby, player, item, named, tame, moving, swelling, targetingMe, silent, arrow;
     /** Has its bow or crossbow drawn: the arrow comes any moment. */
     public boolean drawing;
+    /** Holds a trident: a drowned like that hits from ten blocks off, three times as hard as the others. */
+    public boolean thrower;
     /** Set when only heard: position is a guess. */
     public boolean heard;
     public long seenTick;

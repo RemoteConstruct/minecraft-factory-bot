@@ -499,6 +499,8 @@ public final class Brain {
     public boolean hardcore;
     /** Blocks I dug away in the last seconds, and the holes that had to be shut again because water or lava came in. */
     final Map<Long, Long> opened = new LinkedHashMap<>();
+    /** The walls of the safe room at the portal, as far as they stand. */
+    final Set<Long> walling = new HashSet<>();
     public final Set<Long> leaks = new HashSet<>();
     /** Where this shaft is under water: x, highest y I came up to, z. Null when all is well. */
     int[] flooded;
@@ -742,7 +744,7 @@ public final class Brain {
         if (store != null) store.loadNotable();
         vision.sightings.clear();
         skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); burrow.clear(); hot = null; mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
-        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
+        been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); walling.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
         survival.reset();

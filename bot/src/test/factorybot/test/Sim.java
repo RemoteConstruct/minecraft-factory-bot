@@ -44,7 +44,7 @@ final class Sim implements WorldEye, Avatar {
     int cookT; static long seed = 11;
     float minHealth = 20;
 
-    static final class Mob { double power = 8; int id, hp = 20, cd, fuse, hurt; double x, y, z, kx, kz; String type; String item = ""; int count; boolean dead, draw; int age, delay = 10; double wx, wz, vx, vy, vz; final ArrayDeque<double[]> hist = new ArrayDeque<>(); double[] old(long t) { if (LAG == 0) return new double[] {t, x, y, z, fuse}; if (hist.isEmpty() || hist.peekLast()[0] != t) hist.add(new double[] {t, x, y, z, fuse}); while (hist.size() > LAG + 1) hist.poll(); return hist.peek(); } }
+    static final class Mob { double power = 8; int id, hp = 20, cd, fuse, hurt; double x, y, z, kx, kz; String type; String item = ""; int count; boolean dead, draw, trident; int age, delay = 10; double wx, wz, vx, vy, vz; final ArrayDeque<double[]> hist = new ArrayDeque<>(); double[] old(long t) { if (LAG == 0) return new double[] {t, x, y, z, fuse}; if (hist.isEmpty() || hist.peekLast()[0] != t) hist.add(new double[] {t, x, y, z, fuse}); while (hist.size() > LAG + 1) hist.poll(); return hist.peek(); } }
     /** Ticks by which what I see of others is old, as in a real game. */
     static final int LAG = Integer.getInteger("LAG", 0);
 
@@ -171,6 +171,7 @@ final class Sim implements WorldEye, Avatar {
             s.hostile = m.type.matches("minecraft:(husk|drowned|zombie|creeper|skeleton|slime|spider|blaze|wither_skeleton)") || m.type.startsWith("mod:");
             s.animal = m.type.equals("minecraft:cow") || loot.containsKey(m.type) && !m.type.contains("creeper") && !m.type.contains("spider");
             if (s.animal) { s.height = 1.4; s.width = 0.9; }
+            if (m.trident) try { Sighting.class.getField("thrower").setBoolean(s, true); } catch (ReflectiveOperationException e) { /* older core */ }
             s.swelling = was[4] > 0; try { Sighting.class.getField("drawing").setBoolean(s, m.draw); } catch (ReflectiveOperationException e) { /* older core */ }
             s.targetingMe = s.hostile && !(m.type.contains("spider") && (dayTime() < 13000 || dayTime() > 23000) && m.hp >= 16);
             l.add(s);
@@ -749,7 +750,11 @@ final class Sim implements WorldEye, Avatar {
             m.hurt--; m.cd--;
             if (m.type.equals("minecraft:boat")) continue;
             double dx = x - m.x, dz = z - m.z, l = Math.max(0.01, Math.hypot(dx, dz)), sp = 0;
-            if (m.type.contains("slime")) { sp = m.age++ % 40 < 12 && l > 0.8 ? 0.16 : 0; if (l < 1.2 && m.cd <= 0) { hurt(2, m.id); m.cd = 20; } } else if (m.type.contains("zombie") || m.type.contains("husk") || m.type.contains("spider") && (dayTime() > 13000 && dayTime() < 23000 || m.hp < 16) || m.type.contains("drowned") || m.type.startsWith("mod:")) { sp = l < (m.type.contains("spider") ? 16 : 24) && l > 0.9 ? m.type.contains("spider") ? 0.15 : 0.115 : 0; if (l < 1.5 && Math.abs(y - m.y) < 2 && m.cd <= 0 && sees(m)) { hurt(m.type.startsWith("mod:") ? 9 : 3, m.id); m.cd = 20; } }
+            if (m.trident) { // throws every two seconds from up to ten blocks, and swims after me
+                boolean see = l < 10 && sees(m); m.draw = see && m.cd <= 20; sp = l > 9 && l < 24 ? 0.1 : 0;
+                if (see && m.cd <= 0) { m.cd = 40; double side = Math.abs((x - px0) * dz - (z - pz0) * dx) / l; if (shots.nextDouble() < Math.max(0.12, 0.95 - l * 0.035 - side * 2.6)) hurt((float) (9 * (1 - Math.min(20, armor) / 25.0 * 0.8)), m.id); }
+            }
+            else if (m.type.contains("slime")) { sp = m.age++ % 40 < 12 && l > 0.8 ? 0.16 : 0; if (l < 1.2 && m.cd <= 0) { hurt(2, m.id); m.cd = 20; } } else if (m.type.contains("zombie") || m.type.contains("husk") || m.type.contains("spider") && (dayTime() > 13000 && dayTime() < 23000 || m.hp < 16) || m.type.contains("drowned") || m.type.startsWith("mod:")) { sp = l < (m.type.contains("spider") ? 16 : 24) && l > 0.9 ? m.type.contains("spider") ? 0.15 : 0.115 : 0; if (l < 1.5 && Math.abs(y - m.y) < 2 && m.cd <= 0 && sees(m)) { hurt(m.type.startsWith("mod:") ? 9 : 3, m.id); m.cd = 20; } }
             else if (m.type.contains("wither_skeleton")) {
                 // walks, and hits what stands on its level, as the game has it
                 sp = l < 22 && l > 0.6 ? m.power > 10 ? 0.21 : 0.15 : 0;

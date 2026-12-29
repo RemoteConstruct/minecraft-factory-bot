@@ -11,7 +11,8 @@ public final class Haven extends Task {
     static final int NEED = 44;
     /** Lowest left portal block, along which axis it runs, and to which side of it the room lies. */
     private int x, y, z, wide, high, ax, az, side;
-    private boolean laid; private int shuts, steps; private long shutAt;
+    private boolean laid, under;
+    Haven under() { under = true; return this; } private int shuts, steps; private long shutAt;
     private int fails, looks, rounds; private String err = "";
     private final Map<Long, Integer> tried = new HashMap<>();
     public Haven(Brain b) { super(b, "haven"); note = "a safe room round the portal"; }
@@ -29,6 +30,8 @@ public final class Haven extends Task {
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { Cells.Info i = b.mem.info(P.x(p) + dx, P.y(p), P.z(p) + dz); if (i.is(Cells.DOOR)) { door = true; if ("true".equals(i.prop("open"))) return false; } }
         return door;
     }
+    /** Well again behind the first stones, and they are still about: the room is what helps against them, unless one stands right here. */
+    static boolean anyway(Brain b) { return b.me.dimension().equals("minecraft:the_nether") && spot(b) == Long.MIN_VALUE && b.tick > b.havenAt && b.bag.count(BRICK) >= NEED - 12 && hasDoor(b) && b.threats.nearest() > 4 && b.me.health() > 13; }
     static boolean wanted(Brain b) {
         return b.me.dimension().equals("minecraft:the_nether") && spot(b) == Long.MIN_VALUE && b.tick > b.havenAt && b.bag.count(BRICK) >= NEED && !b.threats.busy() && b.threats.nearest() > 12 && b.me.health() > 11 && !b.foreign(P.floor(b.me.x()), P.floor(b.me.z()));
     }
@@ -79,7 +82,7 @@ public final class Haven extends Task {
         if (!b.me.dimension().equals("minecraft:the_nether")) return fail("that was in the Nether");
         if (!laid) { if (!find()) { if (++looks > 60) return stop("no place for a room at this portal"); b.lookAround(out); return R.RUN; } laid = true; b.nav.stop(); }
         if (fails > 14) return stop("the safe room does not get on: " + err);
-        if (b.threats.busy() && b.threats.nearest() < 8) return stop("not while they are here");
+        if (b.threats.busy() && b.threats.nearest() < 8 && !under) return stop("not while they are here");
         at(P.pack(x, y, z));
         // four seconds in there and I am gone again: out of it before anything else
         if (b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) {
@@ -91,6 +94,8 @@ public final class Haven extends Task {
         // out of the way with what fills the room, never a chest or a machine
         for (int v = high - 1; v >= 0; v--) for (int w = 1; w <= 2; w++) for (int u = 0; u < wide; u++) { int[] c = at(u, v, w); if (clear(c)) return R.RUN; }
         for (int v = 1; v >= 0; v--) { int[] c = at(0, v, 3); if (!b.mem.info(c[0], c[1], c[2]).is(Cells.DOOR) && clear(c)) return R.RUN; }
+        // what stands stays: nobody digs through his own new wall to get round the corner
+        b.walling.clear(); for (int[] c : walls()) if (b.mem.info(c[0], c[1], c[2]).id.equals(BRICK)) b.walling.add(P.pack(c[0], c[1], c[2]));
         int open = 0; int[] next = null;
         for (int[] c : walls()) if (!firm(c)) {
             if (tried.getOrDefault(P.pack(c[0], c[1], c[2]), 0) > 3) continue;
@@ -101,6 +106,7 @@ public final class Haven extends Task {
             note = "a safe room round the portal, " + open + " to go";
             if (b.bag.count(BRICK) == 0) return stop("no more stone for the safe room");
             tried.merge(P.pack(next[0], next[1], next[2]), 1, Integer::sum);
+            if (tried.get(P.pack(next[0], next[1], next[2])) > 1) { StringBuilder q = new StringBuilder(); for (int[] f : Avatar.FACE) { Cells.Info i = b.mem.info(next[0] + f[0], next[1] + f[1], next[2] + f[2]); q.append(' ').append(Names.path(i.id)).append(b.mem.known(next[0] + f[0], next[1] + f[1], next[2] + f[2]) ? "" : "?"); } b.log("haven: once more " + P.str(P.pack(next[0], next[1], next[2])) + ", round it" + q + ", " + err); }
             b.push(new Tasks.Place(b, BRICK, next[0], next[1], next[2], false).within(15), "a wall round the portal"); return R.RUN;
         }
         if (open > 0 && rounds++ < 3) { tried.clear(); return R.RUN; }
@@ -153,7 +159,7 @@ public final class Haven extends Task {
      * So two rows of stone before and behind it, from inside, one breath and a meal behind them, and then out by the quieter side.
      */
     static final class Front extends Task {
-        private final Haven h; private boolean found; private long since, full; private int first = 1, out, digs; private final Map<Long, Integer> tried = new HashMap<>(); int put;
+        private final Haven h; private boolean found; private long since, full; private int first = 1, out, digs, thrown; private final Map<Long, Integer> tried = new HashMap<>(); int put;
         Front(Brain b) { super(b, "front"); h = new Haven(b); h.side = 1; note = "walling up the portal from inside"; }
         private Cells.Info in(int[] c) { return b.mem.info(c[0], c[1], c[2]); }
         private boolean closed(int[] c) { return in(c).height >= 0.9f; }
@@ -166,7 +172,13 @@ public final class Haven extends Task {
         }
         public R tick(Out o) {
             if (!found) { if (!h.find() || h.wide < 1) return fail("I do not see the portal"); h.side = 1; found = true; b.nav.stop(); since = b.tick; first = foes(1) >= foes(-1) ? 1 : -1; }
-            if (!b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) return fail("I am not in the portal any more");
+            if (!b.me.dimension().equals("minecraft:the_nether")) return fail("back on the other side");
+            if (!b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) {
+                // a blow threw me out: straight back in. Should it take me home now, that is no worse a place to be
+                double px = Math.max(h.x + 0.5, Math.min(h.x + 0.5 + h.ax * (h.wide - 1), b.me.x())), pz = Math.max(h.z + 0.5, Math.min(h.z + 0.5 + h.az * (h.wide - 1), b.me.z()));
+                if (Math.hypot(px - b.me.x(), pz - b.me.z()) > 3 || ++thrown > 160) return fail("I am not in the portal any more");
+                o.move(b.me, px - b.me.x(), pz - b.me.z()); return R.RUN;
+            }
             int me = h.ax == 1 ? P.floor(b.me.x()) - h.x : P.floor(b.me.z()) - h.z;
             if (full == 0) {
                 for (int s = 0; s < 2; s++) {

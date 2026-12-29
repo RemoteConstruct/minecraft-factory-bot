@@ -45,10 +45,14 @@ public final class Threats {
     /** Modded hostile we know nothing about: assume tougher than it looks. */
     static final Kind UNKNOWN = new Kind(6, 40, 8, 3.4, false, false, false);
 
+    /** A drowned with a trident: nine damage every two seconds from up to ten blocks. An archer, not a zombie. */
+    static final Kind TRIDENT = new Kind(5, 20, 14, 2.6, false, false, false);
+
     public enum Mode { NONE, WATCH, FIGHT, FLEE }
     public static Kind kind(Sighting s) {
         Kind k = KNOWN.get(s.type);
         if (k == null) k = UNKNOWN;
+        if (s.thrower && s.type.endsWith(":drowned")) return TRIDENT;
         double f = Foes.fury(s);
         return f == 1 ? k : new Kind(k.dps * f, k.hp, k.range, k.speed * 1.15, k.explodes, false, k.never);
     }
@@ -332,7 +336,8 @@ public final class Threats {
         boolean fresh = b.tick - decided < (health > 6 ? 40 : V1);
         Sighting on = null;
         if (old != null) for (Sighting s : close) if (s.id == old.id) on = s;
-        if (was == Mode.FIGHT && on != null && fresh && !(bad && creeper)) {
+        boolean spears = false; if (a.inWater()) for (Sighting s : close) spears |= s.thrower && s.dist(a.x(), a.y(), a.z()) > 3.2;
+        if (was == Mode.FIGHT && on != null && fresh && !(bad && creeper) && !spears) {
             for (Sighting s : close) if (kind(s).explodes && s.dist(a.x(), a.y(), a.z()) < 5) on = n = s;
             if (n.id != on.id && d < on.dist(a.x(), a.y(), a.z()) - 2) on = n; // that one is at my throat
             mode = Mode.FIGHT; target = on; reason = why;
@@ -352,6 +357,9 @@ public final class Threats {
         boolean win = !many && (health > 6 || blunt && health > 2) && (armed || hp <= 22 && !creeper && health > 11 && !night);
         // a creeper is worth it alone: hit from arm's length, step back, hit again. With company only in armour
         if (win && creeper) win = !bad && close.size() == 1 && dmg >= 5 && health >= 12 || close.size() == 2 && dmg >= 5 && (a.armor() >= 10 || health >= 17);
+        // in the water against a trident: he hits me from ten blocks, I him from three, and I swim no faster than he does. Out of there while I am well, not when I am half dead
+        Sighting spear = null; if (a.inWater()) for (Sighting s : close) if (s.thrower && s.dist(a.x(), a.y(), a.z()) > 3.2 && (spear == null || s.dist(a.x(), a.y(), a.z()) < spear.dist(a.x(), a.y(), a.z()))) spear = s;
+        if (spear != null && spear.dist(a.x(), a.y(), a.z()) < 15) { if (was != Mode.FLEE || b.tick - decided >= 40) decided = b.tick; hide = false; flee(spear, "a trident, out of the water"); return; }
         double care = kind(n).explodes ? 9 : 6.5;
         boolean coming = d < care || n.targetingMe && d < 9 || n.id == a.attacker();
         if (win) {

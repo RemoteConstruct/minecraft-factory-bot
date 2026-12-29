@@ -718,6 +718,13 @@ public final class Survival {
             out.urgent = true;
             return true;
         }
+        if (a.inWater() && t != null && t.thrower) {
+            // no land in reach: straight away from him, ten blocks and he throws no more
+            flight.stop(); out.still(); out.sneak = false;
+            out.move(a, a.x() - t.x, a.z() - t.z); out.jump = true; out.sprint = out.fwd;
+            out.lookAt(a, a.x() * 2 - t.x, a.eyeY() + 0.3, a.z() * 2 - t.z); out.urgent = true;
+            return true;
+        }
         if (corneredSince > 0 && b.tick - corneredSince < 200 && d < 6) return lastStand(out, t, d);
         if (s == Nav.State.MOVING && flight.path.isEmpty() && t != null) {
             // path not ready yet: move away at once, but not over an edge; out of the water first

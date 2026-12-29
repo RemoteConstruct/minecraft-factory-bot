@@ -269,7 +269,8 @@ final class Eyes implements WorldEye {
                 s.baby = l.isBaby();
                 s.tame = e instanceof OwnableEntity o && o.getOwnerUUID() != null;
                 s.targetingMe = e instanceof Mob m && m.isAggressive() && e.distanceToSqr(me) < 900 || e instanceof EnderMan en && en.isCreepy();
-                s.drawing = l.isUsingItem() && l.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem
+                s.thrower = l.getMainHandItem().getItem() instanceof net.minecraft.world.item.TridentItem;
+                s.drawing = l.isUsingItem() && (s.thrower || l.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem)
                         || l.getMainHandItem().getItem() instanceof net.minecraft.world.item.CrossbowItem && net.minecraft.world.item.CrossbowItem.isCharged(l.getMainHandItem());
                 s.swelling = e instanceof Creeper c && (c.getSwellDir() > 0 || c.getSwelling(1f) > 0.05f);
             } else if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("corpse:corpse")) s.silent = true; // our own body, from the Corpse mod
