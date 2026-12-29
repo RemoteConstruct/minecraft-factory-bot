@@ -1359,6 +1359,7 @@ public final class Tasks {
             }
             if (!b.bag.canHarvest(c)) return fail("I need a better " + (b.mem.cells.info(c).tool.isEmpty() ? "tool" : b.mem.cells.info(c).tool) + " for " + b.mem.cells.info(c).id);
             if (want.tree && b.cfg.fellWholeTree && !tree.contains(p)) { b.scaffold.clear(); startTree(p); }
+            if (plug(p)) return R.RUN;
             mining = p;
             work = 0;
             at(p);
@@ -1373,6 +1374,26 @@ public final class Tasks {
         private void skip(long p) { b.avoid.put(p, b.tick + 3600); }
         private boolean ok(long p) { return fine(p) && !underMe(p); }
         private boolean underMe(long p) { return P.floor(b.me.x()) == P.x(p) && P.floor(b.me.z()) == P.z(p) && P.y(p) == b.me.footY() - 1; }
+        /** What I am here for may touch water when I can wall that off first: no vein is left half done for a trickle. */
+        private boolean canPlug(long p) {
+            if (!want.ore || !main.test(b.mem.info(P.x(p), P.y(p), P.z(p))) || !b.mem.info(P.x(p), P.y(p), P.z(p)).is(Cells.ORE) || b.bag.countBuilding() < 6 || b.me.eyesInWater()) return false;
+            int n = 0; for (int[] d : Avatar.FACE) if (PathSearch.wet(b.mem.info(P.x(p) + d[0], P.y(p) + d[1], P.z(p) + d[2]))) { n++; if (plugs.getOrDefault(P.add(p, d[0], d[1], d[2]), 0) >= 2) n += 2; }
+            return n <= 3;
+        }
+        private final Map<Long, Integer> plugs = new HashMap<>();
+        /** The water beside it shut off before it is broken. */
+        private boolean plug(long p) {
+            if (b.me.openSky() || !canPlug(p)) return false;
+            for (int[] d : Avatar.FACE) {
+                long q = P.add(p, d[0], d[1], d[2]);
+                if (!PathSearch.wet(b.mem.info(P.x(q), P.y(q), P.z(q))) || plugs.getOrDefault(q, 0) >= 2) continue;
+                plugs.merge(q, 1, Integer::sum);
+                b.nav.stop();
+                b.push(new Place(b, b.bag.building(), P.x(q), P.y(q), P.z(q), false).within(9), "the water shut off first");
+                return true;
+            }
+            return false;
+        }
         private int asides; private long asideFor = Long.MIN_VALUE;
         private boolean fine(long p) {
             int x = P.x(p), y = P.y(p), z = P.z(p);
@@ -1391,7 +1412,7 @@ public final class Tasks {
             if (inTree() ? !tree.contains(p) : want.tree && (b.scaffold.contains(p) || realTree(x, y, z) == 0)) return false;
             if (!want.crop && sunken(p)) return false;
             // breaking it would let the water in on me: not for something that is only in passing
-            if ((want.ore || stone) && (!b.me.openSky() || !main.test(b.mem.info(x, y, z)))) { boolean wet = false; for (int[] d : Avatar.FACE) wet |= b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.WATER); if (wet) return false; }
+            if ((want.ore || stone) && (!b.me.openSky() || !main.test(b.mem.info(x, y, z)))) { boolean wet = false; for (int[] d : Avatar.FACE) wet |= b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.WATER); if (wet && !canPlug(p)) return false; }
             if (b.threats.waters() && b.mem.info(x, y, z).height > 0) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (PathSearch.wet(b.mem.info(x + dx, y, z + dz)) || PathSearch.wet(b.mem.info(x + dx, y + 1, z + dz))) return false;
             // breaking it must not let lava out, and never dig the block we stand on
             if (!want.crop) for (int[] d : Avatar.FACE) if (b.mem.info(x + d[0], y + d[1], z + d[2]).is(Cells.LAVA)) return false;
