@@ -2328,7 +2328,9 @@ public final class Work {
         private int visits;
         private int seen;
         private boolean upFirst;
+        private int hand;
         public R tick(Out out) {
+            if (Own.hand(m)) { if (hand++ == 0) { b.push(new Own.Run(b, s, all, expect, runs), "by hand"); return R.RUN; } return err.isEmpty() ? done("made it with what stands here") : fail(err); }
             // from the bottom of a mine the machines are up the stairs, not through the rock
             if (!upFirst) { upFirst = true; if (Tasks.Surface.deep(b) && s.y - b.me.y() > 14) { b.push(new Tasks.Surface(b).within(700), "up to " + s.id); return R.RUN; } }
             if (!err.isEmpty() && phase < 4) { left.clear(); phase = 4; port = 0; }
@@ -2672,9 +2674,11 @@ public final class Work {
         private int phase, tries;
         private boolean ok = true, moved;
         private String childNote = "";
+        /** Before a second one is built: does what stands here already do the work? */
+        private boolean looked;
         public MakeModule(Brain b, Stations.Module m, Integer x, Integer y, Integer z, int turns) { super(b, "build_module"); this.m = m; fx = x; fy = y; fz = z; this.turns = turns; note = m.id; }
         private int swept; private boolean sweeping;
-        public void childDone(Task c, boolean good) { if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
+        public void childDone(Task c, boolean good) { if (c instanceof Own.Take) return; if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
         private int dug;
         private int[] made; private boolean flatOk;
         private final Set<Long> notHere = new HashSet<>();
@@ -2706,6 +2710,11 @@ public final class Work {
             if (phase == 0) {
                 for (Stations.Built q : List.copyOf(b.stations.built)) if (q.id.equals(m.id) && q.dim.equals(b.me.dimension())) { int[] w = b.stations.at(q, m.output.get(0).x, m.output.get(0).y, m.output.get(0).z); if (b.mem.known(w[0], w[1], w[2]) && b.mem.info(w[0], w[1], w[2]).is(Cells.AIR | Cells.REPLACEABLE)) b.stations.lost(q.dim, w[0], w[1], w[2]); }
                 for (Stations.Built q : b.stations.built) if (q.id.equals(m.id) && q.dim.equals(b.me.dimension())) { if (q.tested && q.trouble.isEmpty()) return done(m.id + " already stands"); s = q; q.trouble = ""; phase = 3; return R.RUN; }
+                String like = Own.like(m);
+                if (like != null) {
+                    for (Stations.Built q : b.stations.built) if (q.id.equals(like) && q.tested && q.trouble.isEmpty() && q.dim.equals(b.me.dimension())) return done("no need for " + m.id + ", one stands here already");
+                    if (!looked && !m.testIn.isEmpty() && !m.testOut.isEmpty()) { looked = true; if (Own.find(b, like, Set.of()) != Long.MIN_VALUE) { b.push(new Own.Take(b, like, m.testIn, m.testOut, testRuns()), "there is one here already"); return R.RUN; } }
+                }
                 if (b.cannon == null) return fail("Create is not installed");
                 // half built from an earlier try: go on with that one
                 if (b.job != null && b.job.started && b.job.stage != Build.Stage.DONE && b.job.file.equalsIgnoreCase(m.schematic) && b.job.dim.equals(b.me.dimension())) {

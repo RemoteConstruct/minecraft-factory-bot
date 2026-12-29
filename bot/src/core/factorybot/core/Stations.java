@@ -124,6 +124,7 @@ public final class Stations implements Resolver.Ready {
         }
         modules.clear();
         modules.putAll(in);
+        Own.add(modules);
         problem = String.join("; ", bad);
     }
     public void load(Path f) throws IOException { if (Files.isRegularFile(f)) read(Files.readString(f)); }
@@ -140,10 +141,10 @@ public final class Stations implements Resolver.Ready {
 
     public String dim = "";
     public Built find(String station, String heat, Set<String> fluids) {
-        Built r = null;
+        Built r = null, by = null;
         boolean cold = heat.isEmpty() || heat.equals("none");
-        for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.station.contains(station) && m.heats(heat) && m.flows(fluids)) { if (!cold || m.heat.equals("none")) return b; if (r == null) r = b; } }
-        return r; // a heated one also does cold work, but needs no fuel then
+        for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.station.contains(station) && m.heats(heat) && m.flows(fluids)) { if (Own.hand(m)) { if (by == null || !cold && !m.heat.equals("none")) by = b; continue; } if (!cold || m.heat.equals("none")) return b; if (r == null) r = b; } }
+        return r == null ? by : r; // one that is fed by hand only when there is no other; a heated one also does cold work, but needs no fuel then
     }
     /** The generator that can make this. */
     /** A farm that has had time to make something that saves the digging for this, in reach for what it holds. */
@@ -168,7 +169,7 @@ public final class Stations implements Resolver.Ready {
         return (s, h, f) -> { for (Object[] o : l) { Module m = (Module) o[0]; if (m.station.contains(s) && m.heats(h) && m.flows(f)) return true; } return false; };
     }
     /** A module that would provide a station, smallest first. */
-    public Module offering(String station, String heat) { Module r = null; for (Module m : modules.values()) if (m.station.contains(station) && m.heats(heat) && (r == null || m.sx * m.sz < r.sx * r.sz)) r = m; return r; }
+    public Module offering(String station, String heat) { Module r = null; for (Module m : modules.values()) if (!Own.hand(m) && m.station.contains(station) && m.heats(heat) && (r == null || m.sx * m.sz < r.sx * r.sz)) r = m; return r; }
 
     public JsonArray toJson() {
         JsonArray a = new JsonArray();

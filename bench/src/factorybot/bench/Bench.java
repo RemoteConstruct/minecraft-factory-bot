@@ -113,6 +113,27 @@ public final class Bench {
             else if (rebuild != null && ticks == stood + 1200) LOG.info("[bench] rebuilt, a minute later: {}", rebuild.check());
         } catch (Exception e) { LOG.error("[bench] copy", e); rebuild = null; }
     }
+    private String was = "";
+    private void put(int x, int y, int z, String st) throws Exception { me.level().setBlock(new net.minecraft.core.BlockPos(x, y, z), net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(me.level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), st, false).blockState(), 3); }
+    /** Machines a player would have built: does the bot use them instead of its own? */
+    private void ownTest() {
+        try {
+            int y = 200;
+            if (ticks == 100) {
+                for (int x = -12; x <= 14; x++) for (int z = -8; z <= 8; z++) put(x, y, z, "minecraft:stone");
+                put(-6, y + 1, 0, "create:depot"); put(-6, y + 3, 0, "create:mechanical_press[facing=north]"); put(-6, y + 3, -1, "create:creative_motor[facing=south]");
+                put(0, y + 1, 0, "create:basin"); put(0, y + 3, 0, "create:mechanical_press[facing=north]"); put(0, y + 3, -1, "create:creative_motor[facing=south]");
+                put(6, y + 1, 0, "create:blaze_burner[blaze=smouldering]"); put(6, y + 2, 0, "create:basin"); put(6, y + 4, 0, "create:mechanical_mixer"); put(7, y + 4, 0, "create:cogwheel[axis=y]"); put(7, y + 3, 0, "create:creative_motor[facing=up]");
+                for (int[] q : new int[][] {{-6, y + 3, -1}, {0, y + 3, -1}, {7, y + 3, 0}}) { var e = me.level().getBlockEntity(new net.minecraft.core.BlockPos(q[0], q[1], q[2])); var f = e.getClass().getDeclaredField("generatedSpeed"); f.setAccessible(true); Object v = f.get(e); v.getClass().getMethod("setValue", int.class).invoke(v, 64); }
+                me.player().teleportTo(3.5, y + 1, 5.5); me.level().setDayTime(1000);
+                for (String i : "iron_ingot 64,andesite 32,iron_nugget 32,copper_ingot 32,charcoal 16,cobblestone 32,cooked_beef 16,sand 64".split(",")) { String[] w = i.split(" "); me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("minecraft:" + w[0])), Integer.parseInt(w[1]))); }
+                me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("create:zinc_ingot")), 32));
+            }
+            if (ticks == 160) { brain.setHome(); brain.order(Orders.fromChat("idle 1")); }
+            if (ticks == 220) for (String i : List.of("MIX_HOT_1", "PACK_1", "MIX_1", "PRESS_1")) brain.push(new Work.MakeModule(brain, brain.stations.modules.get(i), null, null, null, 0), "test");
+            if (ticks % 200 == 0 && ticks > 220) { String l = brain.status() + " | " + brain.stations.toJson(); if (!l.equals(was)) LOG.info("[bench] own: {}", was = l); }
+        } catch (Exception e) { LOG.error("[bench] own", e); }
+    }
     private void tick() {
         if (arena != null) { arenaTick(); return; }
         long t0 = System.nanoTime();
@@ -132,7 +153,8 @@ public final class Bench {
         else if (++frozen % 100 == 0) { LOG.warn("[bench] FROZEN: the player has not been ticked for {} ticks at {}, putting it back", frozen, me.player().blockPosition()); me.player().put(me.level(), me.player().position(), me.player().getYRot()); }
         brain.perceive(102, 70, 128);
         brain.listen(null);
-        if (ticks == 100) { LOG.info("plan: {}", start()); }
+        if (ticks == 100 && !Boolean.getBoolean("own")) { LOG.info("plan: {}", start()); }
+        if (Boolean.getBoolean("own")) ownTest();
         if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
         copyTest();
         if (brain.run != Brain.Run.RUNNING) { out.clear(); body.release(); }
