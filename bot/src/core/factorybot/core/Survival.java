@@ -1053,18 +1053,20 @@ public final class Survival {
         // top up first when there is time for it
         if (d > 9 && a.food() < 18 && a.health() < a.maxHealth() - 5 && b.hands.hasFood(false)) { b.hands.eat(out, false); return true; }
         // an empty burner in the bag and a blaze within reach: one tap and it is in there, quicker than any fight
-        if (t.type.equals("minecraft:blaze") && b.bag.count("create:empty_blaze_burner") > 0 && t.dist(a.x(), a.eyeY(), a.z()) < 3.8 && b.tick - tapSince < 100) {
+        if (t.type.equals("minecraft:blaze") && burnerSlot() >= 0 && t.dist(a.x(), a.eyeY(), a.z()) < 3.6 && b.tick - tapSince < 40) {
             doing = "catching a blaze";
             out.lookAt(a, t.x + t.vx, t.y + t.height * 0.5, t.z + t.vz); out.urgent = true;
-            if (!b.bag.hold(i -> i.id.equals("create:empty_blaze_burner"), i -> 0)) return true;
+            if (!b.bag.holdSlot(burnerSlot())) return true;
             Avatar.Cross q = a.cross();
             if (q != null && !q.block() && q.entity() == t.id && b.tick > tapAt) { out.useTap = true; tapAt = b.tick + 6; }
             return true;
         }
-        if (t.dist(a.x(), a.eyeY(), a.z()) >= 3.8 || b.tick - tapSince > 400) tapSince = b.tick;
+        if (t.dist(a.x(), a.eyeY(), a.z()) >= 3.6 || b.tick - tapSince > 160) tapSince = b.tick;
         return strike(out, t, d);
     }
     private long tapAt, tapSince;
+    /** Ready to hand only: nobody rummages in the bag in the middle of a fight. */
+    private int burnerSlot() { for (int k = 0; k < 9; k++) if (b.me.bag().get(k).id.equals("create:empty_blaze_burner")) return k; return -1; }
 
     /** That way, or a little to the side of it when there is a wall or an edge. */
     private double[] side(double dx, double dz) {

@@ -16,6 +16,7 @@ public final class Catch extends Task {
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
     public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
     public void pause() { there = false; fresh = null; }
+    private int ready() { for (int k = 0; k < 9; k++) if (b.me.bag().get(k).id.equals(EMPTY)) return k; return -1; }
     private Nav.Style eyes() { Nav.Style s = Tasks.travel(b).dig(false).place(false); s.curious = true; return s; }
     private boolean blind; private Fresh fresh; private Goal.Column prey; private final Map<Integer, Integer> chased = new HashMap<>();
     /** Any floor of the fortress away from where I have been, the closest on foot. */
@@ -38,12 +39,15 @@ public final class Catch extends Task {
         if (b.bag.count(EMPTY) == 0) return got > 0 ? done("caught " + got + " blazes") : fail("I have no empty blaze burner");
         if (tries > 6) return fail("I cannot get to a blaze spawner");
         Avatar a = b.me;
+        // the burner within reach before any blaze is
+        if (b.threats.nearest() > 9 && b.me.menu() == null && ready() < 0) { if (b.tick % 3 == 0) b.nav.stop(); b.bag.hold(i -> i.id.equals(EMPTY), i -> 0); return R.RUN; }
         // every spot I walk over counts as seen, not only where I stopped
         if (b.tick % 5 == 0 && a.onGround()) { boolean n = true; for (int i = seen.size() - 1; i >= 0 && n; i--) { double[] q = seen.get(i); if (Math.hypot(q[0] - a.x(), q[2] - a.z()) < 3 && Math.abs(q[1] - a.y()) < 3) n = false; } if (n) { seen.add(new double[] {a.x(), a.y(), a.z()}); if (seen.size() > 900) seen.remove(0); } }
         // one floating right in front of us
         for (Sighting s : b.vision.sightings.values()) {
             if (s.item || !Names.path(s.type).equals("blaze") || s.dist(a.x(), a.eyeY(), a.z()) > 3.4 || b.tick - s.seenTick > 10) continue;
-            if (!b.bag.hold(i -> i.id.equals(EMPTY), i -> 0)) return R.RUN;
+            if (ready() < 0) continue;
+            if (!b.bag.holdSlot(ready())) return R.RUN;
             out.lookAt(a, s.x, s.y + 0.9, s.z); out.urgent = true;
             Avatar.Cross c = a.cross();
             if (c != null && !c.block() && c.entity() == s.id && b.tick > next) { out.useTap = true; next = b.tick + 8; }
@@ -55,7 +59,7 @@ public final class Catch extends Task {
             for (Sighting s : b.vision.sightings.values()) if (!s.item && !s.heard && Names.path(s.type).equals("blaze") && b.tick - s.seenTick < 40 && chased.getOrDefault(s.id, 0) < 300 && Math.abs(s.y - a.y()) < 6 && s.dist(a.x(), a.y(), a.z()) < qd) { qd = s.dist(a.x(), a.y(), a.z()); q = s; }
             if (q != null) {
                 chased.merge(q.id, 1, Integer::sum); b.threats.ignore("blaze", 40, 9);
-                b.bag.hold(i -> i.id.equals(EMPTY), i -> 0);
+                if (ready() >= 0) b.bag.holdSlot(ready());
                 if (prey == null || Math.hypot(prey.gx() - q.x, prey.gz() - q.z) > 2.5) prey = new Goal.Column(P.floor(q.x), P.floor(q.z), 2);
                 Nav.State s = Tasks.walk(b, out, prey, Tasks.travel(b).dig(false));
                 if (s == Nav.State.FAILED) { chased.put(q.id, 999); b.nav.stop(); }
