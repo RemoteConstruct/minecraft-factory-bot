@@ -149,8 +149,9 @@ public final class Brain {
         mine = new ArrayList<>(crumbs); mineDim = me.dimension();
     }
     private final List<Long> route = new ArrayList<>(); private String routeDim = "";
+    List<Long> route() { return routeDim.equals(dim) ? new ArrayList<>(route) : new ArrayList<>(); }
     /** The way I came since I left home or stepped out of the portal, without the detours: whoever goes back for my things takes it again. */
-    private void route() {
+    private void mark() {
         if (!routeDim.equals(dim)) { route.clear(); routeDim = dim; }
         if (!me.onGround() && !me.inWater()) return;
         if (home != null && home.dim.equals(dim) && me.openSky() && Math.hypot(P.x(home.pos) - me.x(), P.z(home.pos) - me.z()) < 16) route.clear();
@@ -702,6 +703,7 @@ public final class Brain {
                         if (o.has("chests")) chests.fromJson(o.getAsJsonObject("chests"));
                         if (o.has("barrel_room")) try { room = Barrels.fromJson(o.getAsJsonObject("barrel_room")); } catch (RuntimeException e) { log("saved barrel room was not readable: " + e); }
                         if (o.has("plan")) try { plan.fromJson(o.getAsJsonObject("plan")); } catch (RuntimeException e) { log("saved plan was not readable: " + e); }
+                        if (o.has("route") && route.isEmpty()) { JsonObject q = o.getAsJsonObject("route"); routeDim = q.get("dimension").getAsString(); for (JsonElement r : q.getAsJsonArray("at")) route.add(r.getAsLong()); }
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
                         if (o.has("mine")) { JsonObject q = o.getAsJsonObject("mine"); mineDim = q.get("dimension").getAsString(); mine = new ArrayList<>(); for (JsonElement e : q.getAsJsonArray("way")) mine.add(e.getAsLong()); if (mine.size() < 2) mine = null; }
@@ -752,6 +754,7 @@ public final class Brain {
         if (job != null) o.add("build", job.toJson());
         o.add("stations", stations.toJson());
         o.add("plan", plan.toJson());
+        if (route.size() > 5 && route.size() < 800) { JsonObject q = new JsonObject(); q.addProperty("dimension", routeDim); JsonArray r = new JsonArray(); route.forEach(r::add); q.add("at", r); o.add("route", q); }
         if (!portals.isEmpty()) { JsonObject q = new JsonObject(); portals.forEach(q::addProperty); o.add("portals", q); }
         if (oldGear != null) o.add("old_gear", oldGear);
         if (mine != null) { JsonObject q = new JsonObject(); q.addProperty("dimension", mineDim); JsonArray w = new JsonArray(); for (long p : mine) w.add(p); q.add("way", w); o.add("mine", q); }
@@ -1158,7 +1161,7 @@ public final class Brain {
         if (tick % 40 == 0 && !me.dead()) { lastCarried = carried(); valuables = false; for (ItemView i : me.bag()) if (!i.empty() && i.maxDamage > 0 && i.id.matches(".*(iron|diamond|netherite)_.*")) valuables = true; }
         if (tick % 10 == 0 && me.onGround() && me.hasSky() && me.openSky() && !inPit()) skyPos = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z()));
         if (tick % 4 == 0) crumb();
-        if (tick % 4 == 0) route();
+        if (tick % 4 == 0) mark();
         if (tick % 40 == 0) borders();
         if (tick % 20 == 0) herds();
         if (tick % 60 == 0) caves();

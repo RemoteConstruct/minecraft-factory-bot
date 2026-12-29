@@ -136,6 +136,8 @@ public final class PlanRun extends Task {
             // what I have of it so far lies in a chest, and what I meet on the way I pick up
             b.event("note", step.title + " takes too long for what it is worth, on with the plan. " + why);
             later.put(id, b.tick + 30000L); step = null; b.save();
+            // three goes are enough for something that is only nice to have
+            if (n >= 3) skip(id);
             return R.RUN;
         }
         b.event("plan_trouble", step.title + ", try " + n + ": " + why);

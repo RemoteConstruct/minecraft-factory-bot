@@ -1347,6 +1347,14 @@ public final class Tasks {
             if (Radiation.hot(b.mem.cells.info(c).id) && Radiation.worn(b) < 4) return fail("I need the whole radiation suit on for " + b.mem.cells.info(c).id);
             if (!b.bag.canHarvest(c) && (makeTool(c, b.mem.cells.info(c).tool) || fetchForTool(c, b.mem.cells.info(c).tool))) return R.RUN;
             if (!b.bag.canHarvest(c) && side && !main.test(b.mem.cells.info(c))) { b.avoid.put(p, b.tick + 24000); return R.RUN; }
+            // the pickaxe is there and good enough: something was just being moved about in the bag
+            if (!b.bag.canHarvest(c) && can(b.mem.cells.info(c)) && fumble++ < 40) { b.rest(out); return R.RUN; }
+            // earth by the stack: a shovel is one stone and two sticks and four times as fast as the hand
+            if (b.mem.cells.info(c).tool.equals("shovel") && !shovelled && n - got() >= 20 && b.recipes != null && b.bag.count(i -> i.kind.equals("shovel") && !i.spent()) == 0) {
+                shovelled = true;
+                for (String q : List.of("minecraft:iron_shovel", "minecraft:stone_shovel")) if (b.chests.total(q, b.me.dimension()) > 0 && b.home != null && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 40) { b.push(new Withdraw(b, q, 1, null).within(120), "a shovel for that"); return R.RUN; }
+                if (makeTool(0, "shovel")) return R.RUN;
+            }
             if (!b.bag.canHarvest(c)) return fail("I need a better " + (b.mem.cells.info(c).tool.isEmpty() ? "tool" : b.mem.cells.info(c).tool) + " for " + b.mem.cells.info(c).id);
             if (want.tree && b.cfg.fellWholeTree && !tree.contains(p)) { b.scaffold.clear(); startTree(p); }
             mining = p;
@@ -1580,6 +1588,7 @@ public final class Tasks {
             return g;
         }
         private final Map<String, Boolean> cans = new HashMap<>();
+        private int fumble; private boolean shovelled;
         private boolean can(Cells.Info i) {
             if (tickCan != b.tick / 200) { tickCan = b.tick / 200; cans.clear(); }
             return cans.computeIfAbsent(i.id, k -> { if (Radiation.hot(i.id) && Radiation.worn(b) < 4) return false; if (!i.needsTool) return true; for (String t : new String[] {"diamond", "iron", "stone", "wooden"}) if (b.bag.count("minecraft:" + t + "_pickaxe") > 0) return Names.tier(i.id) <= List.of("wooden", "stone", "iron", "diamond").indexOf(t); return false; });

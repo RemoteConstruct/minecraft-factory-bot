@@ -183,7 +183,7 @@ public final class Gate {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean near, covered;
+        private boolean near, covered, retraced;
         boolean bare;
         Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
@@ -209,6 +209,15 @@ public final class Gate {
                 }
                 b.nav.stop();
                 return done("arrived in " + to);
+            }
+            // the way I came is open, whatever the search makes of it: back along it to where I stepped out
+            if (tries >= 1 && !retraced && to.equals("minecraft:overworld") && b.me.onGround() && b.me.menu() == null) {
+                List<Long> r = b.route(); Long g = b.portals.get(b.me.dimension());
+                if (r.size() > 5 && g != null && P.dist(r.get(0), P.x(g), P.y(g), P.z(g)) < 14 && P.dist(g, b.me.x(), b.me.y(), b.me.z()) > 10) {
+                    retraced = true; tries = 0; gate = Long.MIN_VALUE; near = false; b.nav.stop(); b.nav.hopeless = 0;
+                    Collections.reverse(r); b.log("travel: back the way I came, " + r.size() + " marks");
+                    b.grant(9000); b.push(new Tasks.WayBack(b, r).within(600), "back the way I came"); return R.RUN;
+                }
             }
             if (tries > 4) return fail("I cannot get through the portal");
             if (!bare && to.equals("minecraft:the_nether") && b.plan.on && b.plan.finished.contains("armor") && b.me.armor() < 10) return fail("not into the Nether without armour, iron first");
