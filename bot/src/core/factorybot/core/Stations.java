@@ -30,6 +30,10 @@ public final class Stations implements Resolver.Ready {
         public int tankMax = 8000;
         /** Fills up by itself as long as somebody stays near; there is nothing to set. */
         public boolean slow;
+        /** Nobody waits beside it for one piece: what lies there is fetched, the rest is found elsewhere. */
+        public boolean harvest;
+        /** Things a visit there saves me from digging for, and what it makes on the side that nobody needs by the thousand. */
+        public List<String> saves = List.of(), waste = List.of();
         /** The block at the fluid input, when the file names it. */
         public String tankBlock = "";
         public final Map<String, Integer> testFluid = new LinkedHashMap<>();
@@ -110,6 +114,7 @@ public final class Stations implements Resolver.Ready {
                 if (m.tank != null) m.tankBlock = str(o.getAsJsonObject("fluid_input"), "block", "");
                 if (m.tank != null && o.getAsJsonObject("fluid_input").has("mb_max")) m.tankMax = o.getAsJsonObject("fluid_input").get("mb_max").getAsInt();
                 m.slow = o.has("slow") && o.get("slow").getAsBoolean();
+                m.harvest = o.has("harvest_only") && o.get("harvest_only").getAsBoolean(); m.saves = strings(o.get("instead_of")); m.waste = strings(o.get("waste"));
                 if (!m.makes.isEmpty() && m.select == null && !m.slow) throw new IllegalArgumentException("makes things but has no place to choose them");
                 if (m.input.isEmpty() && m.makes.isEmpty() || m.output.isEmpty()) throw new IllegalArgumentException("needs an input and an output");
                 in.put(id, m);
@@ -139,7 +144,12 @@ public final class Stations implements Resolver.Ready {
         return r; // a heated one also does cold work, but needs no fuel then
     }
     /** The generator that can make this. */
-    public Built maker(String item) { for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.makes.contains(item)) return b; } return null; }
+    /** A farm that has had time to make something that saves the digging for this, in reach for what it holds. */
+    public Built ripe(String item, double x, double z, long now) {
+        for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.saves.contains(item) && now - b.reaped > 4000 + 40 * Math.hypot(b.x - x, b.z - z)) return b; }
+        return null;
+    }
+    public Built maker(String item) { for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && !m.harvest && m.makes.contains(item)) return b; } return null; }
     /** Seen that the chest of a machine is gone: the machine is gone. */
     public void lost(String d, int x, int y, int z) {
         built.removeIf(b -> { Module m = modules.get(b.id); if (m == null || !b.dim.equals(d)) return false;

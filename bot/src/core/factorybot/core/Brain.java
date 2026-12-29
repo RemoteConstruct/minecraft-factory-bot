@@ -1638,7 +1638,7 @@ public final class Brain {
         Set<String> makes = new HashSet<>();
         for (Stations.Module m : stations.modules.values()) for (String s : m.makes) if (!m.slow && own.getOrDefault(s, 0) > 0 && stations.maker(s) != null) makes.add(s);
         Set<String> slow = new HashSet<>();
-        for (Stations.Module m : stations.modules.values()) if (m.slow) for (String s : m.makes) if (stations.maker(s) != null) slow.add(s);
+        for (Stations.Module m : stations.modules.values()) if (m.slow && !m.harvest) for (String s : m.makes) if (stations.maker(s) != null) slow.add(s);
         w.slow = slow;
         w.makes = makes;
         w.benches = cfg.useBenches && benchFails < 2;

@@ -337,6 +337,8 @@ public final class Work {
             if (n > 16 && !y.recipe.equals("generator") && b.stations.maker(y.out) != null && b.owned(true).getOrDefault(y.out, 0) == 0 && want.size() + n > 17) { b.push(new Get(b, Map.of(y.out, 1), true), "one to set the generator with"); return; }
             switch (y.kind) {
                 case GATHER -> {
+                    Stations.Built farm = b.stations.ripe(y.out, b.me.x(), b.me.z(), b.tick);
+                    if (farm != null && Math.hypot(farm.x - b.me.x(), farm.z - b.me.z()) < 200) { farm.reaped = b.tick; b.push(new Reap(b, farm).within(500), "the farm may have it already " + why); return; }
                     if (!a.pick.isEmpty() && b.bag.count(i -> y.in.get(0).any().contains(i.id) && i.left() > 5) == 0 && bring(b, Map.of(a.pick.get(0), 1), "a tool " + why)) return;
                     if (y.out.equals("minecraft:obsidian") && b.nearestKnown("minecraft:obsidian") > 60) { if (Cast.rim(b, 90) != null || Cast.rim(b, 340) != null) { b.push(new Cast(b, Math.min(a.runs, 14)), why); return; } }
                     if (b.plan.on && y.out.equals("minecraft:raw_iron") && n < 24) n = Math.max(n, b.plan.finished.contains("iron") ? 24 : 12); // shield, pickaxe, sword and bucket in one trip
@@ -2563,7 +2565,10 @@ public final class Work {
                 }), "harvest"); }
                 return R.RUN;
             }
-            if (phase == 2) { phase = 3; if (!got.isEmpty()) b.event("harvest", s.id + " gave " + text(got)); if (b.bag.free() < 14) { b.push(new Stow(b), "the harvest"); return R.RUN; } }
+            if (phase == 2) { phase = 3; if (!got.isEmpty()) b.event("harvest", s.id + " gave " + text(got));
+                Set<String> rid = new HashSet<>(); for (String w : m.waste) if (got.containsKey(w) && b.chests.total(w, b.me.dimension()) >= 128 && !b.wanted(w)) rid.add(w);
+                if (!rid.isEmpty()) { b.push(new Tasks.Toss(b).only(rid).within(120), "more than anybody needs"); return R.RUN; } }
+            if (phase == 3) { phase = 4; if (b.bag.free() < 14) { b.push(new Stow(b), "the harvest"); return R.RUN; } }
             return done(s.id + (got.isEmpty() ? " had nothing yet" : " gave " + text(got)));
         }
     }
