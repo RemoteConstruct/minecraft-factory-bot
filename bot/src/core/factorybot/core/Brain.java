@@ -1658,7 +1658,9 @@ public final class Brain {
     /** A sword or an axe that still holds. */
     boolean armed() { return bag.count(i -> (i.kind.equals("sword") || i.kind.equals("axe")) && i.left() > 1) > 0; }
     /** Working through the night is for those who can defend themselves. */
-    boolean nightWork() { return cfg.night.equals("work") && armed() && me.health() > 8; }
+    /** Out in the open at night only in armour. 32 of 51 deaths up there came at night, most of them with next to nothing on, on the way to a furnace or a chest. Under ground the night is as good as the day. */
+    boolean nightWork() { return cfg.night.equals("work") && armed() && me.health() > 8 && (me.armor() >= BARE || !me.openSky()); }
+    static final int BARE = Integer.getInteger("BARE", 8);
     /** Not ready for anything below the surface yet: no weapon, or nothing better than a wooden pickaxe. */
     boolean green() { return !armed() || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 1) == 0; }
     /** Down in a hole or a ravine, by the lie of the land around it. */

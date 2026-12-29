@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Hundreds of fights in the real game, the same ones for every version of the bot. */
 final class Arena {
-    static String[] FOES = System.getProperty("foes") != null ? System.getProperty("foes").split(",") : new String[] {"zombie", "zombie zombie", "zombie zombie zombie", "skeleton", "skeleton zombie", "skeleton skeleton", "creeper", "creeper zombie", "spider"};
+    static String[] FOES = System.getProperty("foes") != null ? System.getProperty("foes").replace("+", " ").split(",") : new String[] {"zombie", "zombie zombie", "zombie zombie zombie", "skeleton", "skeleton zombie", "skeleton skeleton", "creeper", "creeper zombie", "spider"};
     static final String[] GEAR = System.getProperty("foes") != null ? new String[] {"stone", "helmet+shield", "iron"} : new String[] {"stone", "helmet+shield"};
     static final double[] HP = System.getProperty("foes") != null ? new double[] {20} : new double[] {20, 9};
     final int reps = Integer.getInteger("arena", 2);
