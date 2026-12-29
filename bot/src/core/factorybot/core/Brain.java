@@ -419,7 +419,7 @@ public final class Brain {
     long noField = -1, noFish = -1;
     public String farmDim = "";
     /** The bed that is set as the place to wake up. */
-    long bedAt = Long.MIN_VALUE;
+    long bedAt = Long.MIN_VALUE, bedAtRoom;
     public final Worth worths = new Worth(this);
     /** What I carry and what lies in the chests at home: things that cost no journey. */
     Map<String, Integer> atHand() {
@@ -486,6 +486,8 @@ public final class Brain {
         return bedHere() && home != null && home.dim().equals(me.dimension()) && P.dist(bedAt, me.x(), me.y(), me.z()) < 110;
     }
     /** A bed counts only where I live now. The one at the old place wakes me up at the other end of the map. */
+    /** For trying things out. */
+    public void bedIs(long p) { bedAt = p; bedStale = false; }
     boolean bedHere() { return bedAt != Long.MIN_VALUE && (home == null || far(bedAt, home.pos()) < 48); }
     /** Starting afresh: the one time a long drop is what we want. */
     boolean leap;

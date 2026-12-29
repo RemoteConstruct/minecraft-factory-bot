@@ -84,7 +84,7 @@ final class Sim implements WorldEye, Avatar {
         TORCH = reg("minecraft:torch", Cells.LIGHT, 0, 0, "", false);
         BED = reg("minecraft:red_bed[part=foot]", Cells.PARTIAL | Cells.BED | Cells.INTERACT, 0.5625, 0.2, "", false);
         WHEAT = reg("minecraft:wheat[age=7]", Cells.CROP | Cells.RIPE, 0, 0, "", false);
-        ids.put("minecraft:white_bed", BED);
+        ids.put("minecraft:white_bed", BED); ids.put("minecraft:oak_door", DOOR);
         FARMLAND = reg("minecraft:farmland", Cells.PARTIAL, 0.9375, 0.6, "shovel", false);
         SCTABLE = reg("create:schematic_table", Cells.PARTIAL | Cells.INTERACT | Cells.MACHINE, 1, 1, "", false);
         CANNON = reg("create:schematicannon", Cells.PARTIAL | Cells.INTERACT | Cells.MACHINE, 1, 1, "pickaxe", true);
@@ -219,7 +219,7 @@ final class Sim implements WorldEye, Avatar {
             case "sweet_berries" -> { i.nutrition = 2; }
             case "torch" -> { i.kind = "torch"; i.isBlock = true; }
             case "cobblestone", "dirt", "oak_planks" -> { i.building = true; i.isBlock = true; }
-            case "gravel" -> i.isBlock = true;
+            case "gravel", "oak_door" -> i.isBlock = true;
             case "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
             default -> { String p = Names.path(id); for (String k : new String[] {"pickaxe", "axe", "shovel", "sword", "hoe"}) if (p.endsWith("_" + k)) { i.kind = k; i.max = 1; i.maxDamage = p.startsWith("diamond") ? 1500 : p.startsWith("iron") ? 250 : p.startsWith("stone") ? 130 : 60; i.attack = k.equals("sword") ? 6 : 3; i.attackSpeed = 1.4; break; } if (p.matches(".*_(helmet|chestplate|leggings|boots)")) { i.max = 1; i.maxDamage = 200; } if (p.startsWith("cooked_")) { i.nutrition = 7; i.saturation = 10; } if (p.endsWith("_ore") || p.endsWith("_planks") || p.endsWith("_log") || p.endsWith("_bed") || p.contains("andesite") && !p.contains("alloy")) i.isBlock = true; }
         }
@@ -580,7 +580,7 @@ final class Sim implements WorldEye, Avatar {
                 int b = id.equals("minecraft:composter") ? composter(0) : id.equals("minecraft:wheat_seeds") ? reg("minecraft:wheat[age=0]", Cells.CROP, 0, 0, "", false) : id.equals("minecraft:oak_log") ? LOG : id.matches("minecraft:stripped_oak_(log|wood)") ? STRIPPED : id.equals("minecraft:oak_sapling") ? SAPLING : block(id.equals("minecraft:chest") ? "minecraft:chest[facing=north,type=single]" : id);
                 boolean solid = cells.info(b).height > 0;
                 boolean hitsMe = solid && bx < x + 0.3 && bx + 1 > x - 0.3 && bz < z + 0.3 && bz + 1 > z - 0.3 && by < y + 1.8 && by + 1 > y + 1e-6;
-                if (at.is(Cells.REPLACEABLE) && !hitsMe) { if (guarded != null && guarded.test(bx, bz)) undo.put(P.pack(bx, by, bz), get(bx, by, bz)); set(bx, by, bz, b); placed++; inv[sel] = with(inv[sel], inv[sel].count - 1); }
+                if (at.is(Cells.REPLACEABLE) && !hitsMe) { if (guarded != null && guarded.test(bx, bz)) undo.put(P.pack(bx, by, bz), get(bx, by, bz)); set(bx, by, bz, b); if (b == DOOR) set(bx, by + 1, bz, b); placed++; inv[sel] = with(inv[sel], inv[sel].count - 1); }
             }
         }
     }

@@ -500,6 +500,18 @@ public final class Nav {
                 return;
             }
         }
+        // a door I opened is shut again behind me: whoever follows stays outside
+        if (ajar != Long.MIN_VALUE) {
+            int x = P.x(ajar), y = P.y(ajar), z = P.z(ajar); double off = Math.hypot(x + 0.5 - a.x(), z + 0.5 - a.z());
+            boolean ahead = false; for (int i = at; i < path.size() && i < at + 6; i++) ahead |= path.get(i).x == x && path.get(i).z == z;
+            if (b.tick - ajarAt > 200 || off > 4 || !"true".equals(b.mem.info(x, y, z).prop("open")) && b.tick - ajarAt > 20) ajar = Long.MIN_VALUE;
+            else if (!ahead && off > 0.95 && b.tick - ajarAt > 12 && !b.threats.busy() && !style.flee) {
+                if (++shutting > 40) { ajar = Long.MIN_VALUE; shutting = 0; }
+                else if (b.hands.click(out, x, y, z)) { ajar = Long.MIN_VALUE; shutting = 0; }
+                out.urgent = true;
+                return;
+            }
+        }
         // 2. a closed door
         for (int i = at; i < Math.min(path.size(), at + 2); i++) {
             PathSearch.Step t = path.get(i);
@@ -509,7 +521,7 @@ public final class Nav {
                     out.lookAt(a, t.x + 0.5, t.y + h + 0.5, t.z + 0.5);
                     out.precise = true;
                     Avatar.Cross c = a.cross();
-                    if (c != null && c.block() && b.mem.info(c.x(), c.y(), c.z()).is(Cells.DOOR) && b.tick > useCooldown) { out.useTap = true; useCooldown = b.tick + 12; }
+                    if (c != null && c.block() && b.mem.info(c.x(), c.y(), c.z()).is(Cells.DOOR) && b.tick > useCooldown) { out.useTap = true; useCooldown = b.tick + 12; ajar = P.pack(t.x, t.y, t.z); ajarAt = b.tick; }
                     b.attend(t.x + 0.5, t.y + h + 0.5, t.z + 0.5);
                     return;
                 }
@@ -675,6 +687,7 @@ public final class Nav {
     }
 
     private int hopY = -9999;
+    private long ajar = Long.MIN_VALUE, ajarAt; private int shutting;
     private boolean breathe;
     /**
      * Swimming as a person does it: under with the head, run, and then flat through the water at twice the speed of bobbing up and down.

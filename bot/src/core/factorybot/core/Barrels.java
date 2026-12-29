@@ -14,6 +14,8 @@ public final class Barrels {
     public int walls;
     /** The storage terminal hangs over the door. */
     public boolean screen;
+    /** Shut all round, with a door, and my bed stands in it. */
+    public boolean bed;
 
     /** The cells of a wall from below, left to right as seen from the middle. The south wall leaves out the doorway, the gap above it (for the storage terminal) and the hand-out barrel. */
     List<int[]> wall(int w) {
@@ -47,8 +49,8 @@ public final class Barrels {
         return P.str(p);
     }
 
-    JsonObject toJson() { JsonObject o = new JsonObject(); o.addProperty("dimension", dim); o.addProperty("x", x); o.addProperty("y", y); o.addProperty("z", z); o.addProperty("walls", walls); o.addProperty("screen", screen); return o; }
-    static Barrels fromJson(JsonObject o) { Barrels r = new Barrels(); r.dim = o.get("dimension").getAsString(); r.x = o.get("x").getAsInt(); r.y = o.get("y").getAsInt(); r.z = o.get("z").getAsInt(); r.walls = o.get("walls").getAsInt(); r.screen = o.has("screen") && o.get("screen").getAsBoolean(); return r; }
+    JsonObject toJson() { JsonObject o = new JsonObject(); o.addProperty("dimension", dim); o.addProperty("x", x); o.addProperty("y", y); o.addProperty("z", z); o.addProperty("walls", walls); o.addProperty("screen", screen); o.addProperty("bed", bed); return o; }
+    static Barrels fromJson(JsonObject o) { Barrels r = new Barrels(); r.dim = o.get("dimension").getAsString(); r.x = o.get("x").getAsInt(); r.y = o.get("y").getAsInt(); r.z = o.get("z").getAsInt(); r.walls = o.get("walls").getAsInt(); r.screen = o.has("screen") && o.get("screen").getAsBoolean(); r.bed = o.has("bed") && o.get("bed").getAsBoolean(); return r; }
 
     // ---------------------------------------------------------------- names
 
@@ -251,6 +253,7 @@ public final class Barrels {
         private boolean block(int[] c) {
             if (!b.mem.known(c[0], c[1], c[2]) || b.scaffold.contains(P.pack(c[0], c[1], c[2]))) return false;
             Cells.Info i = b.mem.info(c[0], c[1], c[2]);
+            if (b.room != null && b.room.bed && Flatten.lamp(i)) return false; // the light in there is mine
             return !barrel(i.id) && (i.height > 0 || Flatten.lamp(i) || i.is(Cells.LEAVES)) && Flatten.mayGo(i);
         }
     }
@@ -335,6 +338,120 @@ public final class Barrels {
                 b.chests.record(b.me.dimension(), r.pos, r.block, b.me.menu() != null ? b.me.menu() : v);
                 return R.DONE;
             }), "moving in");
+            return R.RUN;
+        }
+    }
+
+    /**
+     * The room closed and my bed in it. Where I wake up after dying I have nothing on me: with walls round it and a door that is shut,
+     * nobody waits beside it. Walls that no barrels stand in yet get plain stone for now, the barrels take its place later.
+     */
+    public static final class Bedroom extends Task {
+        private int tries, looks, clicks; private String err = "";
+        private long wait; private boolean carry;
+        private final Map<Long, Integer> tried = new HashMap<>();
+        public Bedroom(Brain b) { super(b, "bedroom"); note = "my bed goes behind the barrels"; }
+        public void childDone(Task c, boolean good) { if (!good) { tries++; err = c.note; } }
+        private boolean solid(int x, int y, int z) { Cells.Info i = b.mem.info(x, y, z); return i.height >= 0.9 && !i.is(Cells.DOOR); }
+        /** Where somebody could still walk in, from below. The doorway is not one of them. */
+        static List<int[]> gaps(Brain b, Barrels s) {
+            List<int[]> l = new ArrayList<>();
+            for (int h = 0; h < 3; h++) for (int w = 0; w < WALLS; w++) for (int k = -2; k <= 2; k++) {
+                if (w == 3 && k == 0) continue;
+                int[] c = s.cell(w, k, h);
+                Cells.Info i = b.mem.info(c[0], c[1], c[2]);
+                if (b.mem.known(c[0], c[1], c[2]) && i.height >= 0.9) continue;
+                // over the wheat no stone: one step further in then
+                if (b.care().inTheWay(c[0], c[1], c[2]) > 0) {
+                    int[] q = {c[0] - Integer.signum(c[0] - s.x) * (Math.abs(c[0] - s.x) == 3 ? 1 : 0), c[1], c[2] - Integer.signum(c[2] - s.z) * (Math.abs(c[2] - s.z) == 3 ? 1 : 0)};
+                    if (h > 1 || b.mem.info(q[0], q[1], q[2]).height >= 0.9) continue;
+                    c = q;
+                }
+                l.add(c);
+            }
+            return l;
+        }
+        private static String door(Brain b) {
+            for (int k = 0; k < 36; k++) { ItemView i = b.me.bag().get(k); if (!i.empty() && i.id.endsWith("_door") && !i.id.contains("iron") && !i.id.contains("trap")) return i.id; }
+            Map<String, Integer> own = b.owned(true); String best = "minecraft:oak_door"; int most = 0;
+            for (var e : own.entrySet()) { String q = e.getKey(); boolean log = Names.isLog(q); if (!q.startsWith("minecraft:") || !log && !q.endsWith("_planks")) continue; int n = e.getValue() * (log ? 4 : 1); String d = q.replace("stripped_", "").replaceAll("_(log|wood|stem|hyphae|planks)$", "") + "_door"; if (n > most) { most = n; best = d; } }
+            return best;
+        }
+        /** The long side of the bed along the east wall: from two steps south of it, looking north. */
+        private int[] foot(Barrels s) { return new int[] {s.x + 2, s.y, s.z - 1}; }
+        private boolean at(double x, double z, Out out) {
+            double dx = x + 0.5 - b.me.x(), dz = z + 0.5 - b.me.z();
+            if (Math.hypot(dx, dz) < 0.3) { b.nav.stop(); return true; }
+            if (Math.hypot(dx, dz) < 1.2 && b.me.onGround()) { b.nav.stop(); out.move(b.me, dx, dz); out.sneak = true; return false; }
+            Nav.State q = Tasks.walk(b, out, new Goal.Near(P.floor(x), b.room.y, P.floor(z), 0), new Nav.Style());
+            if (q == Nav.State.FAILED) { b.nav.stop(); tries++; }
+            return false;
+        }
+        public R tick(Out out) {
+            Barrels s = b.room;
+            if (s == null || s.walls == 0 || !s.dim.equals(b.me.dimension())) return fail("there is no barrel room here");
+            if (tries > 9) return fail("the bedroom does not get on: " + err);
+            if (b.tick < wait) return R.RUN;
+            at(P.pack(s.x, s.y, s.z));
+            if (Math.hypot(s.x + 0.5 - b.me.x(), s.z + 0.5 - b.me.z()) > 9) { if (++looks > 9) return fail("no way to the barrel room"); b.push(new Tasks.Goto(b, s.x, s.y, s.z, 1), "to the barrel room"); return R.RUN; }
+            if (b.me.menu() != null) { b.me.closeMenu(); return R.RUN; }
+            // 1. the walls, the lowest first
+            List<int[]> open = gaps(b, s); open.removeIf(c -> tried.getOrDefault(P.pack(c[0], c[1], c[2]), 0) > 2);
+            if (!open.isEmpty()) {
+                note = "shutting the barrel room, " + open.size() + " holes";
+                if (b.bag.count("minecraft:cobblestone") < Math.min(open.size(), 8)) { if (++looks > 9) return fail("no stone for the walls"); int n = Math.min(64, open.size()); if (!Work.bring(b, Map.of("minecraft:cobblestone", n), "walls")) b.push(Work.obtain(b, "minecraft:cobblestone", n), "walls"); return R.RUN; }
+                int[] c = open.get(0); double cd = 1e9;
+                for (int[] q : open) { double d = P.dist(P.pack(q[0], q[1], q[2]), b.me.x(), b.me.y(), b.me.z()) + (q[1] - s.y) * 40; if (d < cd) { cd = d; c = q; } }
+                tried.merge(P.pack(c[0], c[1], c[2]), 1, Integer::sum);
+                b.push(new Tasks.Place(b, "minecraft:cobblestone", c[0], c[1], c[2], false).within(25), "a wall for now");
+                return R.RUN;
+            }
+            for (int[] c : gaps(b, s)) if (c[1] < s.y + 2) return fail("a hole at " + P.str(P.pack(c[0], c[1], c[2])) + " stays open: " + err);
+            // my own steps from the upper rows are not furniture
+            for (int h = 3; h >= 0; h--) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 3; dy++) {
+                if (dy > 1 && dx != 0) continue;
+                Cells.Info i = b.mem.info(s.x + dx, s.y + h, s.z + dy); long q = P.pack(s.x + dx, s.y + h, s.z + dy);
+                if (i.height > 0 && !i.is(Cells.DOOR) && Flatten.mayGo(i) && !(dy == 3 && h > 1) && tried.merge(-q, 1, Integer::sum) < 4) { b.push(new Tasks.Mine(b, s.x + dx, s.y + h, s.z + dy).within(20), "my step"); return R.RUN; }
+            }
+            // 2. the door, from the middle and looking south, so that it stands across the way
+            int dz = s.z + 3;
+            if (!b.mem.info(s.x, s.y, dz).is(Cells.DOOR)) {
+                String d = door(b);
+                if (b.bag.count(d) == 0) { if (++looks > 9) return fail("no door"); if (!Work.bring(b, Map.of(d, 1), "a door")) b.push(Work.obtain(b, d, 1), "a door"); return R.RUN; }
+                note = "a door for the barrel room";
+                if (!at(s.x, s.z, out)) return R.RUN;
+                if (tried.merge(1L, 1, Integer::sum) > 4) return fail("the door will not stand: " + err);
+                b.push(new Tasks.Place(b, d, s.x, s.y, dz, true).within(20), "a door");
+                return R.RUN;
+            }
+            // 3. light, or something hatches in here
+            if (b.bag.count("minecraft:torch") > 0 && b.mem.info(s.x - 2, s.y, s.z + 2).is(Cells.AIR) && tried.merge(2L, 1, Integer::sum) < 3) { b.push(new Tasks.Place(b, "minecraft:torch", s.x - 2, s.y, s.z + 2, true).within(20), "light in here"); return R.RUN; }
+            // 4. the bed
+            int[] f = foot(s);
+            if (!b.mem.info(f[0], f[1], f[2]).is(Cells.BED)) {
+                String have = Farm.HomeBed.item(b);
+                if (have.isEmpty()) {
+                    if (++looks > 9) return fail("I have no bed");
+                    for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.BED) && b.home != null && P.dist(e.getLongKey(), P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())) < 30 && !b.shut(e.getLongKey())) {
+                        long q = e.getLongKey();
+                        b.push(new Tasks.Collect(b, i -> i.endsWith("_bed"), 6, 8).at_(q), "my bed"); b.push(new Tasks.Mine(b, P.x(q), P.y(q), P.z(q)).within(40), "taking my bed along"); return R.RUN;
+                    }
+                    for (String q : b.chests.totals(b.me.dimension()).keySet()) if (q.endsWith("_bed")) { b.push(new Tasks.Withdraw(b, q, 1, null).within(120), "my bed"); return R.RUN; }
+                    b.push(Work.obtain(b, "minecraft:white_bed", 1).within(240), "a bed"); return R.RUN;
+                }
+                note = "my bed goes in here";
+                for (int k = 0; k < 2; k++) if (b.mem.info(f[0], f[1], f[2] - k).height > 0) { if (tried.merge(3L, 1, Integer::sum) > 4) return fail("no room for the bed"); b.push(new Tasks.Mine(b, f[0], f[1], f[2] - k).within(20), "room for the bed"); return R.RUN; }
+                if (!at(f[0], f[2] + 2, out)) return R.RUN;
+                if (tried.merge(4L, 1, Integer::sum) > 4) return fail("the bed will not stand: " + err);
+                b.push(new Tasks.Place(b, have, f[0], f[1], f[2], true).within(20), "my bed");
+                return R.RUN;
+            }
+            // 5. touched once, so that this is where I wake up
+            long q = P.pack(f[0], f[1], f[2]);
+            if (clicks > 0) { b.bedStale = false; b.bedAt = q; s.bed = true; b.save(); b.event("bed_set", "I wake up behind the barrels from now on, at " + P.str(q)); return done("my bed stands behind walls and a door"); }
+            if (!at(f[0], f[2] + 2, out)) return R.RUN;
+            if (b.hands.click(out, f[0], f[1], f[2])) { clicks++; wait = b.tick + 30; }
+            else if (++looks > 400) return fail("I cannot touch the bed");
             return R.RUN;
         }
     }
@@ -435,6 +552,8 @@ public final class Barrels {
             return new Build(b).within(700);
         }
         if (stands == WALLS && !b.room.screen && b.tick >= b.moveAt) { Map<String, Integer> own = b.owned(true); if (own.getOrDefault(TERMINAL, 0) > 0 && own.getOrDefault(CONNECTOR, 0) > 0) { b.moveAt = b.tick + 4000; return new Screen(b).within(200); } }
+        if (stands > 0 && b.room.bed && b.bedAt != Long.MIN_VALUE && b.mem.known(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)) && !b.mem.info(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)).is(Cells.BED)) b.room.bed = false;
+        if (stands > 0 && !b.room.bed && b.tick >= b.bedAtRoom && b.bedHere() && b.me.dayTime() < 9000) { b.bedAtRoom = b.tick + 12000; return new Bedroom(b).within(400); }
         if (stands > 0 && b.tick >= b.moveAt && b.room.free(b.chests) > 12 && MoveIn.loose(b, Set.of()) != null) { b.moveAt = b.tick + 4000; return new MoveIn(b).within(300); }
         return null;
     }
