@@ -1563,7 +1563,9 @@ public final class Tasks {
                 int down = Nav.feet(b.me, b.mem)[1] - want.bestY;
                 boolean deepBelow = down > 4 || down > 1 && b.me.openSky();
                 // digging down needs depth to go to; tunnelling needs rock around us. Neither: we are on open ground
-                if (deepBelow || enclosed()) return strip(out);
+                // in the middle of a wide hall there is no rock beside me either, and it is still my mine: nobody climbs seventy blocks up from there to look round
+                boolean below = want.ore && b.me.dimension().equals("minecraft:overworld") && !b.me.openSky() && Surface.deep(b) && b.mine != null && b.mineDim.equals(b.me.dimension());
+                if (deepBelow || enclosed() || below) return strip(out);
                 if (b.nav.state == Nav.State.MOVING) b.nav.stop();
             }
             if (++digs > 14) return comeBack("searched within " + (int) leash[2] + " blocks but found no " + want.word);

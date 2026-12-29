@@ -110,6 +110,9 @@ public final class Hands {
 
     private long sandAt = Long.MIN_VALUE, sandOff; private double sandGone;
     private final java.util.Map<Long, Long> sandy = new java.util.HashMap<>();
+    /** Columns where the trick with the torch came to nothing, and until when I leave it. */
+    private final java.util.Map<Long, Long> sandOffs = new java.util.HashMap<>();
+    void sandNot(int x, int z) { if (sandOffs.size() > 200) sandOffs.clear(); sandOffs.put(P.pack(x, 0, z), b.tick + 6000); }
     /** Is more of it coming down than I want to dig? Then the trick with the torch. */
     private boolean sand(long me, int x, int y, int z) {
         boolean loose = Sand.loose(b, x, y, z);
@@ -117,7 +120,7 @@ public final class Hands {
         long ago = b.tick - sandy.getOrDefault(me, -9999L);
         boolean again = loose && (ago > 3 && ago < 100 || me == sandAt && q >= 0 && q < sandGone - 0.4);
         if (loose) { if (sandy.size() > 60) sandy.clear(); sandy.put(me, b.tick); sandAt = me; sandGone = q; }
-        if (b.tick < sandOff || b.minding() || b.hasTask("torch_trick") || !again && !Sand.loose(b, x, y + 1, z)) return false;
+        if (b.tick < sandOff || sandOffs.getOrDefault(P.pack(x, 0, z), 0L) > b.tick || b.minding() || b.hasTask("torch_trick") || !again && !Sand.loose(b, x, y + 1, z)) return false;
         while (y > b.me.footY() && Sand.loose(b, x, y - 1, z)) y--; // from the lowest one
         if (!Sand.worth(b, x, y, z, again)) return false;
         sandOff = b.tick + 40;

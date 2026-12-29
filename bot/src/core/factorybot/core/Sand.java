@@ -38,6 +38,8 @@ final class Sand extends Task {
         }
         return best;
     }
+    /** It does not work on this column: the shovel then, and no second try for a good while. */
+    private R not(String why) { b.hands.sandNot(x, z); return done(why); }
     private boolean torch() { return b.bag.hold(i -> i.kind.equals("torch"), i -> i.count); }
     private void look(Out out) { out.lookAt(b.me, x + 0.5, y + 0.02, z + 0.5); out.precise = true; out.planned = true; }
     public void pause() { b.nav.stop(); }
@@ -45,13 +47,13 @@ final class Sand extends Task {
         Avatar a = b.me;
         Cells.Info c = b.mem.info(x, y, z);
         if (since == 0) since = b.tick;
-        if (b.tick - since > 500) return done("that took too long");
+        if (b.tick - since > 500) return not("that took too long");
         if (phase == 0) {
             stand = spot(b, x, y, z);
-            if (stand == null) return done("no place for it");
+            if (stand == null) return not("no place for it");
             if (Math.hypot(stand[0] + 0.5 - a.x(), stand[2] + 0.5 - a.z()) > 0.25) {
                 Nav.State s = Tasks.walk(b, out, new Goal.At(stand[0], stand[1], stand[2]), Tasks.travel(b).dig(false).place(false));
-                if (s == Nav.State.FAILED) return done("no way to stand beside it");
+                if (s == Nav.State.FAILED) return not("no way to stand beside it");
                 if (s == Nav.State.MOVING) return R.RUN;
             }
             b.nav.stop();
@@ -63,13 +65,13 @@ final class Sand extends Task {
         }
         if (phase == 1) {
             if (b.mem.known(x, y, z) && c.height <= 0 && !c.is(Cells.LIGHT)) { phase = 2; broke = b.tick; torch(); look(out); return R.RUN; }
-            if (++dug > 200) return done("it does not break");
+            if (++dug > 200) return not("it does not break");
             look(out);
             int tool = c.is(Cells.LIGHT) ? -1 : b.bag.toolFor(b.mem.cell(x, y, z));
             if (tool >= 0 && !b.bag.holdSlot(tool)) return R.RUN;
             Avatar.Cross q = a.cross();
             if (q != null && q.block() && q.x() == x && q.y() == y && q.z() == z) { out.attackHold = true; off = 0; }
-            else if (++off > 30) return done("I do not get at it");
+            else if (++off > 30) return not("I do not get at it");
             return R.RUN;
         }
         if (phase == 2) {
@@ -77,7 +79,7 @@ final class Sand extends Task {
             if (c.is(Cells.LIGHT)) { phase = 3; put = b.tick; return R.RUN; }
             if (loose(b, x, y, z) || b.tick - broke > 14) { // too late, or nothing more came
                 if (!loose(b, x, y, z) && !loose(b, x, y + 1, z)) return done("all of it is down");
-                if (++tries > 3) return done("too slow for it"); phase = 1; dug = 0; return R.RUN;
+                if (++tries > 3) return not("too slow for it"); phase = 1; dug = 0; return R.RUN;
             }
             boolean held = torch();
             Avatar.Cross q = a.cross();
@@ -87,10 +89,10 @@ final class Sand extends Task {
         }
         // it rains gravel, and all of it ends on the torch
         look(out);
-        if (!c.is(Cells.LIGHT)) { if (!loose(b, x, y, z)) return done("cleared with a torch"); if (++tries > 3) return done("it goes on"); phase = 1; dug = 0; return R.RUN; }
+        if (!c.is(Cells.LIGHT)) { if (!loose(b, x, y, z)) return done("cleared with a torch"); if (++tries > 3) return not("it goes on"); phase = 1; dug = 0; return R.RUN; }
         if (b.tick - put < 14) return R.RUN;
         // one that had not let go yet lies on the torch now: the torch out, and the same once more
-        if (loose(b, x, y + 1, z) && b.mem.ageSeconds(x, y + 1, z, a.gameTime()) <= 1) { if (++tries > 3) return done("it stays up there"); phase = 1; dug = 0; return R.RUN; }
+        if (loose(b, x, y + 1, z) && b.mem.ageSeconds(x, y + 1, z, a.gameTime()) <= 1) { if (++tries > 3) return not("it stays up there"); phase = 1; dug = 0; return R.RUN; }
         // on the floor I walk on it may stay, it gives light. One step up it would fall with the stone under it, so the rest has to be down first
         if (y == stand[1] || b.tick - put > 60) return done("cleared with a torch");
         return R.RUN;

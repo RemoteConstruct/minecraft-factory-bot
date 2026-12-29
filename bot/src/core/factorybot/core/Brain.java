@@ -202,7 +202,7 @@ public final class Brain {
         double[] c = g.mid();
         return c != null && (Double.isNaN(c[1]) ? Math.hypot(c[0] - me.x(), c[2] - me.z()) > 12 : c[1] > P.y(crumbs.get(0)) - 5);
     }
-    long skyPos = Long.MIN_VALUE;
+    public long skyPos = Long.MIN_VALUE;
     public void sky(long p) { skyPos = p; }
     public final Plan plan = new Plan();
     /** Where the portal stands in each dimension. */
