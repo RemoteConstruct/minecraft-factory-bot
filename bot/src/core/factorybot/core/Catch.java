@@ -14,6 +14,15 @@ public final class Catch extends Task {
     private boolean there;
     private final List<double[]> seen = b.fortSeen;
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
+    private java.util.function.Predicate<Sighting> meet;
+    /** Not to catch any, only to find where they are: the same way through the fortress, whatever I am after there. */
+    static Catch search(Brain b, java.util.function.Predicate<Sighting> meet) { Catch c = new Catch(b, 1); c.meet = meet; c.note = "looking for blazes"; return c; }
+    /** An empty burner within reach of the hand before any blaze is. True while it is being moved there. */
+    static boolean handy(Brain b) {
+        if (b.bag.count(EMPTY) == 0 || b.threats.nearest() <= 9 || b.me.menu() != null) return false;
+        for (int k = 0; k < 9; k++) if (b.me.bag().get(k).id.equals(EMPTY)) return false;
+        b.bag.hold(i -> i.id.equals(EMPTY), i -> 0); return true;
+    }
     public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
     public void pause() { there = false; fresh = null; }
     private int ready() { for (int k = 0; k < 9; k++) if (b.me.bag().get(k).id.equals(EMPTY)) return k; return -1; }
@@ -32,15 +41,16 @@ public final class Catch extends Task {
     }
     private static boolean fort(Cells.Info i) { return i.is(Cells.SPAWNER) || i.id.startsWith("minecraft:") && i.id.contains("nether_brick"); }
     public R tick(Out out) {
+        if (meet != null) { for (Sighting s : b.vision.sightings.values()) if (meet.test(s)) { b.nav.stop(); return done("there is one"); } if (!b.me.dimension().equals("minecraft:the_nether")) return fail("there are no blazes here"); if (tries > 6) return fail("I cannot get to a blaze spawner"); }
         int got = b.bag.count(FULL) - had;
-        note = got + "/" + n + " blaze burners";
-        if (got >= n) return done("caught " + got + " blazes");
+        if (meet == null) note = got + "/" + n + " blaze burners";
+        if (meet == null && got >= n) return done("caught " + got + " blazes");
         if (!b.me.dimension().equals("minecraft:the_nether")) return fail("there are no blazes here");
-        if (b.bag.count(EMPTY) == 0) return got > 0 ? done("caught " + got + " blazes") : fail("I have no empty blaze burner");
+        if (meet == null && b.bag.count(EMPTY) == 0) return got > 0 ? done("caught " + got + " blazes") : fail("I have no empty blaze burner");
         if (tries > 6) return fail("I cannot get to a blaze spawner");
         Avatar a = b.me;
         // the burner within reach before any blaze is
-        if (b.threats.nearest() > 9 && b.me.menu() == null && ready() < 0) { if (b.tick % 3 == 0) b.nav.stop(); b.bag.hold(i -> i.id.equals(EMPTY), i -> 0); return R.RUN; }
+        if (b.threats.nearest() > 9 && b.me.menu() == null && ready() < 0 && b.bag.count(EMPTY) > 0) { if (b.tick % 3 == 0) b.nav.stop(); b.bag.hold(i -> i.id.equals(EMPTY), i -> 0); return R.RUN; }
         // every spot I walk over counts as seen, not only where I stopped
         if (b.tick % 5 == 0 && a.onGround()) { boolean n = true; for (int i = seen.size() - 1; i >= 0 && n; i--) { double[] q = seen.get(i); if (Math.hypot(q[0] - a.x(), q[2] - a.z()) < 3 && Math.abs(q[1] - a.y()) < 3) n = false; } if (n) { seen.add(new double[] {a.x(), a.y(), a.z()}); if (seen.size() > 900) seen.remove(0); } }
         // one floating right in front of us
@@ -54,7 +64,7 @@ public final class Catch extends Task {
             return R.RUN;
         }
         // one further off: that is what I came for, so after it, with the burner in the hand
-        if (b.threats.nearest() > 2 || b.me.health() > 8) {
+        if (meet == null && (b.threats.nearest() > 2 || b.me.health() > 8)) {
             Sighting q = null; double qd = 22;
             for (Sighting s : b.vision.sightings.values()) if (!s.item && !s.heard && Names.path(s.type).equals("blaze") && b.tick - s.seenTick < 40 && chased.getOrDefault(s.id, 0) < 300 && Math.abs(s.y - a.y()) < 6 && s.dist(a.x(), a.y(), a.z()) < qd) { qd = s.dist(a.x(), a.y(), a.z()); q = s; }
             if (q != null) {
@@ -73,7 +83,7 @@ public final class Catch extends Task {
             there = false; taps = 0;
             if (spawner == Long.MIN_VALUE) {
                 long l = b.lair("blaze");
-                if (l != Long.MIN_VALUE && lairs < 1 && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
+                if (l != Long.MIN_VALUE && lairs < 1 && b.tick > b.lairNext && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.lairNext = b.tick + 9600; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
                 // first whatever can simply be walked to, round the next corner and along the next bridge; a way through the rock only when that is used up
                 if (!blind) {
                     if (fresh == null) { seen.add(new double[] {a.x(), a.y(), a.z()}); fresh = new Fresh(b.mem.snapshot(), new ArrayList<>(seen)); b.nav.stop(); }
@@ -95,8 +105,10 @@ public final class Catch extends Task {
                         for (double[] q : seen) if (Math.hypot(q[0] - px, q[2] - pz) < 13 && Math.abs(q[1] - py) < 7) return;
                         ud[0] = d; u[0] = p;
                     });
-                    int ux = u[0] == Long.MIN_VALUE ? P.floor(a.x()) : P.x(u[0]), uy = u[0] == Long.MIN_VALUE ? a.footY() + 11 : P.y(u[0]) + 1, uz = u[0] == Long.MIN_VALUE ? P.floor(a.z()) : P.z(u[0]);
-                    if (u[0] != Long.MIN_VALUE) b.avoid.put(u[0], b.tick + 6000);
+                    // nothing seen up there: building up into the dark under the roof shows nothing either
+                    if (u[0] == Long.MIN_VALUE) { ups = 4; return R.RUN; }
+                    int ux = P.x(u[0]), uy = P.y(u[0]) + 1, uz = P.z(u[0]);
+                    b.avoid.put(u[0], b.tick + 6000);
                     b.log("fortress: this level is used up, on up to " + ux + " " + uy + " " + uz);
                     b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 4), "what is up here"); b.push(new Tasks.Goto(b, ux, uy, uz, 3).within(150), "the level above"); return R.RUN;
                 }
@@ -129,6 +141,7 @@ public final class Catch extends Task {
             if (s == Nav.State.FAILED) { b.nav.stop(); tries++; b.avoid.put(spawner, b.tick + 6000); spawner = Long.MIN_VALUE; }
             return R.RUN;
         }
+        if (meet != null) { return done("at their spawner"); }
         if (P.dist(spawner, a.x(), a.eyeY(), a.z()) > 5) { there = false; return R.RUN; }
         if (!b.bag.hold(i -> i.id.equals(EMPTY), i -> 0)) return R.RUN;
         if (b.tick > next && b.hands.click(out, x, y, z)) {

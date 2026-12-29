@@ -664,7 +664,7 @@ public final class Tasks {
     public static final class Place extends Task {
         private final int x, y, z;
         private final String item;
-        private int work, tries, taps, peek, pulled, aside, carved;
+        private int work, tries, taps, peek, pulled, aside, carved, filled;
         private final boolean floorOnly;
         private int peeked;
         public Place(Brain b, String item, int x, int y, int z, boolean floorOnly) {
@@ -693,6 +693,13 @@ public final class Tasks {
             boolean within = d < b.me.reach() && b.hands.support(x, y, z, floorOnly) != null;
             // half way through a jump is no moment to stop climbing
             if (within && work == 0 && !b.me.onGround() && !b.me.inWater() && !b.me.climbing() && b.nav.state == Nav.State.MOVING) { b.nav.tick(out); return R.RUN; }
+            Sighting body = within ? b.occupied(x, y, z) : null;
+            if (body != null) {
+                // whoever walks there moves on; what lies there stays, and then it is another spot
+                b.nav.stop(); out.lookAt(b.me, x + 0.5, y + 0.3, z + 0.5);
+                if (++filled > (body.moving ? 160 : 50)) return fail("a " + Names.path(body.type) + " is in the way");
+                return R.RUN;
+            }
             if (within) {
                 b.nav.stop();
                 if (b.me.menu() != null) { b.me.closeMenu(); return R.RUN; }
@@ -2110,6 +2117,8 @@ public final class Tasks {
                 if (i.empty() || !i.spent() || !i.id.matches("minecraft:(wooden|stone|iron)_(pickaxe|axe|shovel|sword|hoe)")) continue;
                 if (b.bag.count(q -> q.kind.equals(i.kind) && !q.spent()) > 0) l.add(s);
             }
+            // one shield on the arm is what a person carries: a second only fills the bag
+            if (b.me.bag().size() > 40 && b.me.bag().get(40).kind.equals("shield") && b.me.bag().get(40).left() > 60 && (b.home == null || !b.nearHome(P.floor(b.me.x()), P.floor(b.me.z())) || !b.me.dimension().equals(b.home.dim()))) for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals("minecraft:shield") && !b.me.bag().get(s).enchanted) l.add(s);
             // with iron to spare a stone one that has seen its days only takes up room
             if (!b.thrifty()) for (int s = 0; s < 36; s++) {
                 ItemView i = b.me.bag().get(s);
@@ -2195,7 +2204,7 @@ public final class Tasks {
         protected R done(String w) {
             R r = over(super.done(w)); next();
             // a bag full of what I had on me then: home with it, everything else can wait
-            if (b.after == null && taken >= 8 && b.bag.free() < 20 && b.home != null && !b.doing(Set.of("raid"))) { b.event("note", "home with my things first"); b.after = new HomeWith(b).within(1200); }
+            if (b.after == null && taken >= 8 && b.bag.free() < (b.me.dimension().equals(b.home == null ? "" : b.home.dim()) ? 20 : 5) && b.home != null && !b.doing(Set.of("raid"))) { b.event("note", "home with my things first"); b.after = new HomeWith(b).within(1200); }
             return r;
         }
         /** I died here more than once: the other bodies close by are on the same trip. */
@@ -2376,6 +2385,7 @@ public final class Tasks {
             return done(w);
         }
         public void pause() { b.nav.stop(); }
+        public void childDone(Task c, boolean good) { if (good && c instanceof Catch && c.note.startsWith("at their")) waits = 1; }
         public R tick(Out out) {
             note = kinds != null ? b.bag.count(item) - hadItem + "/" + amount + " " + item : kills + "/" + n;
             if (kinds != null && b.bag.count(item) - hadItem >= amount) return done("got " + amount + " " + item);
@@ -2434,6 +2444,14 @@ public final class Tasks {
                         Goto go = new Goto(b, P.x(h0), null, P.z(h0), 6);
                         go.stopSee = this::fair;
                         b.push(go.within(90), "I saw animals there");
+                        return R.RUN;
+                    }
+                    // blazes: through the fortress the one way that works there, wherever it leads, and not to and fro between two places
+                    if (kinds != null && kinds.contains("blaze") && a.dimension().equals("minecraft:the_nether")) {
+                        if (Catch.handy(b)) return R.RUN;
+                        if (waits > 0 && waits < 9) { waits++; b.push(new Survey(b, null, 1), "they live here"); return R.RUN; }
+                        if (++legs > 12) return kills > 0 ? over("hunted " + kills) : fail("I met no blaze");
+                        waits = 0; b.push(Catch.search(b, this::fair).within(900), "through the fortress");
                         return R.RUN;
                     }
                     if (kinds != null) for (String k : kinds) {
@@ -3050,7 +3068,7 @@ public final class Tasks {
             for (int dy : new int[] {0, -1, 1}) {
                 Cells.Info i = b.mem.info(f[0] + dx, f[1] + dy, f[2] + dz);
                 if (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.CONTAINER)) continue; // never on the lid of a chest
-                if (b.kept(f[0] + dx, f[1] + dy, f[2] + dz)) continue;
+                if (b.kept(f[0] + dx, f[1] + dy, f[2] + dz) || b.occupied(f[0] + dx, f[1] + dy, f[2] + dz) != null) continue;
                 if (b.mem.known(f[0] + dx, f[1] + dy, f[2] + dz) && i.is(Cells.AIR | Cells.REPLACEABLE) && !i.is(Cells.WATER) && (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.FULL) || b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).height > 0.8 /* mud, paths, farmland, soul sand */)
                         && b.hands.support(f[0] + dx, f[1] + dy, f[2] + dz, true) != null) return new int[] {f[0] + dx, f[1] + dy, f[2] + dz};
             }

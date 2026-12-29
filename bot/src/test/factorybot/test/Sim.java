@@ -271,7 +271,7 @@ final class Sim implements WorldEye, Avatar {
     String dim = "minecraft:overworld"; int inPortal, PORTAL;
     /** Swap the world for a flat one of another kind, as a portal does. */
     final Map<String, Map<Long, Integer>> worlds = new HashMap<>();
-    void cross(String to) { worlds.put(dim, new HashMap<>(blocks)); blocks.clear(); if (worlds.containsKey(to)) blocks.putAll(worlds.get(to)); dim = to; mobs.clear(); box(P.floor(x), P.floor(y), P.floor(z), P.floor(x), P.floor(y) + 2, P.floor(z), PORTAL); set(P.floor(x), P.floor(y) - 1, P.floor(z), OBSIDIAN); brain.enter(null, "sim", to); }
+    void cross(String to) { worlds.put(dim, new HashMap<>(blocks)); blocks.clear(); if (worlds.containsKey(to)) blocks.putAll(worlds.get(to)); dim = to; mobs.clear(); x = P.floor(x) + 0.5; z = P.floor(z) + 0.5; box(P.floor(x), P.floor(y), P.floor(z), P.floor(x), P.floor(y) + 2, P.floor(z), PORTAL); set(P.floor(x), P.floor(y) - 1, P.floor(z), OBSIDIAN); brain.enter(null, "sim", to); }
     public String dimension() { return dim; } public boolean hasSky() { return true; } public boolean raining() { return false; }
 
     // --- menus. Player slots come after the container's own slots: bag 9..35 then hotbar, as in the game.

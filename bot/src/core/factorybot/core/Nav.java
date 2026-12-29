@@ -797,7 +797,9 @@ public final class Nav {
 
     private boolean judgeDig(int x, int y, int z) { Cells.Info i = b.mem.info(x, y, z); return i.breakable() && Names.natural(i.id) && !(style.noLeaves && i.is(Cells.LEAVES)) || b.scaffold.contains(P.pack(x, y, z)); }
     private int vineTicks;
+    private long pillarSaid = -9999;
     private void pillar(Out out, PathSearch.Step s) {
+        if (!b.me.hasSky() && b.tick - pillarSaid > 200) { pillarSaid = b.tick; b.log("building up under a roof, to " + goal); }
         Avatar a = b.me;
         if (placeSince == 0) placeSince = b.tick;
         if (b.tick - placeSince > 120) {

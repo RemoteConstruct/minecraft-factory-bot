@@ -629,6 +629,17 @@ public final class Brain {
     }
     /** Where I stood in the fortress already: the next search goes on from there. */
     final List<double[]> fortSeen = new ArrayList<>();
+    /** Been to where they live and met none: not back there before this. */
+    long lairNext;
+    /** Something with a body stands or lies in that cell: no block goes in there. */
+    Sighting occupied(int x, int y, int z) {
+        for (Sighting s : vision.sightings.values()) {
+            if (s.item || s.arrow || s.heard || tick - s.seenTick > 30) continue;
+            double w = s.width / 2;
+            if (s.x + w > x + 0.02 && s.x - w < x + 0.98 && s.z + w > z + 0.02 && s.z - w < z + 0.98 && s.y + s.height > y + 0.02 && s.y < y + 0.98) return s;
+        }
+        return null;
+    }
     private final Map<String, Double> lair = new HashMap<>();
     long lair(String kind) { return portals.getOrDefault("lair " + kind, Long.MIN_VALUE); }
     private void herds() {
