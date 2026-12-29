@@ -36,6 +36,8 @@ public final class Chests {
         boolean home = athome.test(r);
         if (!home && d > 60 && value.applyAsDouble(id, n) < d / 7) return true; // four hundred blocks for one shaft: no
         if (SMALL.matcher(id).matches()) return d > (home ? 90 : 36) + 2.0 * Math.min(n, 64);
+        // three ingots make a new one: no expedition for it
+        if (!home && id.matches("minecraft:(iron_[a-z]+|shield)") && d > 70 + 20.0 * Math.min(n, 4)) return true;
         return !home && PLAIN.matcher(id).matches() && d > 60 + 14.0 * Math.min(n, 64);
     }
     private boolean cheap(String id, Rec r) { return notWorth(id, r) || (id.startsWith("minecraft:stone_") || id.startsWith("minecraft:wooden_")) && id.matches(".*_(pickaxe|axe|shovel|sword|hoe)") && deep.test(r); }

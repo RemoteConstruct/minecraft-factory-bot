@@ -18,6 +18,9 @@ public final class Care {
         boolean in(int x, int y, int z) { return x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1; }
     }
     private final Long2DoubleOpenHashMap points = new Long2DoubleOpenHashMap();
+    private it.unimi.dsi.fastutil.longs.LongSet tunnels = it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET;
+    /** For trying it out. */
+    public Care beside(Burrow w) { tunnels = w.walls(); return this; }
     private final List<Box> boxes = new ArrayList<>();
     /** The field: soil, water and wheat matter, anything else that lies on it is in the way. */
     private int[] field;
@@ -27,6 +30,7 @@ public final class Care {
     static Care of(Brain b) {
         Care c = new Care();
         String dim = b.me.dimension();
+        if (dim.equals("minecraft:the_nether") && b.burrow.size() > 0) c.tunnels = b.burrow.walls();
         for (long p : b.steps()) c.points.merge(p, STAIRS, Math::max);
         for (long p : b.leaks) c.points.merge(p, LEAK, Math::max);
         for (long p : b.scaffold) c.points.merge(p, STEP, Double::sum);
@@ -53,6 +57,7 @@ public final class Care {
     public double at(int x, int y, int z, Cells.Info i) {
         double v = points.get(P.pack(x, y, z));
         for (Box q : boxes) if (q.in(x, y, z)) v = Math.abs(q.v) > Math.abs(v) ? q.v : v;
+        if (v == 0 && tunnels.contains(P.pack(x, y, z))) v = Burrow.WALL;
         double f = field(x, y, z, i);
         return Math.abs(f) > Math.abs(v) ? f : v;
     }

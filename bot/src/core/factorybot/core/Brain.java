@@ -141,6 +141,9 @@ public final class Brain {
         }
         return steps;
     }
+    /** Where the monsters stood that I backed off from, and when. */
+    double[] hot;
+    final Burrow burrow = new Burrow();
     /** The levels of my mines, laid out for good. */
     final List<Pit> pits = new ArrayList<>();
     /** The one for this depth that I can walk to and that still has rock in it, or null. */
@@ -721,7 +724,7 @@ public final class Brain {
         store = dir == null ? null : new MemStore(dir.resolve(dimension.replaceAll("[^A-Za-z0-9_.-]", "_")), mem, io);
         if (store != null) store.loadNotable();
         vision.sightings.clear();
-        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
+        skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); burrow.clear(); hot = null; mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
         been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
         barred.clear();
         nav.stop();
@@ -757,6 +760,7 @@ public final class Brain {
                         if (o.has("route") && route.isEmpty()) { JsonObject q = o.getAsJsonObject("route"); routeDim = q.get("dimension").getAsString(); for (JsonElement r : q.getAsJsonArray("at")) route.add(r.getAsLong()); }
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
+                        if (o.has("burrow")) burrow.read(o.getAsJsonArray("burrow"));
                         if (o.has("pits")) for (JsonElement e : o.getAsJsonArray("pits")) pits.add(Pit.from(e.getAsJsonObject()));
                         if (o.has("mine")) { JsonObject q = o.getAsJsonObject("mine"); mineDim = q.get("dimension").getAsString(); mine = new ArrayList<>(); for (JsonElement e : q.getAsJsonArray("way")) mine.add(e.getAsLong()); if (mine.size() < 2) mine = null; }
                         if (o.has("fell")) for (JsonElement e : o.getAsJsonArray("fell")) fell.add(e.getAsLong());
@@ -809,6 +813,7 @@ public final class Brain {
         if (route.size() > 5 && route.size() < 800) { JsonObject q = new JsonObject(); q.addProperty("dimension", routeDim); JsonArray r = new JsonArray(); route.forEach(r::add); q.add("at", r); o.add("route", q); }
         if (!portals.isEmpty()) { JsonObject q = new JsonObject(); portals.forEach(q::addProperty); o.add("portals", q); }
         if (oldGear != null) o.add("old_gear", oldGear);
+        if (burrow.size() > 0) o.add("burrow", burrow.json());
         if (!pits.isEmpty()) { JsonArray q = new JsonArray(); for (Pit p : pits) q.add(p.json()); o.add("pits", q); }
         if (mine != null) { JsonObject q = new JsonObject(); q.addProperty("dimension", mineDim); JsonArray w = new JsonArray(); for (long p : mine) w.add(p); q.add("way", w); o.add("mine", q); }
         if (!ways.isEmpty()) { JsonArray l = new JsonArray(); for (Way v : ways) { JsonObject q = new JsonObject(); q.addProperty("dimension", v.dim); JsonArray w = new JsonArray(); for (long p : v.at) w.add(p); q.add("way", w); l.add(q); } o.add("ways", l); }

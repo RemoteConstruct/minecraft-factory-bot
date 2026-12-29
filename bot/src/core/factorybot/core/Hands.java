@@ -116,6 +116,7 @@ public final class Hands {
         Avatar a = b.me;
         int cell = b.mem.cell(x, y, z);
         long me = P.pack(x, y, z);
+        if (me != on && held > 0 && b.me.dimension().equals("minecraft:the_nether") && b.mem.known(P.x(on), P.y(on), P.z(on)) && b.mem.info(P.x(on), P.y(on), P.z(on)).height <= 0) b.burrow.dug(on);
         if (me != on || b.tick - lastMine > 10) { on = me; held = 0; lastCracks = 0; lead = 3 + b.rnd.nextInt(4); total = Double.NaN; spot = null; leaning = false; off = 0; grown = b.tick; done = 0; doneAt = 0; }
         lastMine = b.tick;
         if (held == 0) { standX = a.x(); standZ = a.z(); standY = a.y(); sink = false; }

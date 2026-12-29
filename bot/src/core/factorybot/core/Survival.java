@@ -673,6 +673,7 @@ public final class Survival {
             if (b.tick - anchorAt > 1200 || anchor == null) anchor = new double[] {a.x(), a.y(), a.z()};
             anchorAt = b.tick;
             boolean home = Math.hypot(a.x() - anchor[0], a.z() - anchor[2]) > 32 && b.threats.nearest() > 5;
+            b.hot = new double[] {mx / mw, a.y(), mz / mw, b.tick};
             // one direction: away from the middle of them all, the near ones weigh more
             from.add(new double[] {mx / mw, mz / mw});
             boolean stuck = flight.state == Nav.State.FAILED;
