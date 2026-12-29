@@ -175,7 +175,7 @@ final class Sim implements WorldEye, Avatar {
     public boolean onFire() { return false; } public boolean bumped() { return bump; } public boolean climbing() { return in(P.floor(x), P.floor(y), P.floor(z)).is(Cells.CLIMB); }
     public float health() { return health; } public float maxHealth() { return 20; }
     public int food() { return food; } public int air() { return air; } public int maxAir() { return 300; } public int armor() { if (!rich) return armor; int n = armor; for (int i = 36; i < 40 && i < inv.length; i++) { String d = inv[i].id; int v = d.endsWith("chestplate") ? 6 : d.endsWith("leggings") ? 5 : d.endsWith("helmet") || d.endsWith("boots") ? 2 : 0; n += v; } return n; }
-    public boolean dead() { return dead; } public boolean sleeping() { return sleeping; } public boolean usingItem() { return using; } public boolean riding() { return ride != null; } public float boatYaw() { return ride == null ? yaw : (float) rideYaw; }
+    public boolean dead() { return dead; } public boolean sleeping() { return sleeping; } boolean rub; public boolean usingItem() { return using || rub; } public boolean riding() { return ride != null; } public float boatYaw() { return ride == null ? yaw : (float) rideYaw; }
     public float charge() { double as = Math.min(4, inv[sel].empty() ? 4 : inv[sel].attackSpeed); return (float) Math.min(1, charge / (20 / as)); }
     public double reach() { return 4.5; }
     public int selected() { return sel; }
@@ -485,7 +485,8 @@ final class Sim implements WorldEye, Avatar {
             }
         } else { digAt = Long.MIN_VALUE; dig = 0; }
         // use
-        if (out.useHold && inv[sel].id.equals("create:sand_paper") && inv.length > 40 && inv[40].id.equals("create:rose_quartz")) { if (++polish >= 32) { polish = 0; inv[40] = with(inv[40], inv[40].count - 1); add(item("create:polished_rose_quartz", 1)); } } else polish = 0;
+        // as in Create: the paper takes the piece out of the off hand for as long as it is rubbed, and gives it back when let go too soon
+        if (out.useHold && menu == null && inv[sel].id.equals("create:sand_paper") && inv.length > 40 && (polish > 0 || inv[40].id.equals("create:rose_quartz"))) { if (polish == 0) inv[40] = with(inv[40], inv[40].count - 1); rub = true; if (++polish >= 32) { polish = 0; rub = false; add(item("create:polished_rose_quartz", 1)); } } else if (polish > 0) { polish = 0; rub = false; add(item("create:rose_quartz", 1)); }
         boolean arm = out.useHold && inv[40] != null && inv[40].kind.equals("shield") && !(inv[sel].nutrition > 0 && food < 20); guardT = arm ? guardT + 1 : 0;
         using = out.useHold && inv[sel].nutrition > 0 && food < 20;
         if (using) { if (++useT >= 32) { useT = 0; food = Math.min(20, food + inv[sel].nutrition); inv[sel] = with(inv[sel], inv[sel].count - 1); } } else useT = 0;

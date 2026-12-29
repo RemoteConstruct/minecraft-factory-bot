@@ -1524,13 +1524,19 @@ public final class Work {
         private final String in, result;
         private final int n, had;
         private int tries;
-        private long wait, since;
+        private long wait, since, rubbing = -99;
         public Sand(Brain b, String in, String result, int n) { super(b, "polish"); this.in = in; this.result = result; this.n = n; had = b.bag.count(result); note = result; since = b.tick; }
         public void pause() { if (b.me.menu() != null) b.me.closeMenu(); }
         public R tick(Out out) {
             int made = b.bag.count(result) - had;
             if (made >= n) return done("polished " + made + " " + result);
             if (b.tick - since > 400) { since = b.tick; if (++tries > 3) return made > 0 ? done("polished " + made) : fail("polishing " + in + " does not work"); }
+            // the paper takes the piece out of the other hand while it is at it: an empty hand is not the end of it
+            if (b.me.usingItem()) rubbing = b.tick;
+            if (b.me.menu() == null && b.tick - rubbing < 8) {
+                if (b.me.usingItem()) { out.look = true; out.yaw = b.me.yaw(); out.pitch = -20; out.useHold = true; }
+                return R.RUN;
+            }
             ItemView off = b.me.bag().get(40);
             if (!off.id.equals(in)) {
                 MenuView m = b.me.menu();
