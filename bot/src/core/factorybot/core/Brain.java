@@ -215,6 +215,8 @@ public final class Brain {
     /** More than a common stone is worth, whatever the reason. */
     boolean kept(int x, int y, int z) { return care().at(x, y, z, mem.info(x, y, z)) >= 300; }
     boolean kept(long p) { return kept(P.x(p), P.y(p), P.z(p)); }
+    /** Comes from over there and from nowhere else: losing it means going again. */
+    boolean recipesOnly(String id) { return id.equals("create:blaze_burner") || id.equals("minecraft:blaze_rod") || id.equals("minecraft:ancient_debris") || id.equals("minecraft:netherite_scrap"); }
     /** Not now, or not ours. */
     boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p); }
     private void mention(String team) { if (told.add(dim + team)) { diary("claimed by " + team + ", going around"); log("claimed by " + team + ", going around"); } }

@@ -246,7 +246,7 @@ public final class Gate {
             if (!bare && kit < 4 && to.equals("minecraft:the_nether") && b.plan.on && b.recipes != null && b.home != null && b.home.dim().equals(b.me.dimension()) && Math.hypot(P.x(b.home.pos()) - b.me.x(), P.z(b.home.pos()) - b.me.z()) < 150) {
                 // over there grows no wood: a pickaxe that lasts, and what the next one is made of
                 int k = kit++, life = 0; for (ItemView i : b.me.bag()) if (i.kind.equals("pickaxe") && !i.cheap() && !i.spent()) life += i.left();
-                if (k == 0 && life < 160) { b.push(Work.obtain(b, "minecraft:iron_pickaxe", b.bag.count("minecraft:iron_pickaxe") + 1).within(500), "a good pickaxe for the other side"); return R.RUN; }
+                if (k == 0 && life < 380) { /* two of them: one wears out over there in a few minutes, and there is no stone for the next */ b.push(Work.obtain(b, "minecraft:iron_pickaxe", b.bag.count("minecraft:iron_pickaxe") + 1).within(500), "a good pickaxe for the other side"); return R.RUN; }
                 if (k == 3 && noShield(b)) { b.push(Work.obtain(b, "minecraft:shield", 1).within(200), "a shield for the other side"); return R.RUN; }
                 if (k == 1 && b.bag.count("minecraft:stick") < 8) { b.push(Work.obtain(b, "minecraft:stick", 12).within(300), "handles for over there"); return R.RUN; }
                 if (k == 2 && b.bag.count("minecraft:crafting_table") == 0) { b.push(Work.obtain(b, "minecraft:crafting_table", 1).within(300), "a table for over there"); return R.RUN; }

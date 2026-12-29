@@ -9,7 +9,7 @@ public final class PlanRun extends Task {
     private final Plan plan;
     private Plan.Step step;
     private int part = -1, group;
-    private boolean came;
+    private boolean came; private long safeAt;
     private boolean ok = true, single;
     private String childNote = "";
     /** Steps that wait: for an answer, or for another try later. */
@@ -260,6 +260,14 @@ public final class PlanRun extends Task {
                     group = 0;
                     if (!b.me.dimension().equals("minecraft:overworld")) return travel("minecraft:overworld");
                     return Work.obtain(b, "create:empty_blaze_burner", b.bag.count("create:empty_blaze_burner") + empty);
+                }
+                // what was hard to get does not come along on the next dangerous trip: home with it first
+                if (there.equals("minecraft:the_nether")) for (int q = 0; q < step.acts.size(); q++) {
+                    String id = step.acts.get(q).what; int n = step.acts.get(q).kind.equals("get") ? b.bag.count(id) : 0;
+                    if (n < 1 || m.containsKey(id) || Work.meal(id) || !b.recipesOnly(id)) continue;
+                    group = 0;
+                    if (!b.me.dimension().equals("minecraft:overworld")) return travel("minecraft:overworld");
+                    if (b.home != null && b.tick > safeAt) { safeAt = b.tick + 1200; return home(new Tasks.Deposit(b, id, n, null)); }
                 }
                 if (!there.equals(b.me.dimension())) { group = 0; return travel(there); }
                 // what lies in another dimension's chests counts for the step, not for the shopping
