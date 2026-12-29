@@ -22,7 +22,7 @@ final class Stage {
         for (int i = 0; i < k; i++) b.plan.finished.add(b.plan.steps.get(i).id);
         boolean bare = STEP.equals("stock1"); // that step is about getting the iron
         ServerGive(me, bare ? BASE.replace(",iron_ingot 64", "") : BASE);
-        ServerGive(me, k > at(b, "blaze") ? HOT + "," + NETHER : k > at(b, "food2") ? NETHER : bare ? CANNON.replace("iron_ingot 32,", "") : CANNON);
+        ServerGive(me, k > at(b, "blaze") ? HOT + "," + NETHER : k > at(b, "food2") ? NETHER + ",empty_blaze_burner=create 2" : bare ? CANNON.replace("iron_ingot 32,", "") : CANNON);
         var p = me.player();
         p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
