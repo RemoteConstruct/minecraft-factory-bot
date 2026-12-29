@@ -15,8 +15,20 @@ public final class Catch extends Task {
     private final List<double[]> seen = new ArrayList<>();
     public Catch(Brain b, int n) { super(b, "catch_blaze"); this.n = n; had = b.bag.count(FULL); note = n + " blaze burners"; }
     public void childDone(Task c, boolean good) { if (!good && spawner != Long.MIN_VALUE) tries++; }
-    public void pause() { there = false; }
-    private static boolean fort(Cells.Info i) { return i.is(Cells.SPAWNER) || i.id.startsWith("minecraft:nether_brick") || i.id.equals("minecraft:nether_bricks"); }
+    public void pause() { there = false; fresh = null; }
+    private boolean blind; private Fresh fresh;
+    /** Any floor of the fortress away from where I have been, the closest on foot. */
+    private record Fresh(Remembered w, List<double[]> seen) implements Goal {
+        public double h(int x, int y, int z) { return 0; }
+        private double off(int x, int y, int z) { double m = 13; for (double[] q : seen) if (Math.abs(q[1] - y) < 7) m = Math.min(m, Math.hypot(q[0] - x, q[2] - z)); return m; }
+        public boolean done(int x, int y, int z) { return fort(w.info(x, y - 1, z)) && w.known(x, y, z) && off(x, y, z) >= 4; }
+        /** A few steps on is worth it at a corner, a whole new stretch is worth a longer walk. */
+        public double extra(int x, int y, int z) { return (13 - off(x, y, z)) * 12; }
+        public boolean soft() { return true; }
+        public boolean equals(Object o) { return o == this; }
+        public int hashCode() { return System.identityHashCode(this); }
+    }
+    private static boolean fort(Cells.Info i) { return i.is(Cells.SPAWNER) || i.id.startsWith("minecraft:") && i.id.contains("nether_brick"); }
     public R tick(Out out) {
         int got = b.bag.count(FULL) - had;
         note = got + "/" + n + " blaze burners";
@@ -42,12 +54,23 @@ public final class Catch extends Task {
             if (spawner == Long.MIN_VALUE) {
                 long l = b.lair("blaze");
                 if (l != Long.MIN_VALUE && lairs < 3 && P.dist(l, a.x(), a.y(), a.z()) > 8) { lairs++; b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 2), "they were about here"); b.push(new Tasks.Goto(b, P.x(l), P.y(l), P.z(l), 3).within(150), "where I saw blazes"); return R.RUN; }
+                // first whatever can simply be walked to, round the next corner and along the next bridge; a way through the rock only when that is used up
+                if (!blind) {
+                    if (fresh == null) { seen.add(new double[] {a.x(), a.y(), a.z()}); fresh = new Fresh(b.mem.snapshot(), new ArrayList<>(seen)); b.nav.stop(); }
+                    Nav.State s = Tasks.walk(b, out, fresh, Tasks.travel(b).dig(false).place(false));
+                    if (s == Nav.State.MOVING) return R.RUN;
+                    b.nav.stop(); fresh = null;
+                    if (s == Nav.State.ARRIVED) { if (++legs > 45) return fail("I found no blaze spawner"); b.push(new Tasks.Survey(b, i -> i.is(Cells.SPAWNER), 1), "a look round the fortress"); return R.RUN; }
+                    blind = true;
+                }
+                blind = false;
                 if (++legs > 45) return fail("I found no blaze spawner");
                 // the dark brick of a fortress is a good reason to go that way
                 double[] fd = {1e9}; long[] f = {Long.MIN_VALUE};
                 // corridor by corridor: the nearest floor of it that lies away from every spot I have stood on, so that it goes on and not round and round
                 seen.add(new double[] {a.x(), a.y(), a.z()});
                 b.scanNear(Catch::fort, 300, (p, d) -> {
+                    d += Math.abs(P.y(p) + 1 - a.y()) * 6; // roofs and floors above or below are far to walk
                     if (d >= fd[0] || d < 6 || b.avoid.getOrDefault(p, 0L) > b.tick || b.zoned(p)) return;
                     int px = P.x(p), py = P.y(p), pz = P.z(p);
                     if (!b.mem.info(px, py, pz).is(Cells.FULL) || !b.mem.known(px, py + 1, pz) || !b.mem.known(px, py + 2, pz) || b.mem.info(px, py + 1, pz).height > 0 || b.mem.info(px, py + 2, pz).height > 0) return;

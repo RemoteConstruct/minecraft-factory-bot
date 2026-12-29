@@ -313,6 +313,7 @@ public final class Nav {
                 searching = b.tick + 12;
             } else {
                 emptyPlans = 0;
+                { PathSearch.Step z = r.steps.get(r.steps.size() - 1); int d = 0; for (PathSearch.Step q : r.steps) d += q.dig.length; tell(f[0] + " " + f[1] + " " + f[2] + ": " + r.steps.size() + " steps, " + d + " to dig, to " + z.x + " " + z.y + " " + z.z + (r.reached ? ", all the way" : "") + (forced ? ", the old one was no good any more: " + staleBy : "") + ", " + r.visited + " looked at"); }
                 path = r.steps;
                 at = 0;
                 reached = r.reached;
@@ -404,27 +405,28 @@ public final class Nav {
 
     private boolean shutAt(int x, int y, int z) { if (!b.mem.known(x, y, z)) return false; Cells.Info i = b.mem.info(x, y, z); return !PathSearch.open(i) && !PathSearch.low(i); }
     /** Has something we have now seen made the next steps wrong? */
+    private boolean by(String w, PathSearch.Step s) { staleBy = w + " at " + s; return true; }
     private boolean stale() {
         Remembered m = b.mem;
         int px = P.floor(b.me.x()), py = b.me.footY(), pz = P.floor(b.me.z());
         for (int i = at; i < Math.min(path.size(), at + 10); i++) {
             PathSearch.Step s = path.get(i);
             boolean known = m.known(s.x, s.y, s.z) && m.known(s.x, s.y - 1, s.z);
-            if (s.guess && known && i > at + 1) return true;
+            if (s.guess && known && i > at + 1) return by("0 ", s);
             PathSearch.Step v = i > at || at > 0 ? path.get(Math.max(0, i - 1)) : null;
-            if (v != null && v.x != s.x && v.z != s.z && v.y == s.y && s.kind == PathSearch.Kind.WALK && s.dig.length == 0 && (i > at || Math.hypot(s.x + 0.5 - b.me.x(), s.z + 0.5 - b.me.z()) > 0.5)) for (int h = 0; h < 2; h++) if (shutAt(v.x, s.y + h, s.z) || shutAt(s.x, s.y + h, v.z)) return true;
-            if (!covered(s, s.x, s.y, s.z) || !covered(s, s.x, s.y + 1, s.z)) return true;
+            if (v != null && v.x != s.x && v.z != s.z && v.y == s.y && s.kind == PathSearch.Kind.WALK && s.dig.length == 0 && (i > at || Math.hypot(s.x + 0.5 - b.me.x(), s.z + 0.5 - b.me.z()) > 0.5)) for (int h = 0; h < 2; h++) if (shutAt(v.x, s.y + h, s.z) || shutAt(s.x, s.y + h, v.z)) return by("1 ", s);
+            if (!covered(s, s.x, s.y, s.z) || !covered(s, s.x, s.y + 1, s.z)) return by("2 ", s);
             if (!known || s.place) continue;
-            if (blocked(s) >= 0) { if (m.info(s.x, s.y - 1, s.z).is(Cells.LAVA | Cells.HURT)) return true; continue; }
+            if (blocked(s) >= 0) { if (m.info(s.x, s.y - 1, s.z).is(Cells.LAVA | Cells.HURT)) return by("3 ", s); continue; }
             Cells.Info feet = m.info(s.x, s.y, s.z), head = m.info(s.x, s.y + 1, s.z);
-            if (!PathSearch.open(feet) && !PathSearch.low(feet) || !PathSearch.open(head)) return true;
+            if (!PathSearch.open(feet) && !PathSearch.low(feet) || !PathSearch.open(head)) return by("4 ", s);
             if (s.kind != PathSearch.Kind.SWIM && s.kind != PathSearch.Kind.CLIMB
                     && Double.isNaN(PathSearch.floorY(m, s.x, s.y, s.z)) && !PathSearch.wet(feet)
-                    && !(i > 0 && path.get(i - 1).place)) return true;
+                    && !(i > 0 && path.get(i - 1).place)) return by("5 ", s);
         }
         PathSearch.Step s = path.get(at);
-        if (tooHigh(s)) return true;
-        return Math.abs(s.x - px) + Math.abs(s.z - pz) > 4 || s.y - py > 2;
+        if (tooHigh(s)) return by("6 ", s);
+        return (Math.abs(s.x - px) + Math.abs(s.z - pz) > 4 || s.y - py > 2) && by("far off", s);
     }
 
     /** I slipped off, or it was higher than it looked: no jump gets me up there from where my feet are now. */
@@ -853,7 +855,12 @@ public final class Nav {
         b.attend(s.x + 0.5, s.y - 0.5, s.z + 0.5);
     }
 
+    /** What I decided about ways lately, for whoever looks into a place where nothing worked. */
+    final ArrayDeque<String> told = new ArrayDeque<>();
+    String staleBy = "";
+    private void tell(String w) { told.add(b.tick + " " + w); if (told.size() > 60) told.poll(); }
     private void giveUp(PathSearch.Step s, String w) {
+        tell("gave up " + s + ": " + w);
         bad.put(P.pack(s.x, s.y, s.z), b.tick + 1200);
         digTicks = 0;
         placeSince = 0;

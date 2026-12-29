@@ -597,9 +597,9 @@ public final class Brain {
     /** What I know of the place where nothing worked, put on file for whoever looks into it: the last six of them. */
     int puzzle(String why) {
         Path f = link.folder();
-        if (f == null || store == null || !why.equals("asked for") && tick - puzzledAt < 6000) return 0;
+        if (f == null || store == null || !why.equals("asked for") && tick - puzzledAt < 2400) return 0;
         puzzledAt = tick; Path d = f.resolve("map").resolve(String.valueOf(puzzles++ % 6));
-        String t = why + "\n" + me.dimension() + " " + P.floor(me.x()) + " " + me.footY() + " " + P.floor(me.z()) + "\nblocks " + bag.countBuilding() + ", think " + nav.goal() + "\n" + status() + "\n";
+        String t = why + "\n" + me.dimension() + " " + P.floor(me.x()) + " " + me.footY() + " " + P.floor(me.z()) + "\nblocks " + bag.countBuilding() + ", think " + nav.goal() + "\n" + status() + "\n" + String.join("\n", nav.told) + "\n";
         io.execute(() -> { try { java.nio.file.Files.createDirectories(d); java.nio.file.Files.writeString(d.resolve("about.txt"), t.replaceAll("snap=.*?[,\\]]", "")); } catch (java.io.IOException ignored) { } });
         return store.copy(d, me.x(), me.z());
     }
@@ -1531,7 +1531,7 @@ public final class Brain {
         Task.R r;
         if (t.lost()) { t.note = "that was in " + t.born; nav.stop(); r = Task.R.FAIL; }
         else if (t.refused != null) { t.note = t.refused; r = Task.R.FAIL; }
-        else if (tick > t.deadline) { t.note = "it took too long: " + t.describe(); r = Task.R.FAIL; }
+        else if (tick > t.deadline) { if (t.name.equals("goto") || t.name.equals("travel") || t.name.equals("way_down")) puzzle("too long"); t.note = "it took too long: " + t.describe(); r = Task.R.FAIL; }
         else if (++t.active > 4800 && SMALL.contains(t.name)) { t.note = "it took too long: " + t.describe() + (nav.why.isEmpty() ? "" : " (" + nav.why + ")"); event("too_long", t.note + " at " + P.floor(me.x()) + " " + P.floor(me.y()) + " " + P.floor(me.z())); r = Task.R.FAIL; }
         else try { r = stuck(t) ? Task.R.FAIL : t.tick(out); }
         catch (RuntimeException | StackOverflowError | LinkageError e) { log("job " + t.name + " broke: " + e + " at " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?")); t.note = "internal error: " + e; r = Task.R.FAIL; }
