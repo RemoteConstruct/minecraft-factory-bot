@@ -147,6 +147,8 @@ public final class PathSearch {
         if (t < 0) return NO;
         t += risk;
         if (o.lavaSea && y >= 15 && y <= 33) t += 70;
+        // over there lava stands behind every other wall: any open way I know, however long, before a hole into the unknown
+        if (o.lavaSea && !o.bold && y <= 34) for (int d = 0; d < 5; d++) if (!w.known(x + (d == 0 ? 1 : d == 1 ? -1 : 0), y + (d == 4 ? 1 : 0), z + (d == 2 ? 1 : d == 3 ? -1 : 0))) t += 30;
         if (Names.ice(i.id)) t += 160; // a floor to walk on: there is water under it, and more comes out of it
         if (w.info(x, y + 1, z).is(Cells.GRAVITY)) t += 25;
         digs.add(p);

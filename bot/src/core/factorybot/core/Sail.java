@@ -97,7 +97,7 @@ final class Sail extends Task {
             }
             case 3 -> {
                 note = "by boat to " + P.floor(tx) + " " + P.floor(tz);
-                if (!a.riding()) { phase = 5; since = b.tick; return R.RUN; }
+                if (!a.riding()) { phase = 5; since = b.tick; cool = b.tick + 24; return R.RUN; }
                 double dx = tx - a.x(), dz = tz - a.z(), l = Math.hypot(dx, dz), went = Math.hypot(a.x() - lx, a.z() - lz);
                 lx = a.x(); lz = a.z();
                 if (l < 5) { why = "there"; phase = 4; return R.RUN; }
@@ -127,18 +127,21 @@ final class Sail extends Task {
             default -> {
                 note = "taking the boat along";
                 Sighting s = boat(7);
-                if (s == null || b.tick - since > 200) {
+                if (s == null || b.tick - since > 400) {
                     if (away) { b.push(new Tasks.Collect(b, Sail::isBoat, 8, 6), "the boat comes along"); away = false; return R.RUN; }
                     double far = Math.hypot(a.x() - ax, a.z() - az);
                     b.noSail = b.tick + (far > 20 ? 200 : 2400);
                     return done(String.format(Locale.ROOT, "%.0f blocks by boat%s", far, why.isEmpty() ? "" : ", " + why));
                 }
+                // light blows wear off before the next one lands: an axe breaks it at once, bare hands only in quick succession
+                boolean axe = b.bag.count(i -> i.kind.equals("axe") || i.kind.equals("sword")) > 0;
+                if (axe && !b.bag.hold(i -> i.kind.equals("axe") || i.kind.equals("sword"), i -> i.attack)) { cool = b.tick + 24; return R.RUN; }
                 double d = Math.sqrt(Math.pow(s.x - a.x(), 2) + Math.pow(s.y + 0.3 - a.eyeY(), 2) + Math.pow(s.z - a.z(), 2));
                 out.lookAt(a, s.x, s.y + 0.35, s.z); out.precise = true;
                 if (a.inWater()) out.jump = true;
                 if (d > 2.7) out.move(a, s.x - a.x(), s.z - a.z());
                 Avatar.Cross c = a.cross();
-                if (c != null && !c.block() && c.entity() == s.id && b.tick > cool) { away = true; out.attackTap = true; cool = b.tick + 11; }
+                if (c != null && !c.block() && c.entity() == s.id && b.tick > cool) { away = true; out.attackTap = true; cool = b.tick + (axe ? 24 : 5); }
             }
         }
         return R.RUN;
