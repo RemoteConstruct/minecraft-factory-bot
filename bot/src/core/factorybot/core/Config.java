@@ -9,7 +9,7 @@ public final class Config {
     public String linkDir = "factory-bot/bot-link";
     public String routesFile = "factory-bot/item_routes.json";
     public boolean linkCommands = true, watchWhilePlaying = true, runUnfocused = true, protectHome = true, travelDig = true, travelPlace = true,
-            barrelRoom = true, autoHome = true, spareHomeAnimals = true, useBenches = true, sideOres = true, shutMine = true, nightMine = true, overlay = false, fellWholeTree = true, replantTrees = true, autoRespawn = true, recoverAfterDeath = true, autoGather = true;
+            barrelRoom = true, autoHome = true, spareHomeAnimals = true, useBenches = true, sideOres = true, shutMine = true, nightMine = true, overlay = false, showPath = true, fellWholeTree = true, replantTrees = true, autoRespawn = true, recoverAfterDeath = true, autoGather = true;
     public int homeRadius = 24, eatAt = 14, pathNodes = 60000, viewBlocks = 96, raysPerTick = 260, searchRadius = 160, maxTreeLogs = 40, maxFurnaces = 6, autoResumeSeconds = 0;
     public double visionMillis = 1.2, hearing = 8;
     public String modulesFile = "", planFile = "", planAsk = "wait";
@@ -68,6 +68,7 @@ public final class Config {
         k.add(new Key("vision_millis", "Time limit per tick for looking, in milliseconds.", () -> "" + visionMillis, v -> visionMillis = Math.max(0.1, Math.min(10, Double.parseDouble(v)))));
         k.add(new Key("hearing_blocks", "Mobs moving this close are noticed without being seen, with a rough position.", () -> "" + hearing, v -> hearing = Math.max(0, Math.min(16, Double.parseDouble(v)))));
         k.add(new Key("path_nodes", "Limit for one path search.", () -> "" + pathNodes, v -> pathNodes = num(v, 2000, 400000)));
+        k.add(new Key("show_path", "Draw the way the bot means to go, what it digs and what it is after (also /bot path).", () -> "" + showPath, v -> showPath = bool(v)));
         k.add(new Key("overlay", "Show the debug overlay (also /bot debug).", () -> "" + overlay, v -> overlay = bool(v)));
         return k;
     }

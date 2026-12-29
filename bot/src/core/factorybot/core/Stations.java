@@ -169,7 +169,7 @@ public final class Stations implements Resolver.Ready {
         return (s, h, f) -> { for (Object[] o : l) { Module m = (Module) o[0]; if (m.station.contains(s) && m.heats(h) && m.flows(f)) return true; } return false; };
     }
     /** A module that would provide a station, smallest first. */
-    public Module offering(String station, String heat) { Module r = null; for (Module m : modules.values()) if (!Own.hand(m) && m.station.contains(station) && m.heats(heat) && (r == null || m.sx * m.sz < r.sx * r.sz)) r = m; return r; }
+    public Module offering(String station, String heat) { Module r = null; for (Module m : modules.values()) if ((!Own.hand(m) || Own.planned(m)) && m.station.contains(station) && m.heats(heat) && (r == null || m.sx * m.sz < r.sx * r.sz)) r = m; return r; }
 
     public JsonArray toJson() {
         JsonArray a = new JsonArray();

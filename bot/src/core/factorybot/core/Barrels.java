@@ -457,6 +457,32 @@ public final class Barrels {
         }
     }
 
+    private static final Set<String> MINE = Set.of("minecraft:cobblestone", "minecraft:dirt", "minecraft:cobbled_deepslate", "minecraft:netherrack", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:stone");
+    /** What I stood on while building and left there: outside before the door, and on top of the walls. */
+    List<Long> litter(Brain b) {
+        List<Long> l = new ArrayList<>();
+        for (int h = 7; h >= HIGH; h--) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) == 3 && b.mem.known(x + dx, y + h, z + dz) && MINE.contains(b.mem.info(x + dx, y + h, z + dz).id)) l.add(P.pack(x + dx, y + h, z + dz));
+        if (b.mem.info(x, y, z + 3).is(Cells.DOOR)) for (int h = 2; h >= 0; h--) for (int dz = 4; dz <= 5; dz++) if (b.mem.known(x, y + h, z + dz) && b.mem.info(x, y + h, z + dz).height > 0 && (h < 2 || MINE.contains(b.mem.info(x, y + h, z + dz).id)) && Flatten.mayGo(b.mem.info(x, y + h, z + dz))) l.add(P.pack(x, y + h, z + dz));
+        l.removeIf(p -> b.avoid.getOrDefault(p, 0L) > b.tick);
+        return l;
+    }
+    /** The way to the door free, and nothing left lying on the walls. */
+    public static final class Clean extends Task {
+        private int done; private long now = Long.MIN_VALUE;
+        Clean(Brain b) { super(b, "clean_room"); note = "my old steps round the barrel room"; }
+        public void childDone(Task c, boolean good) { if (now == Long.MIN_VALUE) return; if (good) done++; else b.avoid.put(now, b.tick + 24000); now = Long.MIN_VALUE; }
+        public R tick(Out out) {
+            Barrels s = b.room; if (s == null || !s.dim.equals(b.me.dimension())) return fail("there is no barrel room here");
+            List<Long> l = s.litter(b);
+            if (l.isEmpty()) { if (!b.scaffold.isEmpty() && steps++ < 2) { b.push(new Work.StepsDown(b, s.x, s.y, s.z + 6, null).within(60), "taking my steps down"); return R.RUN; } return done("took " + done + " old steps away"); }
+            // the way to the door comes first
+            now = l.get(l.size() - 1); for (long p : l) if (P.y(p) < s.y + HIGH) { now = p; break; }
+            if (b.me.menu() == null) b.push(new Tasks.Mine(b, P.x(now), P.y(now), P.z(now)).within(40), "my old step"); else { b.me.closeMenu(); now = Long.MIN_VALUE; }
+            return R.RUN;
+        }
+        private int steps;
+    }
+
     /** Something for a person: into the hand-out barrel, made first when there is none. */
     public static final class Deliver extends Task {
         private final String id;
@@ -554,6 +580,7 @@ public final class Barrels {
         }
         if (stands == WALLS && !b.room.screen && b.tick >= b.moveAt) { Map<String, Integer> own = b.owned(true); if (own.getOrDefault(TERMINAL, 0) > 0 && own.getOrDefault(CONNECTOR, 0) > 0) { b.moveAt = b.tick + 4000; return new Screen(b).within(200); } }
         if (stands > 0 && b.room.bed && b.bedAt != Long.MIN_VALUE && b.mem.known(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)) && !b.mem.info(P.x(b.bedAt), P.y(b.bedAt), P.z(b.bedAt)).is(Cells.BED)) b.room.bed = false;
+        if (stands > 0 && b.tick >= b.cleanAt && b.home != null && b.me.dayTime() < 11000 && Math.hypot(b.me.x() - b.room.x, b.me.z() - b.room.z) < 40) { b.cleanAt = b.tick + 600; if (!b.room.litter(b).isEmpty()) return new Clean(b).within(200); }
         if (stands > 0 && !b.room.bed && b.tick >= b.bedAtRoom && b.bedHere() && b.me.dayTime() < 9000) { b.bedAtRoom = b.tick + 12000; return new Bedroom(b).within(400); }
         if (stands > 0 && b.tick >= b.moveAt && b.room.free(b.chests) > 12 && MoveIn.loose(b, Set.of()) != null) { b.moveAt = b.tick + 4000; return new MoveIn(b).within(300); }
         return null;

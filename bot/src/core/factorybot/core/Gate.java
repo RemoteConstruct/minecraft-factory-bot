@@ -194,7 +194,7 @@ public final class Gate {
     /** Walk into a portal and wait until the world changes. */
     public static final class Go extends Task {
         private final String to;
-        private int tries, legs, kit;
+        private int tries, legs, kit, stepOut; private long outOf, inFrom, stoodIn = -99;
         private long gate = Long.MIN_VALUE, since, arrived;
         private boolean bricked; private double lookYaw; private long outAt; private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
         boolean bare;
@@ -205,8 +205,12 @@ public final class Gate {
         Go flee(boolean calm) { out = true; this.calm = calm; hurtAt = b.tick; return this; }
         public Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
+        private boolean shut(int x, int y, int z) { return b.mem.known(x, y, z) && (b.mem.info(x, y, z).height >= 0.9 || b.mem.info(x, y + 1, z).height >= 0.9); }
         /** In front of it or behind it, never beside the frame: from there it cannot be walked into. */
         private Goal front(int x, int y, int z) {
+            // round it stands my room: through its door, the back is walled up
+            long room = b.me.dimension().equals("minecraft:the_nether") ? Haven.spot(b) : Long.MIN_VALUE;
+            if (room != Long.MIN_VALUE && tries < 3) return new Goal.At(P.x(room), P.y(room), P.z(room));
             if (tries > 2) { // any side of it, but on its floor or one above: from the cellar below there is no getting in
                 List<Goal> l = new ArrayList<>(); double r = 1.8 + tries * 0.4;
                 for (int a = -3; a <= 3; a++) for (int c = -3; c <= 3; c++) if (a * a + c * c <= r * r) for (int h = 0; h <= 1; h++) l.add(new Goal.At(x + a, y + h, z + c));
@@ -215,6 +219,8 @@ public final class Gate {
             boolean alongX = false;
             for (int d = -1; d <= 1; d += 2) { String i = b.mem.info(x + d, y, z).id; if (i.endsWith("nether_portal") || i.endsWith("obsidian")) alongX = true; }
             int ax = alongX ? 0 : 1, az = alongX ? 1 : 0;
+            boolean one = shut(x + ax, y, z + az), two = shut(x - ax, y, z - az);
+            if (one != two) return new Goal.Near(one ? x - ax : x + ax, y, one ? z - az : z + az, 0.9);
             return new Goal.Any(List.of(new Goal.Near(x + ax, y, z + az, 1.2), new Goal.Near(x - ax, y, z - az, 1.2)));
         }
         public R tick(Out out) {
@@ -312,8 +318,18 @@ if (b.bag.count("minecraft:cobblestone") < Haven.NEED && !Work.bring(b, Map.of("
             int x = P.x(gate), y = P.y(gate), z = P.z(gate);
             while (b.mem.info(x, y - 1, z).id.equals("minecraft:nether_portal")) y--;
             Cells.Info here = b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()));
+            if (b.tick < outOf) {
+                if (!here.id.equals("minecraft:nether_portal") && b.tick > outOf - 45) { outOf = 0; b.nav.stop(); return R.RUN; }
+                Nav.State s = Tasks.walk(b, out, new Goal.Away(new double[][] {{x + 0.5, z + 0.5}}, 2.2), new Nav.Style());
+                if (s != Nav.State.MOVING && s != Nav.State.ARRIVED) { double ox = b.me.x() - x - 0.5, oz = b.me.z() - z - 0.5; boolean ax = b.mem.info(x + 1, y, z).is(Cells.PORTAL) || b.mem.info(x - 1, y, z).is(Cells.PORTAL); out.move(b.me, ax ? 0 : ox >= 0 ? 1 : -1, ax ? oz >= 0 ? 1 : -1 : 0); }
+                return R.RUN;
+            }
             if (here.id.equals("minecraft:nether_portal")) { // stand still, it takes four seconds
                 if (since == 0) since = b.tick;
+                // only just come through it: it takes nobody back before he has been out of it once
+                if (b.tick - stoodIn > 3) inFrom = b.tick;
+                stoodIn = b.tick;
+                if (b.tick - inFrom > 130 && stepOut < 4) { stepOut++; since = 0; near = false; b.log("travel: this portal does not take me, out of it and in again"); outOf = b.tick + 60; }
                 if (b.tick - since > 300) { since = 0; tries++; gate = Long.MIN_VALUE; }
                 return R.RUN;
             }

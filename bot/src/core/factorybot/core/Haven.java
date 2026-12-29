@@ -51,7 +51,7 @@ public final class Haven extends Task {
         high = 1; while (high < 8 && portal(x, y + high, z)) high++;
         // the side that takes less work, and never one with lava in it
         double[] cost = new double[2];
-        for (int s = 0; s < 2; s++) { side = s == 0 ? 1 : -1; for (int u = -1; u <= wide; u++) for (int v = -1; v <= high; v++) for (int w = 1; w <= 4; w++) { int[] c = at(u, v, w); Cells.Info i = b.mem.info(c[0], c[1], c[2]); if (i.is(Cells.LAVA)) cost[s] += 100; else if (!b.mem.known(c[0], c[1], c[2])) cost[s] += 0.5; else if (v >= 0 && v < high && u >= 0 && u < wide && i.height > 0) cost[s] += i.breakable() ? 2 : 100; else if (v == -1 && i.height <= 0) cost[s] += 1.5; } }
+        for (int s = 0; s < 2; s++) { side = s == 0 ? 1 : -1; for (int u = -1; u <= wide; u++) for (int v = -1; v <= high; v++) for (int w = 1; w <= 4; w++) { int[] c = at(u, v, w); Cells.Info i = b.mem.info(c[0], c[1], c[2]); if (i.is(Cells.LAVA)) cost[s] += 100; else if (!b.mem.known(c[0], c[1], c[2])) cost[s] += 0.5; else if (v >= 0 && v < high && u >= 0 && u < wide && i.height > 0) cost[s] += i.breakable() ? 2 : 100; else if (v == -1 && i.height <= 0) cost[s] += 1.5; } int[] f = at(0, -1, 4); if (b.mem.known(f[0], f[1], f[2]) && !firm(f)) cost[s] += 6; }
         side = cost[0] <= cost[1] ? 1 : -1;
         return high <= 4 && wide <= 4 && Math.min(cost[0], cost[1]) < 100;
     }
@@ -62,14 +62,37 @@ public final class Haven extends Task {
         // the back of the portal first, from outside
         for (int v = -1; v < high; v++) for (int u = 0; u < wide; u++) l.add(at(u, v, -1));
         for (int w = 1; w <= 3; w++) for (int u = 0; u < wide; u++) l.add(at(u, -1, w));
+        l.addAll(steps());
         for (int v = 0; v < high; v++) for (int w = 1; w <= 2; w++) { l.add(at(-1, v, w)); l.add(at(wide, v, w)); }
         for (int w = 1; w <= 2; w++) for (int u = 0; u < wide; u++) l.add(at(u, high, w));
         for (int v = 0; v < high; v++) for (int u = 0; u < wide; u++) if (u != 0 || v > 1) l.add(at(u, v, 3));
         return l;
     }
+    /** What it takes to walk up to the door from outside: a doorstep, and stairs down from it where the ground lies lower. The old way in may be behind the new wall. */
+    private List<int[]> steps() {
+        List<int[]> l = new ArrayList<>();
+        for (int k = 0; k < Math.max(1, stairs); k++) { if (k > 0) l.add(at(0, -1 - k, 3 + k)); l.add(at(0, -1 - k, 4 + k)); }
+        return l;
+    }
+    /** From the doorstep I see how far down the ground lies. Once: later my own steps would count as ground. */
+    private boolean measured(Out out) {
+        if (stairs >= 0) return true;
+        int[] o = at(0, 0, 3), f = at(0, -2, 6);
+        if (looked == 0) { if (gos++ > 200) stairs = 1; if (!go(o, out)) return false; looked = b.tick; }
+        out.lookAt(b.me, f[0] + 0.5, f[1], f[2] + 0.5);
+        if (b.tick - looked < 24) return false;
+        stairs = 1;
+        for (int k = 0; k <= 4; k++) { int[] c = at(0, -1 - k, 4 + k); if (b.mem.info(c[0], c[1], c[2]).is(Cells.LAVA)) break; if (firm(c) && !b.mem.info(c[0], c[1], c[2]).id.equals(BRICK)) { stairs = k; break; } }
+        if (stairs > b.bag.count(BRICK) / 2) stairs = 1;
+        b.log("haven: " + stairs + " steps up to the door");
+        return true;
+    }
+    private boolean measuredOnce; private long looked; private int gos;
+    private int stairs = -1;
     private static String door(Brain b) { for (int k = 0; k < 36; k++) { ItemView i = b.me.bag().get(k); if (!i.empty() && i.id.endsWith("_door") && !i.id.contains("iron") && !i.id.contains("trap")) return i.id; } return ""; }
     static boolean hasDoor(Brain b) { return !door(b).isEmpty(); }
-    private R stop(String why) { b.havenAt = b.tick + 6000; b.nav.stop(); return fail(why); }
+    /** Half a room is worse than none: what stands of it may be dug through again. */
+    private R stop(String why) { b.walling.clear(); b.havenAt = b.tick + 6000; b.nav.stop(); return fail(why); }
     private boolean go(int[] c, Out out) {
         double dx = c[0] + 0.5 - b.me.x(), dz = c[2] + 0.5 - b.me.z();
         if (Math.hypot(dx, dz) < 0.36 && Math.abs(b.me.y() - c[1]) < 0.6) { b.nav.stop(); return true; }
@@ -93,6 +116,7 @@ public final class Haven extends Task {
         }
         // out of the way with what fills the room, never a chest or a machine
         for (int v = high - 1; v >= 0; v--) for (int w = 1; w <= 2; w++) for (int u = 0; u < wide; u++) { int[] c = at(u, v, w); if (clear(c)) return R.RUN; }
+        for (int v = 1; v >= 0; v--) if (clear(at(0, v, 4))) return R.RUN;
         for (int v = 1; v >= 0; v--) { int[] c = at(0, v, 3); if (!b.mem.info(c[0], c[1], c[2]).is(Cells.DOOR) && clear(c)) return R.RUN; }
         // what stands stays: nobody digs through his own new wall to get round the corner
         b.walling.clear(); for (int[] c : walls()) if (b.mem.info(c[0], c[1], c[2]).id.equals(BRICK)) b.walling.add(P.pack(c[0], c[1], c[2]));
@@ -104,11 +128,16 @@ public final class Haven extends Task {
         }
         if (next != null) {
             note = "a safe room round the portal, " + open + " to go";
+            // half a block or stairs stand there: no wall, and nothing can be put into them
+            Cells.Info full = b.mem.info(next[0], next[1], next[2]);
+            if (full.height > 0 && !full.is(Cells.AIR | Cells.REPLACEABLE | Cells.PORTAL) && clear(next)) return R.RUN;
             if (b.bag.count(BRICK) == 0) return stop("no more stone for the safe room");
             tried.merge(P.pack(next[0], next[1], next[2]), 1, Integer::sum);
             if (tried.get(P.pack(next[0], next[1], next[2])) > 1) { StringBuilder q = new StringBuilder(); for (int[] f : Avatar.FACE) { Cells.Info i = b.mem.info(next[0] + f[0], next[1] + f[1], next[2] + f[2]); q.append(' ').append(Names.path(i.id)).append(b.mem.known(next[0] + f[0], next[1] + f[1], next[2] + f[2]) ? "" : "?"); } b.log("haven: once more " + P.str(P.pack(next[0], next[1], next[2])) + ", round it" + q + ", " + err); }
             b.push(new Tasks.Place(b, BRICK, next[0], next[1], next[2], false).within(15), "a wall round the portal"); return R.RUN;
         }
+        if (!b.mem.info(at(0, 0, 3)[0], y, at(0, 0, 3)[2]).is(Cells.DOOR) && firm(at(0, -1, 3)) && !measured(out)) return R.RUN;
+        if (stairs > 1 && !measuredOnce) { measuredOnce = true; return R.RUN; }
         if (open > 0 && rounds++ < 3) { tried.clear(); return R.RUN; }
         if (open > 0 && rounds == 4) for (int[] c : walls()) if (!firm(c)) b.log("haven: nothing holds " + P.str(P.pack(c[0], c[1], c[2])));
         int[] d = at(0, 0, 3), in = at(0, 0, 2);

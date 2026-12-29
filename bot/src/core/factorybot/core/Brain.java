@@ -422,7 +422,7 @@ public final class Brain {
     long noField = -1, noFish = -1;
     public String farmDim = "";
     /** The bed that is set as the place to wake up. */
-    long bedAt = Long.MIN_VALUE, bedAtRoom;
+    long bedAt = Long.MIN_VALUE, bedAtRoom, cleanAt;
     public final Worth worths = new Worth(this);
     /** What I carry and what lies in the chests at home: things that cost no journey. */
     Map<String, Integer> atHand() {
@@ -1663,7 +1663,8 @@ public final class Brain {
     /** Out in the open at night only in armour. 32 of 51 deaths up there came at night, most of them with next to nothing on, on the way to a furnace or a chest. Under ground the night is as good as the day. */
     boolean nightWork() { return cfg.night.equals("work") && armed() && me.health() > 8; }
     /** Next to nothing on: whatever there is to do up there waits for the light, or is done from a hole in the ground. */
-    boolean bareNight() { return nightWork() && me.armor() < BARE; }
+    boolean bareNight() { return BARE_NIGHT && nightWork() && me.armor() < BARE; }
+    public static boolean BARE_NIGHT = Boolean.getBoolean("barenight");
     static final int BARE = Integer.getInteger("BARE", 8);
     /** Not ready for anything below the surface yet: no weapon, or nothing better than a wooden pickaxe. */
     boolean green() { return !armed() || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 1) == 0; }

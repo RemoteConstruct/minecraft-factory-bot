@@ -1,1 +1,3525 @@
-{"version": 2, "note": "Steps run top to bottom. \"status\" says how sure we are. \"hours\" are estimates in game hours and real hours; only six early steps are measured. Items come first; the castle is built in three parts between the long item steps, and the machines stay in the yard.", "phases": {"0": "Survive", "1": "First machines", "2": "The Nether", "3": "Brass age", "4": "Castle", "5": "Reach further", "6": "Everything"}, "yard": {"cell": [13, 11], "note": "module cells in the workshop, 1 cell = 13 x 11 blocks including walkways"}, "steps": [{"id": "tools", "phase": 0, "title": "First tools", "why": "Stone tools make everything after this faster", "needs": [], "do": [{"get": "minecraft:wooden_pickaxe", "count": 1}, {"get": "minecraft:stone_pickaxe", "count": 1}, {"get": "minecraft:stone_axe", "count": 1}, {"get": "minecraft:stone_sword", "count": 1}], "danger": "low", "status": "ready", "hours": {"game_low": 0.1, "game": 0.1, "game_high": 0.2, "real_1x": 0.1, "real_3_8x": 0.0, "basis": "measured: 2 real minutes at 3.8x"}, "after": []}, {"id": "home", "phase": 0, "title": "Home spot, storage and light", "why": "Things the bot carries are lost on death, things in chests are not", "needs": [], "do": [{"get": "minecraft:chest", "count": 2}, {"get": "minecraft:furnace", "count": 1}, {"get": "minecraft:torch", "count": 12}, {"order": {"task": "home"}}, {"place_storage": 2}], "after": ["tools"], "alternatives": "If you already have a base with chests, stand in it and use /bot home; this step is then skipped", "status": "ready", "hours": {"game_low": 0.6, "game": 0.6, "game_high": 0.9, "real_1x": 0.6, "real_3_8x": 0.1, "basis": "measured: 9 real minutes at 3.8x"}}, {"id": "food", "phase": 0, "title": "Food first, then the mine", "why": "Hunger ended more runs than anything else. 12 meals, sticks, a table and spare pickaxes before the first trip down", "needs": [], "do": [{"get": "minecraft:cooked_beef", "count": 12}, {"note": "cooked pork, mutton, chicken or bread are just as good"}, {"get": "minecraft:stick", "count": 16}, {"get": "minecraft:stone_pickaxe", "count": 3}, {"get": "minecraft:crafting_table", "count": 1}], "danger": "low", "after": ["home"], "status": "ready", "hours": {"game_low": 0.2, "game": 0.4, "game_high": 0.8, "real_1x": 0.4, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "iron", "phase": 0, "title": "First iron", "why": "An iron pickaxe as early as possible: it mines twice as fast and gets everything the first machines need", "needs": [], "do": [{"get": "minecraft:shield", "count": 1}, {"get": "minecraft:iron_helmet", "count": 1}, {"note": "Shield and helmet are six iron and more than halve the deaths in caves (216 test fights), so they come before the pickaxe"}, {"get": "minecraft:iron_pickaxe", "count": 1}, {"note": "Then a real weapon"}, {"get": "minecraft:iron_sword", "count": 1}, {"get": "minecraft:bucket", "count": 1}], "danger": "medium", "after": ["food"], "status": "ready", "hours": {"game_low": 0.6, "game": 0.6, "game_high": 0.9, "real_1x": 0.6, "real_3_8x": 0.2, "basis": "measured: 10 real minutes at 3.8x"}}, {"id": "armor", "phase": 1, "title": "Iron armor", "why": "Skeletons and zombies are the biggest danger early on. 24 iron for the whole set", "needs": [], "do": [{"get": "minecraft:iron_chestplate", "count": 1}, {"get": "minecraft:iron_leggings", "count": 1}, {"get": "minecraft:iron_helmet", "count": 1}, {"get": "minecraft:iron_boots", "count": 1}, {"note": "dressed"}, {"get": "minecraft:iron_axe", "count": 1}], "after": ["iron"], "danger": "medium", "status": "ready", "hours": {"game_low": 0.8, "game": 0.8, "game_high": 1.1, "real_1x": 0.8, "real_3_8x": 0.2, "basis": "measured: 12 real minutes at 3.8x"}}, {"id": "bed", "phase": 0, "title": "Bed at home", "why": "So that dying means waking up at home and not at the other end of the map", "needs": [], "do": [{"get": "minecraft:white_bed", "count": 1}], "after": ["armor"], "alternatives": "Any wool colour is fine. Without sheep: 4 string make 1 wool. The bot digs in at night until it has one", "status": "ready", "hours": {"game_low": 0.1, "game": 0.3, "game_high": 0.8, "real_1x": 0.3, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}, "minutes": 12}, {"id": "farm1", "phase": 0, "title": "Wheat field at home", "why": "Bread without hunting. It grows while the bot works", "needs": [], "after": ["iron", "food"], "do": [{"order": {"task": "farm"}}], "status": "ready", "hours": {"game_low": 0.1, "game": 0.2, "game_high": 0.4, "real_1x": 0.2, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}, "warning": "Plan.java refuses the order \"farm\" (not in its list), so this step is dropped when the plan is read"}, {"id": "stock1", "phase": 0, "title": "Material for the cannon and the first machine", "why": "Only what the first machine needs. Later machines gather their own", "needs": [], "do": [{"get": "minecraft:andesite", "count": 48}, {"get": "minecraft:iron_ingot", "count": 48}, {"get": "minecraft:kelp", "count": 14}, {"get": "minecraft:oak_log", "count": 16}, {"get": "minecraft:coal", "count": 16}, {"get": "minecraft:cooked_beef", "count": 12}], "danger": "medium", "after": ["armor"], "alternatives": "Kelp grows in every ocean and is the only way to make belts", "status": "ready", "hours": {"game_low": 0.9, "game": 0.9, "game_high": 1.4, "real_1x": 0.9, "real_3_8x": 0.2, "basis": "measured: 15 real minutes at 3.8x"}}, {"id": "cannon", "phase": 1, "title": "Schematicannon", "why": "It prints every machine and the castle from files, so nothing is placed wrong", "needs": [], "do": [{"get": "create:schematicannon", "count": 1}, {"get": "create:schematic_table", "count": 1}, {"get": "minecraft:gunpowder", "count": 2}], "after": ["stock1"], "alternatives": "1 gunpowder is about 400 blocks, so 2 print the first six machines. Without creepers: 1 flint, 2 sugar and 3 charcoal make 3 gunpowder. String: 3 wool in a millstone turned by a hand crank, or flax", "status": "ready", "hours": {"game_low": 1.4, "game": 1.4, "game_high": 2.1, "real_1x": 1.4, "real_3_8x": 0.4, "basis": "measured: 22 real minutes at 3.8x"}}, {"id": "build_press_1", "phase": 1, "title": "Build PRESS_1", "why": "Iron sheets are the key to fans, mixers, saws, pumps and tanks. This is the first machine for that reason", "do": [{"build_module": "PRESS_1", "yard": [0, 0]}], "done": {"module": "PRESS_1"}, "alternatives": "The very first sheets can also be pressed with a hand-fed press over a depot", "status": "ready", "materials": {"create:belt_connector": 2, "create:mechanical_press": 1, "create:encased_chain_drive": 3, "create:water_wheel": 1, "minecraft:andesite": 8, "quark:oak_chest": 2, "create:andesite_funnel": 2, "minecraft:polished_andesite": 24}, "after": ["cannon"], "needs": [], "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "food_store", "phase": 0, "title": "Food for the first days", "why": "The bot stops mining when it is hungry and has no food", "needs": [], "do": [{"get": "minecraft:cooked_beef", "count": 16}, {"note": "cooked pork, mutton, chicken or bread are just as good"}], "danger": "low", "after": ["build_press_1"], "status": "ready", "hours": {"game_low": 0.2, "game": 0.4, "game_high": 0.8, "real_1x": 0.4, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_iron_1", "phase": 1, "title": "Build IRON_1, the iron farm", "why": "Cobblestone from water and lava, milled and washed: about 46 iron ingots an hour by itself. After dying the bot takes iron out of a chest and does not go mining for an hour", "do": [{"get": "minecraft:lava_bucket", "count": 1}, {"build_module": "IRON_1"}], "done": {"module": "IRON_1"}, "status": "ready", "materials": {"create:water_wheel": 7, "create:gearbox": 4, "create:large_cogwheel": 3, "create:cogwheel": 10, "create:shaft": 7, "create:encased_chain_drive": 4, "create:mechanical_drill": 3, "create:millstone": 3, "create:chute": 4, "create:andesite_belt_funnel": 2, "minecraft:chest": 3, "minecraft:iron_bars": 1, "create:encased_fan": 1, "minecraft:andesite": 53, "create:belt_connector": 2}, "after": ["build_press_1"], "needs": [], "danger": "low", "hours": {"game_low": 0.5, "game": 0.9, "game_high": 1.6, "real_1x": 0.9, "real_3_8x": 0.2, "basis": "guess, scaled from CROP_1"}}, {"id": "build_mix_1", "phase": 1, "title": "Build MIX_1", "why": "Andesite alloy at half the price, dough, dyes and hundreds more", "do": [{"get": "create:wrench", "count": 1}, {"get": "create:goggles", "count": 1}, {"build_module": "MIX_1", "yard": [1, 0]}], "done": {"module": "MIX_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 11, "create:gearbox": 1, "create:shaft": 2, "create:large_cogwheel": 2, "create:cogwheel": 1, "create:mechanical_mixer": 1, "create:basin": 1, "create:chute": 1, "quark:oak_chest": 2, "minecraft:hopper": 1, "minecraft:polished_andesite": 36}, "after": ["build_press_1"], "needs": [], "hours": {"game_low": 0.4, "game": 0.7, "game_high": 1.4, "real_1x": 0.7, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_smelt_1", "phase": 1, "title": "Build SMELT_1", "why": "Smelts a whole stack at once with a fan and one bucket of lava. A furnace needs 10 seconds a piece", "needs": [], "do": [{"get": "minecraft:lava_bucket", "count": 1}, {"build_module": "SMELT_1", "yard": [4, 2]}], "after": ["build_mix_1"], "status": "ready", "danger": "low", "done": {"module": "SMELT_1"}, "unlocks": {"items_makeable_after": 9305, "new_items": 0, "adds": ["SMELT_FAN"], "stocked_kinds": 0}, "hours": {"game_low": 0.6, "game": 1.0, "game_high": 2.0, "real_1x": 1.0, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:chest": 2, "create:chute": 1, "minecraft:iron_bars": 1, "create:encased_fan": 1, "create:gearbox": 1, "create:water_wheel": 1, "create:encased_chain_drive": 2, "create:shaft": 1, "minecraft:andesite": 9, "create:andesite_funnel": 1, "create:belt_connector": 1}}, {"id": "build_pack_1", "phase": 1, "title": "Build PACK_1", "why": "Turns nuggets into ingots and ingots into blocks (also cardboard)", "do": [{"build_module": "PACK_1", "yard": [2, 0]}], "done": {"module": "PACK_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 12, "create:mechanical_press": 1, "create:encased_chain_drive": 4, "create:basin": 1, "create:chute": 1, "quark:oak_chest": 2, "minecraft:hopper": 1, "minecraft:polished_andesite": 20}, "after": ["build_mix_1"], "needs": [], "hours": {"game_low": 0.5, "game": 0.8, "game_high": 1.5, "real_1x": 0.8, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_mill_1", "phase": 1, "title": "Build MILL_1", "why": "Flour, dyes, crushed ore: more metal from every ore", "do": [{"build_module": "MILL_1", "yard": [3, 0]}], "done": {"module": "MILL_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 7, "create:gearbox": 1, "create:millstone": 1, "minecraft:hopper": 2, "quark:oak_chest": 2, "create:andesite_funnel": 1, "minecraft:polished_andesite": 16}, "after": ["build_pack_1"], "needs": [], "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_wash_1", "phase": 1, "title": "Build WASH_1", "why": "Gravel to iron nuggets and flint, sand to clay, crushed ore to nuggets", "do": [{"build_module": "WASH_1", "yard": [4, 0]}], "done": {"module": "WASH_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 10, "create:belt_connector": 2, "create:gearbox": 3, "create:shaft": 3, "create:large_cogwheel": 2, "create:cogwheel": 2, "create:encased_fan": 1, "minecraft:oak_sign": 1, "minecraft:hopper": 1, "quark:oak_chest": 2, "create:andesite_funnel": 1, "minecraft:polished_andesite": 54}, "after": ["build_mill_1"], "needs": [], "hours": {"game_low": 0.6, "game": 1, "game_high": 2, "real_1x": 1, "real_3_8x": 0.3, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_smoke_1", "phase": 1, "title": "Build SMOKE_1", "why": "Cooks food by the stack: 16 meat in about a minute", "do": [{"build_module": "SMOKE_1", "yard": [0, 1]}], "done": {"module": "SMOKE_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 10, "create:belt_connector": 2, "create:gearbox": 3, "create:shaft": 3, "create:large_cogwheel": 2, "create:cogwheel": 2, "create:encased_fan": 1, "minecraft:campfire": 1, "minecraft:oak_sign": 1, "minecraft:hopper": 1, "quark:oak_chest": 2, "create:andesite_funnel": 1, "minecraft:polished_andesite": 54}, "after": ["build_wash_1"], "needs": [], "hours": {"game_low": 0.5, "game": 0.9, "game_high": 1.8, "real_1x": 0.9, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_saw_1", "phase": 1, "title": "Build SAW_1", "why": "Shafts, moulds, tracks and couplers, and stone shapes in bulk", "needs": [], "do": [{"build_module": "SAW_1", "yard": [0, 3]}], "after": ["build_smoke_1"], "status": "ready", "danger": "low", "done": {"module": "SAW_1"}, "unlocks": {"items_makeable_after": 9393, "new_items": 88, "adds": ["SAW"], "stocked_kinds": 0}, "hours": {"game_low": 0.6, "game": 1.0, "game_high": 2.0, "real_1x": 1.0, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:chest": 2, "create:chute": 1, "create:mechanical_saw": 1, "create:depot": 1, "create:cogwheel": 2, "create:water_wheel": 1, "minecraft:andesite": 6, "create:andesite_funnel": 1, "create:belt_connector": 1}}, {"id": "build_crop_1", "phase": 1, "title": "Build CROP_1", "why": "A wheat field that harvests and sows itself: bread for good, without hunting", "do": [{"build_module": "CROP_1"}], "done": {"module": "CROP_1"}, "status": "ready", "materials": {"create:gearbox": 1, "create:shaft": 5, "create:water_wheel": 1, "create:mechanical_bearing": 1, "minecraft:andesite": 9, "create:linear_chassis": 7, "minecraft:chest": 2, "create:portable_storage_interface": 2, "create:mechanical_harvester": 4, "minecraft:hopper": 1, "minecraft:dirt": 66, "minecraft:wheat_seeds": 54}, "after": ["build_saw_1"], "needs": [], "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "food2", "phase": 1, "title": "Big food store", "why": "Food for the Nether and for long building days", "needs": [], "do": [{"order": {"task": "hunt", "count": 16}}, {"get": "minecraft:cooked_beef", "count": 48}], "danger": "low", "after": ["build_crop_1"], "status": "ready", "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "gear", "phase": 2, "title": "Gear for the Nether", "why": "Blazes burn and gold keeps piglins calm", "needs": [], "do": [{"get": "minecraft:diamond_pickaxe", "count": 1}, {"get": "minecraft:golden_helmet", "count": 1}, {"get": "minecraft:cobblestone", "count": 64}, {"get": "minecraft:flint_and_steel", "count": 1}, {"get": "minecraft:obsidian", "count": 10}, {"note": "empty_blaze_burner needs netherrack, so the first 2 are made inside the Nether: bring 8 iron sheets and a crafting table"}, {"get": "create:iron_sheet", "count": 8}, {"get": "minecraft:crafting_table", "count": 1}], "danger": "medium", "after": ["food2"], "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets", "status": "ready", "hours": {"game_low": 1.5, "game": 3, "game_high": 6, "real_1x": 3, "real_3_8x": 0.8, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "portal", "phase": 2, "title": "Portal at home", "why": "Only way to netherrack, quartz, soul sand and blazes", "needs": [], "do": [{"order": {"task": "portal"}}], "done": {"dimension_seen": "minecraft:the_nether"}, "after": ["gear"], "status": "ready", "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1.5, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "nether_mine", "phase": 2, "title": "First Nether trip, close to the portal", "why": "Quartz for electron tubes, soul sand for the haunting fan", "needs": [], "do": [{"get": "minecraft:quartz", "count": 48}, {"get": "minecraft:netherrack", "count": 64}, {"get": "minecraft:soul_sand", "count": 8}], "danger": "high", "after": ["portal"], "status": "ready", "hours": {"game_low": 1.2, "game": 2.4, "game_high": 5.5, "real_1x": 2.4, "real_3_8x": 0.6, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "nether_extras", "phase": 2, "title": "Second look round the Nether", "why": "Things for later that only grow in some parts of the Nether. Nothing here is worth a long search now", "needs": [], "do": [{"get": "minecraft:glowstone_dust", "count": 32}, {"get": "minecraft:magma_block", "count": 16}, {"get": "minecraft:basalt", "count": 8}, {"get": "minecraft:crimson_stem", "count": 16}, {"get": "minecraft:warped_stem", "count": 16}, {"get": "minecraft:nether_wart", "count": 8}, {"note": "Basalt: STONE_1 needs one block to copy, and the castle wants 4,096 polished basalt. The stems and wart save a second trip"}], "danger": "high", "after": ["nether_mine"], "status": "ready", "hours": {"game_low": 1.2, "game": 2.4, "game_high": 5.5, "real_1x": 2.4, "real_3_8x": 0.6, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}, "minutes": 20}, {"id": "burners", "phase": 2, "title": "Two empty blaze burners", "why": "Made at home, so that nobody stands in the Nether looking for iron", "needs": [], "do": [{"get": "create:empty_blaze_burner", "count": 2}], "danger": "low", "after": ["nether_mine", "build_press_1"], "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done", "status": "ready", "hours": {"game_low": 1, "game": 3, "game_high": 8, "real_1x": 3, "real_3_8x": 0.8, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "blaze", "phase": 2, "title": "Catch 2 blazes", "why": "A blaze burner is the only heat source for brass", "needs": [], "do": [{"get": "create:blaze_burner", "count": 2}, {"get": "minecraft:blaze_rod", "count": 4}, {"note": "Find a fortress by looking for dark brick lines from high spots. Right-click a blaze with an empty burner, block its fireballs with the shield"}], "danger": "high", "after": ["nether_mine", "burners"], "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done", "status": "ready", "hours": {"game_low": 1, "game": 3, "game_high": 8, "real_1x": 3, "real_3_8x": 0.8, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_mix_hot_1", "phase": 3, "title": "Build MIX_HOT_1", "why": "Brass. Everything smart in Create is made of it", "do": [{"build_module": "MIX_HOT_1", "yard": [2, 1]}], "done": {"module": "MIX_HOT_1"}, "status": "ready", "materials": {"create:water_wheel": 1, "minecraft:andesite": 10, "create:gearbox": 1, "create:shaft": 2, "create:large_cogwheel": 2, "create:cogwheel": 1, "create:mechanical_mixer": 1, "create:basin": 1, "create:blaze_burner": 1, "create:chute": 1, "quark:oak_chest": 2, "minecraft:hopper": 1, "minecraft:polished_andesite": 36}, "after": ["blaze"], "needs": [], "hours": {"game_low": 0.5, "game": 0.9, "game_high": 1.8, "real_1x": 0.9, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_stone_1", "phase": 3, "title": "Build STONE_1", "why": "20 stone blocks per second from one water wheel. This is what makes a castle possible", "do": [{"build_module": "STONE_1", "yard": [3, 1]}], "done": {"module": "STONE_1"}, "alternatives": "Until it stands, cobblestone is mined by hand", "status": "ready", "materials": {"createcobblestone:mechanical_generator": 1, "create:water_wheel": 1, "minecraft:andesite": 8, "create:chute": 1, "quark:oak_chest": 1, "minecraft:polished_andesite": 9}, "after": ["build_mix_hot_1"], "needs": [], "hours": {"game_low": 0.4, "game": 0.8, "game_high": 1.6, "real_1x": 0.8, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_deploy_1", "phase": 3, "title": "Build DEPLOY_1", "why": "Casings and all \"click with an item\" recipes", "do": [{"build_module": "DEPLOY_1", "yard": [4, 1]}], "done": {"module": "DEPLOY_1"}, "status": "ready", "materials": {"create:belt_connector": 2, "create:encased_chain_drive": 3, "create:water_wheel": 1, "minecraft:andesite": 8, "quark:oak_chest": 3, "create:andesite_funnel": 2, "create:deployer": 1, "minecraft:hopper": 1, "minecraft:polished_andesite": 24}, "after": ["build_stone_1"], "needs": [], "hours": {"game_low": 0.5, "game": 1, "game_high": 2, "real_1x": 1, "real_3_8x": 0.3, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_tree_1", "phase": 1, "title": "Build TREE_1", "why": "The wood farm: logs without walking, for planks, sticks, charcoal and casings", "do": [{"build_module": "TREE_1"}], "done": {"module": "TREE_1"}, "status": "ready", "materials": {"create:gearbox": 1, "create:shaft": 6, "create:water_wheel": 1, "create:mechanical_bearing": 1, "minecraft:dirt": 11, "minecraft:oak_sapling": 9, "create:radial_chassis": 1, "create:linear_chassis": 11, "create:mechanical_saw": 1, "minecraft:andesite": 8, "create:deployer": 1, "minecraft:chest": 2, "create:portable_storage_interface": 2, "minecraft:hopper": 1}, "after": ["build_deploy_1"], "needs": [], "hours": {"game_low": 0.3, "game": 0.5, "game_high": 1, "real_1x": 0.5, "real_3_8x": 0.1, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_craft5_1", "phase": 3, "title": "Build CRAFT5_1", "why": "Recipes bigger than 3x3, like crushing wheels", "do": [{"build_module": "CRAFT5_1", "yard": [2, 2]}], "done": {"module": "CRAFT5_1"}, "status": "ready", "materials": {"create:mechanical_crafter": 25, "minecraft:hopper": 1, "quark:oak_chest": 1, "create:cogwheel": 1, "create:shaft": 1, "create:water_wheel": 2, "minecraft:andesite": 12, "minecraft:stone_button": 1, "minecraft:polished_andesite": 54}, "after": ["build_tree_1"], "needs": [], "hours": {"game_low": 1.5, "game": 3, "game_high": 6, "real_1x": 3, "real_3_8x": 0.8, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_crush_1", "phase": 3, "title": "Build CRUSH_1", "why": "Half of the iron farm: cobblestone to gravel here, gravel to iron nuggets in WASH_1. Doubles ore as well", "do": [{"get": "create:crushing_wheel", "count": 2}, {"build_module": "CRUSH_1", "yard": [3, 2]}], "done": {"module": "CRUSH_1"}, "status": "ready", "materials": {"create:crushing_wheel": 2, "create:shaft": 1, "create:gearbox": 1, "create:encased_chain_drive": 3, "create:water_wheel": 1, "minecraft:andesite": 7, "quark:oak_chest": 2, "create:andesite_funnel": 1, "minecraft:hopper": 1, "minecraft:polished_andesite": 24}, "after": ["build_craft5_1"], "needs": [], "hours": {"game_low": 1, "game": 2, "game_high": 4, "real_1x": 2, "real_3_8x": 0.5, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_haunt_1", "phase": 3, "title": "Build HAUNT_2", "why": "Basalt becomes netherrack and blackstone comes from cobblestone, so the Nether is rarely needed again", "do": [{"build_module": "HAUNT_2", "yard": [1, 1]}], "done": {"module": "HAUNT_2"}, "status": "ready", "materials": {"minecraft:chest": 2, "create:chute": 1, "minecraft:soul_campfire": 1, "create:encased_fan": 1, "create:gearbox": 1, "create:water_wheel": 1, "create:encased_chain_drive": 2, "create:shaft": 1, "minecraft:andesite": 7, "create:andesite_funnel": 1, "create:belt_connector": 1}, "after": ["build_crush_1"], "needs": [], "hours": {"game_low": 0.5, "game": 0.9, "game_high": 1.8, "real_1x": 0.9, "real_3_8x": 0.2, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_mix_fluid_1", "phase": 3, "title": "Build MIX_FLUID_1", "why": "Mixing with water, milk, paint. The biggest single unlock: train colours, dough, cardboard, concrete", "needs": [], "do": [{"build_module": "MIX_FLUID_1", "yard": [1, 3]}, {"note": "Fluids go straight into the basin with a bucket. No pump and no tank"}], "after": ["build_haunt_1"], "status": "ready", "danger": "low", "done": {"module": "MIX_FLUID_1"}, "unlocks": {"items_makeable_after": 10582, "new_items": 1189, "adds": ["MIX_FLUID"], "stocked_kinds": 0}, "hours": {"game_low": 0.8, "game": 1.3, "game_high": 2.5, "real_1x": 1.3, "real_3_8x": 0.3, "basis": "guess: setup 1.3 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:polished_andesite": 36, "minecraft:andesite": 11, "minecraft:chest": 2, "create:gearbox": 1, "create:water_wheel": 1, "create:chute": 1, "create:blaze_burner": 1, "create:shaft": 2, "minecraft:hopper": 1, "create:basin": 1, "create:cogwheel": 1, "create:large_cogwheel": 2, "create:mechanical_mixer": 1}}, {"id": "build_pack_hot_1", "phase": 3, "title": "Build PACK_HOT_1", "why": "Pressing with heat, lava or a fluid: seed oil, cast iron, granite", "needs": [], "do": [{"build_module": "PACK_HOT_1", "yard": [3, 3]}, {"collect_all": "collect_build_pack_hot_1.csv", "count": 1}, {"collect_all": "collect_build_pack_hot_1_8.csv", "count": 8}, {"collect_all": "collect_build_pack_hot_1_16.csv", "count": 16}], "after": ["build_mix_fluid_1"], "status": "ready", "danger": "low", "done": {"module": "PACK_HOT_1"}, "unlocks": {"items_makeable_after": 12572, "new_items": 141, "adds": ["PACK_PLUS"], "stocked_kinds": 9}, "hours": {"game_low": 0.9, "game": 1.5, "game_high": 3.0, "real_1x": 1.5, "real_3_8x": 0.4, "basis": "guess: setup 1.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:polished_andesite": 20, "minecraft:andesite": 11, "minecraft:chest": 2, "create:chute": 1, "create:encased_chain_drive": 4, "create:water_wheel": 1, "minecraft:hopper": 1, "create:basin": 1, "create:mechanical_press": 1, "create:blaze_burner": 1}}, {"id": "build_seq_1", "phase": 3, "title": "Build SEQ_1", "why": "Precision mechanisms and other step by step parts", "do": [{"build_module": "SEQ_1", "yard": [0, 2]}], "done": {"module": "SEQ_1"}, "status": "ready", "materials": {"create:belt_connector": 3, "quark:oak_chest": 5, "create:andesite_funnel": 2, "create:deployer": 3, "minecraft:hopper": 3, "create:encased_chain_drive": 8, "create:shaft": 2, "create:water_wheel": 1, "minecraft:andesite": 6, "minecraft:polished_andesite": 33}, "after": ["build_pack_hot_1"], "needs": [], "hours": {"game_low": 0.8, "game": 1.5, "game_high": 3, "real_1x": 1.5, "real_3_8x": 0.4, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "build_spout_1", "phase": 3, "title": "Build SPOUT_1", "why": "Filling recipes: bottles, buckets, coated items", "do": [{"build_module": "SPOUT_1", "yard": [1, 2]}], "done": {"module": "SPOUT_1"}, "status": "ready", "materials": {"create:belt_connector": 2, "quark:oak_chest": 2, "create:andesite_funnel": 2, "create:spout": 1, "create:mechanical_pump": 1, "create:item_drain": 1, "create:gearbox": 1, "create:shaft": 2, "create:cogwheel": 1, "create:water_wheel": 1, "minecraft:andesite": 6, "minecraft:polished_andesite": 21}, "after": ["build_seq_1"], "needs": [], "hours": {"game_low": 0.5, "game": 1, "game_high": 2, "real_1x": 1, "real_3_8x": 0.3, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}}, {"id": "chipped", "phase": 5, "title": "Benches for decoration blocks", "why": "One table does every Chipped recipe and a stonecutter every stone shape: about 7,300 items on demand, none made in advance", "needs": [], "do": [{"get": "chipped:mason_table", "count": 1}, {"get": "minecraft:stonecutter", "count": 1}, {"get": "minecraft:smithing_table", "count": 1}, {"get": "farmersdelight:cutting_board", "count": 1}, {"note": "One Chipped table is enough for the bot. The other six are only for people"}], "after": ["build_spout_1"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 9305, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.3, "game": 0.6, "game_high": 1.2, "real_1x": 0.6, "real_3_8x": 0.2, "basis": "guess: setup 0.6 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "terminal_parts", "phase": 5, "title": "Parts for the storage terminal", "why": "Tom's Simple Storage: one screen that shows and searches every chest. This is what makes asking for things quick", "needs": [], "do": [{"get": "toms_storage:storage_terminal", "count": 1}, {"get": "toms_storage:inventory_connector", "count": 1}, {"get": "toms_storage:inventory_cable", "count": 16}, {"get": "toms_storage:inventory_cable_connector", "count": 8}, {"get": "toms_storage:crafting_terminal", "count": 1}, {"note": "Needs 5 diamonds and about 9 ender pearls: enderman hunts, or pearls a player puts in a chest"}], "after": ["chipped"], "status": "ready", "danger": "medium", "unlocks": {"items_makeable_after": 9305, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.4, "game": 0.8, "game_high": 1.5, "real_1x": 0.8, "real_3_8x": 0.2, "basis": "guess: setup 0.8 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "desk", "phase": 4, "title": "Hand-out desk", "why": "Terminal, connector and one hand-out chest by the entrance. Ask in chat with /bot get, or take it from the screen", "needs": [], "do": [{"note": "By hand it is one minute: terminal on a wall, cable to every chest row, one connector per row"}, {"note": "Works from day one without this step: /bot get <item> <n>, then /bot deposit <item> 0 x y z"}, {"note": "New bot code needed first: order \"deliver\": get + deposit in the hand-out chest; placing the terminal blocks"}], "after": ["terminal_parts"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 10582, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.1, "game": 0.2, "game_high": 0.5, "real_1x": 0.2, "real_3_8x": 0.1, "basis": "guess: setup 0.2 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "everything", "phase": 5, "title": "Stock everything the castle can already make", "why": "Keeps the shared parts and slow things in the chests, so most other things are one or two steps away. Replaces the old list, which tried 1,455 things that cannot be made yet", "needs": [], "do": [{"collect_all": "collect_now.csv", "count": 1}, {"collect_all": "collect_now_4.csv", "count": 4}, {"collect_all": "collect_now_8.csv", "count": 8}, {"collect_all": "collect_now_16.csv", "count": 16}], "after": ["build_crush_1"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 10582, "new_items": 0, "adds": [], "stocked_kinds": 478}, "hours": {"game_low": 17.7, "game": 31.1, "game_high": 55.6, "real_1x": 31.1, "real_3_8x": 8.2, "basis": "guess: setup 0.0 h + stocking 31.1 h (calculated amounts x assumed speeds)"}}, {"id": "everything_2", "phase": 5, "title": "Stock what the saw and the fluid mixer add", "why": "Same again for the things SAW_1 and MIX_FLUID_1 opened up", "needs": [], "do": [{"collect_all": "collect_everything_2.csv", "count": 1}, {"collect_all": "collect_everything_2_4.csv", "count": 4}, {"collect_all": "collect_everything_2_8.csv", "count": 8}, {"collect_all": "collect_everything_2_16.csv", "count": 16}], "after": ["everything", "build_saw_1", "build_mix_fluid_1"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 10582, "new_items": 0, "adds": [], "stocked_kinds": 91}, "hours": {"game_low": 2.9, "game": 5.3, "game_high": 10.2, "real_1x": 5.3, "real_3_8x": 1.4, "basis": "guess: setup 0.0 h + stocking 5.3 h (calculated amounts x assumed speeds)"}}, {"id": "gather_more", "phase": 5, "title": "Longer gathering list, overworld", "why": "The bot only knows 98 things to pick up. Flowers, saplings, new stones, corals, tfmg ores and leaves follow from data lines (sources_more.json)", "needs": [], "do": [{"get": "minecraft:shears", "count": 2}, {"collect_all": "collect_gather_more.csv", "count": 1}, {"collect_all": "collect_gather_more_4.csv", "count": 4}, {"collect_all": "collect_gather_more_8.csv", "count": 8}, {"collect_all": "collect_gather_more_16.csv", "count": 16}, {"note": "One trip per biome: ocean, jungle, desert, taiga, swamp, mushroom, lush cave, deep mine"}, {"note": "New bot code needed first: merge sources_more.json into sources.json; trips by biome, all wanted things of a biome in one go"}], "after": ["build_crush_1", "build_saw_1", "build_mix_fluid_1"], "status": "designed, not proven", "danger": "medium", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 11720, "new_items": 1138, "adds": ["GATHER_MORE", "SHEARS"], "stocked_kinds": 199}, "hours": {"game_low": 8.8, "game": 16.2, "game_high": 30.4, "real_1x": 16.2, "real_3_8x": 4.3, "basis": "guess: setup 6.0 h + stocking 10.2 h (calculated amounts x assumed speeds)"}, "new_code": "merge sources_more.json into sources.json; trips by biome, all wanted things of a biome in one go"}, {"id": "hand_skills", "phase": 5, "title": "Hand skills", "why": "Breaking glass, letting copper weather, milk and fish buckets, pouring concrete, maps and books", "needs": [], "do": [{"collect_all": "collect_hand_skills.csv", "count": 1}, {"collect_all": "collect_hand_skills_4.csv", "count": 4}, {"collect_all": "collect_hand_skills_8.csv", "count": 8}, {"collect_all": "collect_hand_skills_16.csv", "count": 16}, {"note": "Put all copper kinds out on the first day of this step: weathering runs by itself for days"}, {"note": "New bot code needed first: seven small bot jobs, no machine; plus two sequenced recipes whose steps are missing in recipes_all.json"}], "after": ["gather_more"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 12218, "new_items": 498, "adds": ["HAND_BUCKET", "HAND_GLASS", "HAND_MISC", "HAND_OXIDISE", "HAND_POUR", "SEQ_DATA", "SMITH_2"], "stocked_kinds": 66}, "hours": {"game_low": 2.3, "game": 4.2, "game_high": 7.9, "real_1x": 4.2, "real_3_8x": 1.1, "basis": "guess: setup 1.0 h + stocking 3.2 h (calculated amounts x assumed speeds)"}, "new_code": "seven small bot jobs, no machine; plus two sequenced recipes whose steps are missing in recipes_all.json"}, {"id": "silk", "phase": 5, "title": "Silk touch pickaxe", "why": "Ores as blocks, corals, sculk, mushrooms, crystals", "needs": [], "do": [{"get": "minecraft:diamond_pickaxe", "count": 1}, {"get": "enchantinginfuser:enchanting_infuser", "count": 1}, {"get": "minecraft:bookshelf", "count": 15}, {"collect_all": "collect_silk.csv", "count": 1}, {"collect_all": "collect_silk_4.csv", "count": 4}, {"collect_all": "collect_silk_8.csv", "count": 8}, {"collect_all": "collect_silk_16.csv", "count": 16}, {"note": "The infuser lets you choose the enchantment"}, {"note": "New bot code needed first: use the enchanting infuser; choose the right tool per block"}], "after": ["gather_more"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 12374, "new_items": 156, "adds": ["SILK"], "stocked_kinds": 97}, "hours": {"game_low": 2.6, "game": 4.6, "game_high": 8.7, "real_1x": 4.6, "real_3_8x": 1.2, "basis": "guess: setup 1.5 h + stocking 3.1 h (calculated amounts x assumed speeds)"}, "new_code": "use the enchanting infuser; choose the right tool per block"}, {"id": "claim", "phase": 4, "title": "Claim the castle land", "why": "24 chunks is exactly one player's limit", "needs": [], "do": [{"order": {"task": "claim", "area": "castle", "chunks": [6, 4]}}], "after": ["everything"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.1, "game": 0.1, "game_high": 0.2, "real_1x": 0.1, "real_3_8x": 0.0, "basis": "guess: setup 0.1 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "build_spout_any_1", "phase": 3, "title": "Build SPOUT_ANY_1", "why": "Honey, chocolate, dye, dragon breath, acid: any fluid in, and bottles emptied", "needs": [], "do": [{"build_module": "SPOUT_ANY_1", "yard": [2, 3]}], "after": ["build_mix_fluid_1"], "status": "ready", "danger": "low", "done": {"module": "SPOUT_ANY_1"}, "unlocks": {"items_makeable_after": 12431, "new_items": 57, "adds": ["SPOUT_ANY", "DRAIN"], "stocked_kinds": 0}, "hours": {"game_low": 0.6, "game": 1.0, "game_high": 2.0, "real_1x": 1.0, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:polished_andesite": 21, "minecraft:andesite": 7, "create:gearbox": 1, "create:water_wheel": 1, "create:andesite_funnel": 1, "minecraft:chest": 2, "create:shaft": 2, "create:spout": 1, "create:mechanical_pump": 1, "create:cogwheel": 1, "create:item_drain": 1, "create:belt_connector": 1}}, {"id": "build_roll_1", "phase": 3, "title": "Build ROLL_1", "why": "Rods and wires for everything electric", "needs": [], "do": [{"build_module": "ROLL_1", "yard": [4, 3]}, {"collect_all": "collect_build_roll_1.csv", "count": 1}, {"collect_all": "collect_build_roll_1_8.csv", "count": 8}], "after": ["gather_more"], "status": "ready", "danger": "low", "done": {"module": "ROLL_1"}, "unlocks": {"items_makeable_after": 12616, "new_items": 44, "adds": ["ROLL"], "stocked_kinds": 6}, "hours": {"game_low": 1.6, "game": 2.7, "game_high": 5.2, "real_1x": 2.7, "real_3_8x": 0.7, "basis": "guess: setup 1.0 h + stocking 1.7 h (calculated amounts x assumed speeds)"}}, {"id": "mob_farm", "phase": 5, "title": "Mob tower and animal pens", "why": "Gunpowder, bones, string, pearls, music discs and heads without waiting for night; animals for eggs and scute", "needs": [], "do": [{"collect_all": "collect_mob_farm.csv", "count": 1}, {"collect_all": "collect_mob_farm_4.csv", "count": 4}, {"collect_all": "collect_mob_farm_8.csv", "count": 8}, {"note": "Gunpowder without creepers: 2 coal + 1 blaze powder make 3 in MIX_1, or 1 flint + 2 sugar + 3 charcoal make 3 by hand"}, {"note": "New bot code needed first: build a dark tower (schematic to make), stand and collect, breed animals"}], "after": ["silk"], "status": "designed, not proven", "danger": "high", "ask": "Build the mob tower 90 blocks east?", "unlocks": {"items_makeable_after": 13029, "new_items": 413, "adds": ["MOB_FARM", "ANIMALS"], "stocked_kinds": 53}, "hours": {"game_low": 6.1, "game": 10.7, "game_high": 20.5, "real_1x": 10.7, "real_3_8x": 2.8, "basis": "guess: setup 7.0 h + stocking 3.7 h (calculated amounts x assumed speeds)"}, "new_code": "build a dark tower (schematic to make), stand and collect, breed animals"}, {"id": "arrows", "phase": 2, "title": "Bow and arrows", "why": "For ghasts and the dragon. The mob farm gives arrows by the way; the bot has to learn to shoot first", "needs": [], "do": [{"get": "minecraft:bow", "count": 1}, {"get": "minecraft:arrow", "count": 64}], "danger": "medium", "after": ["mob_farm"], "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets", "status": "ready", "hours": {"game_low": 1.5, "game": 3, "game_high": 6, "real_1x": 3, "real_3_8x": 0.8, "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"}, "minutes": 15}, {"id": "castle_stock", "phase": 4, "title": "Castle materials", "why": "33,204 blocks. Stone kinds come from STONE_1, only wood is gathered by hand", "needs": [], "do": [{"get": "minecraft:oak_log", "count": 2068, "where": "castle chests"}, {"get": "minecraft:polished_basalt", "count": 4096, "where": "castle chests"}, {"get": "create:limestone", "count": 3980, "where": "castle chests"}, {"get": "minecraft:cobblestone", "count": 1604, "where": "castle chests"}, {"get": "minecraft:lantern", "count": 224, "where": "castle chests"}, {"get": "minecraft:stone_brick_stairs", "count": 32, "where": "castle chests"}, {"get": "minecraft:stone_bricks", "count": 17788, "where": "castle chests"}, {"get": "minecraft:glass", "count": 376, "where": "castle chests"}, {"get": "minecraft:chiseled_stone_bricks", "count": 8, "where": "castle chests"}, {"get": "minecraft:oak_planks", "count": 3136, "where": "castle chests"}, {"get": "create:scoria", "count": 676, "where": "castle chests"}, {"get": "minecraft:gunpowder", "count": 90}], "after": ["claim"], "status": "ready", "danger": "low", "alternatives": "The bot may build one floor at a time: schematic castle_1_ground first", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 4, "game": 7, "game_high": 14, "real_1x": 7, "real_3_8x": 1.8, "basis": "guess: setup 7.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "castle_1", "phase": 4, "title": "Castle: Ground floor", "why": "Printed by the cannon", "needs": [], "do": [{"build": "castle_1_ground", "at": "castle", "up": 0}], "after": ["castle_stock"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 1.3, "game": 2.4, "game_high": 4, "real_1x": 2.4, "real_3_8x": 0.6, "basis": "guess: setup 2.4 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "nether_gather", "phase": 5, "title": "One big Nether pass", "why": "All plants, trees, ores and stones of the Nether in one list, five biomes", "needs": [], "do": [{"collect_all": "collect_nether_gather.csv", "count": 1}, {"collect_all": "collect_nether_gather_4.csv", "count": 4}, {"collect_all": "collect_nether_gather_8.csv", "count": 8}, {"collect_all": "collect_nether_gather_16.csv", "count": 16}, {"note": "New bot code needed first: biome search in the Nether, piglin and lava rules for long trips"}], "after": ["silk", "hand_skills"], "status": "designed, not proven", "danger": "high", "ask": "Go for the big Nether pass? Fire resistance potions first.", "unlocks": {"items_makeable_after": 13733, "new_items": 704, "adds": ["GATHER_NETHER", "MOB_NETHER"], "stocked_kinds": 163}, "hours": {"game_low": 13.3, "game": 24.2, "game_high": 44.4, "real_1x": 24.2, "real_3_8x": 6.4, "basis": "guess: setup 8.0 h + stocking 16.2 h (calculated amounts x assumed speeds)"}, "new_code": "biome search in the Nether, piglin and lava rules for long trips"}, {"id": "castle_2", "phase": 4, "title": "Castle: Upper floor", "why": "Printed by the cannon", "needs": [], "do": [{"build": "castle_2_upper", "at": "castle", "up": 9}], "after": ["castle_1"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.8, "game": 1.5, "game_high": 3, "real_1x": 1.5, "real_3_8x": 0.4, "basis": "guess: setup 1.5 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "build_mix_super_1", "phase": 3, "title": "Build MIX_SUPER_1", "why": "Blaze cakes make the burner blue: titanium alloy and other top alloys", "needs": [], "do": [{"build_module": "MIX_SUPER_1", "yard": [0, 4]}, {"collect_all": "collect_build_mix_super_1.csv", "count": 1}], "after": ["mob_farm"], "status": "ready", "danger": "low", "done": {"module": "MIX_SUPER_1"}, "unlocks": {"items_makeable_after": 13755, "new_items": 22, "adds": ["MIX_SUPER"], "stocked_kinds": 2}, "hours": {"game_low": 1.0, "game": 1.7, "game_high": 3.3, "real_1x": 1.7, "real_3_8x": 0.4, "basis": "guess: setup 1.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"}, "materials": {"minecraft:polished_andesite": 36, "minecraft:andesite": 11, "minecraft:chest": 2, "create:gearbox": 1, "create:water_wheel": 1, "create:chute": 1, "create:blaze_burner": 1, "create:shaft": 2, "minecraft:hopper": 1, "create:basin": 1, "create:cogwheel": 1, "create:large_cogwheel": 2, "create:mechanical_mixer": 1}}, {"id": "build_seq_any_1", "phase": 3, "title": "Build SEQ_ANY_1", "why": "Sequenced parts by themselves on a loop. The bot no longer carries the half made part from machine to machine", "needs": [], "do": [{"build_module": "SEQ_ANY_1", "yard": [1, 4]}], "after": ["build_saw_1", "build_spout_any_1"], "status": "designed, not proven", "danger": "low", "done": {"module": "SEQ_ANY_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 1, "game": 2, "game_high": 4, "real_1x": 2, "real_3_8x": 0.5, "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "build_coke_1", "phase": 6, "title": "Build COKE_1", "why": "Coal coke for steel and creosote. Eight ovens, because creosote drips slowly", "needs": [], "do": [{"build_module": "COKE_1", "room": "COKE"}, {"note": "Needs cast iron: PACK_HOT_1 or MIX_HOT_1 first"}], "after": ["build_mix_fluid_1"], "status": "ready", "danger": "low", "done": {"module": "COKE_1"}, "unlocks": {"items_makeable_after": 13786, "new_items": 31, "adds": ["TFMG_COKING"], "stocked_kinds": 0}, "hours": {"game_low": 1, "game": 2, "game_high": 4, "real_1x": 2, "real_3_8x": 0.5, "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "build_blast_1", "phase": 6, "title": "Build SILICON_1", "why": "Silicon for chips and solar parts", "needs": [], "do": [{"build_module": "SILICON_1"}], "after": ["build_coke_1", "gather_more", "build_pack_hot_1"], "status": "ready", "danger": "medium", "done": {"module": "SILICON_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 13803, "new_items": 17, "adds": ["TFMG_INDUSTRIAL_BLASTING", "TFMG_HOT_BLAST", "TFMG_AIR", "TFMG_CASTING"], "stocked_kinds": 0}, "hours": {"game_low": 3, "game": 5, "game_high": 10, "real_1x": 5, "real_3_8x": 1.3, "basis": "guess: setup 5.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "materials": {"tfmg:blast_furnace_output": 1, "tfmg:fireproof_bricks": 12, "tfmg:fireproof_brick_reinforcement": 12, "minecraft:chest": 2, "create:andesite_funnel": 1, "create:mechanical_pump": 1, "tfmg:casting_basin": 1, "minecraft:hopper": 1, "create:cogwheel": 1, "create:water_wheel": 1, "minecraft:andesite": 8}}, {"id": "build_vat_1", "phase": 6, "title": "Build VAT_1", "why": "Aluminium, concrete, acid, rubber and plastic", "needs": [], "do": [{"build_module": "VAT_1", "room": "VAT"}, {"collect_all": "collect_build_vat_1.csv", "count": 1}, {"collect_all": "collect_build_vat_1_4.csv", "count": 4}], "after": ["build_blast_1"], "status": "designed, not proven", "danger": "medium", "done": {"module": "VAT_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 13870, "new_items": 67, "adds": ["TFMG_VAT"], "stocked_kinds": 2}, "hours": {"game_low": 2.1, "game": 3.2, "game_high": 6.4, "real_1x": 3.2, "real_3_8x": 0.9, "basis": "guess: setup 3.0 h + stocking 0.2 h (calculated amounts x assumed speeds)"}, "new_code": "none beyond the module entry in modules.json"}, {"id": "oil", "phase": 6, "title": "Pumpjack and DISTIL_1", "why": "Crude oil into six fuels; plastic and rubber start here", "needs": [], "do": [{"build_module": "DISTIL_1", "room": "DISTIL"}, {"collect_all": "collect_oil.csv", "count": 1}, {"note": "New bot code needed first: find an oil deposit, carry the oil home or build the tower there"}], "after": ["build_vat_1", "build_spout_any_1"], "status": "designed, not proven", "danger": "medium", "done": {"module": "DISTIL_1"}, "ask": "Look for an oil field now?", "unlocks": {"items_makeable_after": 13911, "new_items": 41, "adds": ["OIL", "TFMG_DISTILLATION"], "stocked_kinds": 2}, "hours": {"game_low": 3.3, "game": 6.5, "game_high": 14.9, "real_1x": 6.5, "real_3_8x": 1.7, "basis": "guess: setup 6.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"}, "new_code": "find an oil deposit, carry the oil home or build the tower there"}, {"id": "build_wind_1", "phase": 6, "title": "Build WIND_1", "why": "Coils and resistors", "needs": [], "do": [{"build_module": "WIND_1", "room": "WIND"}], "after": ["oil"], "status": "designed, not proven", "danger": "low", "done": {"module": "WIND_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 13923, "new_items": 12, "adds": ["TFMG_WINDING", "TFMG_POLARIZING"], "stocked_kinds": 0}, "hours": {"game_low": 0.6, "game": 1.0, "game_high": 2.0, "real_1x": 1.0, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "new_code": "none beyond the module entry in modules.json"}, {"id": "cannon_melt", "phase": 6, "title": "Build CANNON_MELT_1", "why": "Molten bronze, cast iron, nethersteel", "needs": [], "do": [{"build_module": "CANNON_MELT_1", "room": "CANNON"}], "after": ["build_pack_hot_1"], "status": "designed, not proven", "danger": "low", "done": {"module": "CANNON_MELT_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 13927, "new_items": 4, "adds": ["CANNON_MELT"], "stocked_kinds": 0}, "hours": {"game_low": 0.6, "game": 1.0, "game_high": 2.0, "real_1x": 1.0, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "new_code": "none beyond the module entry in modules.json"}, {"id": "cannon_cast", "phase": 6, "title": "Build CANNON_CAST_1", "why": "Cannon parts: pour, wait, bore", "needs": [], "do": [{"build_module": "CANNON_CAST_1", "room": "CANNON_CAST"}, {"collect_all": "collect_cannon_cast.csv", "count": 1}, {"note": "New bot code needed first: build and break the sand mould for every shape"}], "after": ["cannon_melt", "build_blast_1", "build_mix_super_1"], "status": "designed, not proven", "danger": "low", "done": {"module": "CANNON_CAST_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 14001, "new_items": 74, "adds": ["CANNON_CAST"], "stocked_kinds": 74}, "hours": {"game_low": 6.7, "game": 12.3, "game_high": 23.0, "real_1x": 12.3, "real_3_8x": 3.2, "basis": "guess: setup 4.0 h + stocking 8.3 h (calculated amounts x assumed speeds)"}, "new_code": "build and break the sand mould for every shape"}, {"id": "end_dragon", "phase": 6, "title": "End: find the stronghold, dragon, gather", "why": "One pass: dragon breath and head, end cities, all betterend plants, ores and trees", "needs": [], "do": [{"get": "minecraft:ender_eye", "count": 16}, {"get": "minecraft:diamond_chestplate", "count": 1}, {"collect_all": "collect_end_dragon.csv", "count": 1}, {"collect_all": "collect_end_dragon_4.csv", "count": 4}, {"collect_all": "collect_end_dragon_8.csv", "count": 8}, {"collect_all": "collect_end_dragon_16.csv", "count": 16}, {"note": "New bot code needed first: End travel, dragon fight, void safety"}], "after": ["nether_gather"], "status": "designed, not proven", "danger": "high", "ask": "Go to the End and fight the dragon? The bot has never done this. You can also clear the dragon yourself.", "unlocks": {"items_makeable_after": 14876, "new_items": 875, "adds": ["DIM_END", "BOSS_DRAGON"], "stocked_kinds": 238}, "hours": {"game_low": 9.3, "game": 17.8, "game_high": 35.8, "real_1x": 17.8, "real_3_8x": 4.7, "basis": "guess: setup 12.0 h + stocking 5.8 h (calculated amounts x assumed speeds)"}, "new_code": "End travel, dragon fight, void safety"}, {"id": "end_benches", "phase": 6, "title": "End benches", "why": "Thallasium, terminite and aeternium, infusion ring, forged heads", "needs": [], "do": [{"build_module": "END_BENCH_1", "room": "END_BENCH"}, {"collect_all": "collect_end_benches.csv", "count": 1}, {"collect_all": "collect_end_benches_4.csv", "count": 4}, {"note": "New bot code needed first: click the smelter, anvil and infusion pedestals"}], "after": ["end_dragon"], "status": "designed, not proven", "danger": "low", "done": {"module": "END_BENCH_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 14946, "new_items": 70, "adds": ["BOT_ALLOY", "BOT_ANVIL", "BOT_INFUSE"], "stocked_kinds": 3}, "hours": {"game_low": 0.9, "game": 1.5, "game_high": 3.0, "real_1x": 1.5, "real_3_8x": 0.4, "basis": "guess: setup 1.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"}, "new_code": "click the smelter, anvil and infusion pedestals"}, {"id": "aether", "phase": 6, "title": "Aether pass and AETHER_1", "why": "One pass: skyroot, zanite, gravitite, icestone, flowers", "needs": [], "do": [{"get": "minecraft:glowstone", "count": 14}, {"get": "minecraft:water_bucket", "count": 1}, {"build_module": "AETHER_1", "room": "AETHER"}, {"collect_all": "collect_aether.csv", "count": 1}, {"collect_all": "collect_aether_4.csv", "count": 4}, {"collect_all": "collect_aether_8.csv", "count": 8}, {"collect_all": "collect_aether_16.csv", "count": 16}, {"note": "New bot code needed first: glowstone portal, dimension name aether:the_aether"}], "after": ["mob_farm"], "status": "designed, not proven", "danger": "high", "done": {"module": "AETHER_1"}, "ask": "Go to the Aether? A fall there ends at the overworld.", "unlocks": {"items_makeable_after": 15085, "new_items": 139, "adds": ["DIM_AETHER", "AETHER"], "stocked_kinds": 44}, "hours": {"game_low": 3.9, "game": 7.6, "game_high": 15.0, "real_1x": 7.6, "real_3_8x": 2.0, "basis": "guess: setup 6.0 h + stocking 1.6 h (calculated amounts x assumed speeds)"}, "new_code": "glowstone portal, dimension name aether:the_aether"}, {"id": "build_veins", "phase": 5, "title": "VEIN_1: endless ore", "why": "Raw diamond, emerald and redstone and what is made of them; bulk iron, copper, gold without mining", "needs": [], "do": [{"build_module": "VEIN_1", "yard": [2, 4]}, {"note": "Do iron and gold first: most of the later gathering is iron, gold and copper"}, {"note": "New bot code needed first: read the vein finder, build at the vein, empty the chest on the way"}], "after": ["build_seq_any_1"], "status": "designed, not proven", "danger": "medium", "done": {"module": "VEIN_1"}, "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 15088, "new_items": 3, "adds": ["DRILL"], "stocked_kinds": 0}, "hours": {"game_low": 2, "game": 4, "game_high": 9, "real_1x": 4, "real_3_8x": 1.1, "basis": "guess: setup 4.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "new_code": "read the vein finder, build at the vein, empty the chest on the way"}, {"id": "small_machines", "phase": 6, "title": "Small special machines", "why": "Freezing, ending, magnet, 6 wide crafter, coil charger, grinder", "needs": [], "do": [{"build_module": "FREEZE_1", "room": "FREEZE"}, {"build_module": "ENDFAN_1", "room": "ENDFAN"}, {"build_module": "MAGNET_1", "room": "MAGNET"}, {"build_module": "CRAFT6_1", "room": "BIGCRAFT6"}, {"build_module": "CHARGE_1", "room": "CHARGE"}, {"collect_all": "collect_small_machines.csv", "count": 1}, {"collect_all": "collect_small_machines_4.csv", "count": 4}, {"note": "Also ENDFAN_1, MAGNET_1, CRAFT6_1 and CHARGE_1. Few items each, so they come late"}], "after": ["end_dragon", "build_roll_1"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 15104, "new_items": 16, "adds": ["FREEZE", "ENDFAN", "MAGNET", "BIGCRAFT6", "CHARGE", "GRIND", "XP"], "stocked_kinds": 2}, "hours": {"game_low": 2.9, "game": 5.6, "game_high": 10.9, "real_1x": 5.6, "real_3_8x": 1.5, "basis": "guess: setup 4.0 h + stocking 1.6 h (calculated amounts x assumed speeds)"}, "new_code": "none beyond the module entry in modules.json"}, {"id": "castle_3", "phase": 4, "title": "Castle: Roofs and towers", "why": "Printed by the cannon", "needs": [], "do": [{"build": "castle_3_roofs", "at": "castle", "up": 17}], "after": ["castle_2"], "status": "ready", "danger": "low", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.4, "game": 0.7, "game_high": 1.5, "real_1x": 0.7, "real_3_8x": 0.2, "basis": "guess: setup 0.7 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "storage", "phase": 4, "title": "Sorted storage", "why": "Every kind in one place. About 1,500 kinds in stock need only 3 vaults or 45 double chests", "needs": [], "do": [{"sort_storage": "storage_map.csv"}], "after": ["castle_3"], "status": "chests ready, vaults untested", "danger": "low", "unlocks": {"items_makeable_after": 13755, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 0.5, "game": 1, "game_high": 2, "real_1x": 1, "real_3_8x": 0.3, "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "nuclear", "phase": 6, "title": "NUKE_FAN_1", "why": "Enriched yellowcake and nitrogen. Hurts without the full suit", "needs": [], "do": [{"build_module": "NUKE_FAN_1", "room": "NUKE_FAN"}], "after": ["small_machines"], "status": "designed, not proven", "danger": "high", "done": {"module": "NUKE_FAN_1"}, "ask": "Handle radioactive things? Only with the full suit on.", "unlocks": {"items_makeable_after": 15108, "new_items": 4, "adds": ["NUKE_FAN"], "stocked_kinds": 0}, "hours": {"game_low": 1, "game": 2, "game_high": 4, "real_1x": 2, "real_3_8x": 0.5, "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}, "new_code": "none beyond the module entry in modules.json"}, {"id": "restock", "phase": 6, "title": "Automatic restock", "why": "Factory gauges and packagers refill the shared parts while nobody is there", "needs": [], "do": [{"get": "create:stock_ticker", "count": 1}, {"get": "create:stock_link", "count": 8}, {"get": "create:packager", "count": 8}, {"get": "create:package_frogport", "count": 8}, {"get": "create:factory_gauge", "count": 16}, {"get": "create:chain_conveyor", "count": 4}, {"note": "Optional: without it the bot refills by walking (order \"restock\" from stock_plan.csv)"}, {"note": "Packagers need cardboard, which needs MIX_FLUID_1"}, {"note": "New bot code needed first: place gauges and set levels, or do it by hand"}], "after": ["desk", "build_mix_fluid_1"], "status": "designed, not proven", "danger": "low", "ask": "This part is not proven yet. Continue by hand or skip?", "unlocks": {"items_makeable_after": 15578, "new_items": 0, "adds": [], "stocked_kinds": 0}, "hours": {"game_low": 3, "game": 6, "game_high": 14, "real_1x": 6, "real_3_8x": 1.6, "basis": "guess: setup 6.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"}}, {"id": "loot", "phase": 6, "title": "Looting round", "why": "Smithing templates, discs, sherds and artifacts: temples, trial chambers, bastions, end cities, Aether dungeons", "needs": [], "do": [{"collect_all": "collect_loot.csv", "count": 1}, {"note": "Good for a player to do: people are much faster at it than the bot"}, {"note": "One netherite template is enough: 7 diamonds copy it"}, {"note": "New bot code needed first: search structures, open and brush, fight bosses. Nothing of this exists yet"}], "after": ["end_benches", "aether"], "status": "designed, not proven", "danger": "high", "ask": "Start the looting round? It is luck and takes longest.", "unlocks": {"items_makeable_after": 15519, "new_items": 411, "adds": ["LOOT_OW", "LOOT_NETHER", "LOOT_END", "LOOT_AETHER", "MONUMENT", "RAID", "BOSS_WITHER"], "stocked_kinds": 263}, "hours": {"game_low": 25.4, "game": 60.7, "game_high": 152.2, "real_1x": 60.7, "real_3_8x": 16.0, "basis": "guess: setup 60.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"}, "new_code": "search structures, open and brush, fight bosses. Nothing of this exists yet"}, {"id": "space", "phase": 6, "title": "Moon and Mars", "why": "Lunar and Martian stone and ore", "needs": [], "do": [{"collect_all": "collect_space.csv", "count": 1}, {"note": "New bot code needed first: rocket building and flight. Nobody has tried it"}], "after": ["build_mix_super_1", "build_vat_1"], "status": "designed, not proven", "danger": "high", "ask": "Build a rocket?", "unlocks": {"items_makeable_after": 15578, "new_items": 59, "adds": ["DIM_SPACE"], "stocked_kinds": 47}, "hours": {"game_low": 6.1, "game": 12.1, "game_high": 30.4, "real_1x": 12.1, "real_3_8x": 3.2, "basis": "guess: setup 12.0 h + stocking 0.1 h (calculated amounts x assumed speeds)"}, "new_code": "rocket building and flight. Nobody has tried it"}, {"id": "luxury", "phase": 6, "title": "Very expensive single things", "why": "About twenty things that cost more than two hours of raw work each. The omega stack upgrade alone needs 720 netherite ingots", "needs": [], "do": [{"collect_all": "collect_luxury.csv", "count": 1}], "after": ["loot", "build_veins", "build_wind_1"], "status": "designed, not proven", "danger": "low", "ask": "Make these too?", "unlocks": {"items_makeable_after": 15578, "new_items": 0, "adds": [], "stocked_kinds": 23}, "hours": {"game_low": 217.7, "game": 382.7, "game_high": 660.7, "real_1x": 382.7, "real_3_8x": 100.7, "basis": "guess: setup 0.0 h + stocking 382.7 h (calculated amounts x assumed speeds)"}}]}
+{
+ "version": 2,
+ "note": "Steps run top to bottom. \"status\" says how sure we are. \"hours\" are estimates in game hours and real hours; only six early steps are measured. Items come first; the castle is built in three parts between the long item steps, and the machines stay in the yard.",
+ "phases": {
+  "0": "Survive",
+  "1": "First machines",
+  "2": "The Nether",
+  "3": "Brass age",
+  "4": "Castle",
+  "5": "Reach further",
+  "6": "Everything"
+ },
+ "yard": {
+  "cell": [
+   13,
+   11
+  ],
+  "note": "module cells in the workshop, 1 cell = 13 x 11 blocks including walkways"
+ },
+ "steps": [
+  {
+   "id": "tools",
+   "phase": 0,
+   "title": "First tools",
+   "why": "Stone tools make everything after this faster",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:wooden_pickaxe",
+     "count": 1
+    },
+    {
+     "get": "minecraft:stone_pickaxe",
+     "count": 1
+    },
+    {
+     "get": "minecraft:stone_axe",
+     "count": 1
+    },
+    {
+     "get": "minecraft:stone_sword",
+     "count": 1
+    }
+   ],
+   "danger": "low",
+   "status": "ready",
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.1,
+    "game_high": 0.2,
+    "real_1x": 0.1,
+    "real_3_8x": 0.0,
+    "basis": "measured: 2 real minutes at 3.8x"
+   },
+   "after": []
+  },
+  {
+   "id": "home",
+   "phase": 0,
+   "title": "Home spot, storage and light",
+   "why": "Things the bot carries are lost on death, things in chests are not",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:chest",
+     "count": 2
+    },
+    {
+     "get": "minecraft:furnace",
+     "count": 1
+    },
+    {
+     "get": "minecraft:torch",
+     "count": 12
+    },
+    {
+     "order": {
+      "task": "home"
+     }
+    },
+    {
+     "place_storage": 2
+    }
+   ],
+   "after": [
+    "tools"
+   ],
+   "alternatives": "If you already have a base with chests, stand in it and use /bot home; this step is then skipped",
+   "status": "ready",
+   "hours": {
+    "game_low": 0.6,
+    "game": 0.6,
+    "game_high": 0.9,
+    "real_1x": 0.6,
+    "real_3_8x": 0.1,
+    "basis": "measured: 9 real minutes at 3.8x"
+   }
+  },
+  {
+   "id": "food",
+   "phase": 0,
+   "title": "Food first, then the mine",
+   "why": "Hunger ended more runs than anything else. 12 meals, sticks, a table and spare pickaxes before the first trip down",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:cooked_beef",
+     "count": 12
+    },
+    {
+     "note": "cooked pork, mutton, chicken or bread are just as good"
+    },
+    {
+     "get": "minecraft:stick",
+     "count": 16
+    },
+    {
+     "get": "minecraft:stone_pickaxe",
+     "count": 3
+    },
+    {
+     "get": "minecraft:crafting_table",
+     "count": 1
+    }
+   ],
+   "danger": "low",
+   "after": [
+    "home"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.2,
+    "game": 0.4,
+    "game_high": 0.8,
+    "real_1x": 0.4,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "iron",
+   "phase": 0,
+   "title": "First iron",
+   "why": "An iron pickaxe as early as possible: it mines twice as fast and gets everything the first machines need",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:shield",
+     "count": 1
+    },
+    {
+     "get": "minecraft:iron_helmet",
+     "count": 1
+    },
+    {
+     "note": "Shield and helmet are six iron and more than halve the deaths in caves (216 test fights), so they come before the pickaxe"
+    },
+    {
+     "get": "minecraft:iron_pickaxe",
+     "count": 1
+    },
+    {
+     "note": "Then a real weapon"
+    },
+    {
+     "get": "minecraft:iron_sword",
+     "count": 1
+    },
+    {
+     "get": "minecraft:bucket",
+     "count": 1
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "food"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.6,
+    "game": 0.6,
+    "game_high": 0.9,
+    "real_1x": 0.6,
+    "real_3_8x": 0.2,
+    "basis": "measured: 10 real minutes at 3.8x"
+   }
+  },
+  {
+   "id": "armor",
+   "phase": 1,
+   "title": "Iron armor",
+   "why": "Skeletons and zombies are the biggest danger early on. 24 iron for the whole set",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:iron_chestplate",
+     "count": 1
+    },
+    {
+     "get": "minecraft:iron_leggings",
+     "count": 1
+    },
+    {
+     "get": "minecraft:iron_helmet",
+     "count": 1
+    },
+    {
+     "get": "minecraft:iron_boots",
+     "count": 1
+    },
+    {
+     "note": "dressed"
+    },
+    {
+     "get": "minecraft:iron_axe",
+     "count": 1
+    }
+   ],
+   "after": [
+    "iron"
+   ],
+   "danger": "medium",
+   "status": "ready",
+   "hours": {
+    "game_low": 0.8,
+    "game": 0.8,
+    "game_high": 1.1,
+    "real_1x": 0.8,
+    "real_3_8x": 0.2,
+    "basis": "measured: 12 real minutes at 3.8x"
+   }
+  },
+  {
+   "id": "bed",
+   "phase": 0,
+   "title": "Bed at home",
+   "why": "So that dying means waking up at home and not at the other end of the map",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:white_bed",
+     "count": 1
+    }
+   ],
+   "after": [
+    "armor"
+   ],
+   "alternatives": "Any wool colour is fine. Without sheep: 4 string make 1 wool. The bot digs in at night until it has one",
+   "status": "ready",
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.3,
+    "game_high": 0.8,
+    "real_1x": 0.3,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "minutes": 12
+  },
+  {
+   "id": "farm1",
+   "phase": 0,
+   "title": "Wheat field at home",
+   "why": "Bread without hunting. It grows while the bot works",
+   "needs": [],
+   "after": [
+    "iron",
+    "food"
+   ],
+   "do": [
+    {
+     "order": {
+      "task": "farm"
+     }
+    }
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.2,
+    "game_high": 0.4,
+    "real_1x": 0.2,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "warning": "Plan.java refuses the order \"farm\" (not in its list), so this step is dropped when the plan is read"
+  },
+  {
+   "id": "stock1",
+   "phase": 0,
+   "title": "Material for the cannon and the first machine",
+   "why": "Only what the first machine needs. Later machines gather their own",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:andesite",
+     "count": 48
+    },
+    {
+     "get": "minecraft:iron_ingot",
+     "count": 48
+    },
+    {
+     "get": "minecraft:oak_log",
+     "count": 16
+    },
+    {
+     "get": "minecraft:coal",
+     "count": 16
+    },
+    {
+     "get": "minecraft:cooked_beef",
+     "count": 12
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "armor"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.9,
+    "game": 0.9,
+    "game_high": 1.4,
+    "real_1x": 0.9,
+    "real_3_8x": 0.2,
+    "basis": "measured: 15 real minutes at 3.8x"
+   }
+  },
+  {
+   "id": "cannon",
+   "phase": 1,
+   "title": "Schematicannon",
+   "why": "It prints every machine and the castle from files, so nothing is placed wrong",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:schematicannon",
+     "count": 1
+    },
+    {
+     "get": "create:schematic_table",
+     "count": 1
+    },
+    {
+     "get": "minecraft:gunpowder",
+     "count": 2
+    }
+   ],
+   "after": [
+    "stock1"
+   ],
+   "alternatives": "1 gunpowder is about 400 blocks, so 2 print the first six machines. Without creepers: 1 flint, 2 sugar and 3 charcoal make 3 gunpowder. String: 3 wool in a millstone turned by a hand crank, or flax",
+   "status": "ready",
+   "hours": {
+    "game_low": 1.4,
+    "game": 1.4,
+    "game_high": 2.1,
+    "real_1x": 1.4,
+    "real_3_8x": 0.4,
+    "basis": "measured: 22 real minutes at 3.8x"
+   }
+  },
+  {
+   "id": "build_hpress_1",
+   "phase": 1,
+   "title": "Build HPRESS_1, a press fed by hand",
+   "why": "Iron sheets without belts: kelp for belts can be an hour away",
+   "do": [
+    {
+     "build_module": "HPRESS_1",
+     "yard": [
+      0,
+      2
+     ]
+    }
+   ],
+   "done": {
+    "module": "HPRESS_1"
+   },
+   "status": "ready",
+   "after": [
+    "cannon"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "food_store",
+   "phase": 0,
+   "title": "Food for the first days",
+   "why": "The bot stops mining when it is hungry and has no food",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:cooked_beef",
+     "count": 16
+    },
+    {
+     "note": "cooked pork, mutton, chicken or bread are just as good"
+    }
+   ],
+   "danger": "low",
+   "after": [
+    "build_hpress_1"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.2,
+    "game": 0.4,
+    "game_high": 0.8,
+    "real_1x": 0.4,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_mix_1",
+   "phase": 1,
+   "title": "Build MIX_1",
+   "why": "Andesite alloy at half the price, dough, dyes and hundreds more",
+   "do": [
+    {
+     "get": "create:wrench",
+     "count": 1
+    },
+    {
+     "get": "create:goggles",
+     "count": 1
+    },
+    {
+     "build_module": "MIX_1",
+     "yard": [
+      1,
+      0
+     ]
+    }
+   ],
+   "done": {
+    "module": "MIX_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 11,
+    "create:gearbox": 1,
+    "create:shaft": 2,
+    "create:large_cogwheel": 2,
+    "create:cogwheel": 1,
+    "create:mechanical_mixer": 1,
+    "create:basin": 1,
+    "create:chute": 1,
+    "quark:oak_chest": 2,
+    "minecraft:hopper": 1,
+    "minecraft:polished_andesite": 36
+   },
+   "after": [
+    "build_hpress_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.4,
+    "game": 0.7,
+    "game_high": 1.4,
+    "real_1x": 0.7,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_pack_1",
+   "phase": 1,
+   "title": "Build PACK_1",
+   "why": "Turns nuggets into ingots and ingots into blocks (also cardboard)",
+   "do": [
+    {
+     "build_module": "PACK_1",
+     "yard": [
+      2,
+      0
+     ]
+    }
+   ],
+   "done": {
+    "module": "PACK_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 12,
+    "create:mechanical_press": 1,
+    "create:encased_chain_drive": 4,
+    "create:basin": 1,
+    "create:chute": 1,
+    "quark:oak_chest": 2,
+    "minecraft:hopper": 1,
+    "minecraft:polished_andesite": 20
+   },
+   "after": [
+    "build_mix_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 0.8,
+    "game_high": 1.5,
+    "real_1x": 0.8,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_mill_1",
+   "phase": 1,
+   "title": "Build MILL_1",
+   "why": "Flour, dyes, crushed ore: more metal from every ore",
+   "do": [
+    {
+     "build_module": "MILL_1",
+     "yard": [
+      3,
+      0
+     ]
+    }
+   ],
+   "done": {
+    "module": "MILL_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 7,
+    "create:gearbox": 1,
+    "create:millstone": 1,
+    "minecraft:hopper": 2,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 1,
+    "minecraft:polished_andesite": 16
+   },
+   "after": [
+    "build_pack_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_press_1",
+   "phase": 1,
+   "title": "Build PRESS_1",
+   "why": "Iron sheets are the key to fans, mixers, saws, pumps and tanks. This is the first machine for that reason",
+   "do": [
+    {
+     "get": "minecraft:kelp",
+     "count": 14
+    },
+    {
+     "build_module": "PRESS_1",
+     "yard": [
+      0,
+      0
+     ]
+    }
+   ],
+   "done": {
+    "module": "PRESS_1"
+   },
+   "alternatives": "The very first sheets can also be pressed with a hand-fed press over a depot",
+   "status": "ready",
+   "materials": {
+    "create:belt_connector": 2,
+    "create:mechanical_press": 1,
+    "create:encased_chain_drive": 3,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 8,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 2,
+    "minecraft:polished_andesite": 24
+   },
+   "after": [
+    "build_mill_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_iron_1",
+   "phase": 1,
+   "title": "Build IRON_1, the iron farm",
+   "why": "Cobblestone from water and lava, milled and washed: about 46 iron ingots an hour by itself. After dying the bot takes iron out of a chest and does not go mining for an hour",
+   "do": [
+    {
+     "get": "minecraft:lava_bucket",
+     "count": 1
+    },
+    {
+     "build_module": "IRON_1"
+    }
+   ],
+   "done": {
+    "module": "IRON_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 7,
+    "create:gearbox": 4,
+    "create:large_cogwheel": 3,
+    "create:cogwheel": 10,
+    "create:shaft": 7,
+    "create:encased_chain_drive": 4,
+    "create:mechanical_drill": 3,
+    "create:millstone": 3,
+    "create:chute": 4,
+    "create:andesite_belt_funnel": 2,
+    "minecraft:chest": 3,
+    "minecraft:iron_bars": 1,
+    "create:encased_fan": 1,
+    "minecraft:andesite": 53,
+    "create:belt_connector": 2
+   },
+   "after": [
+    "build_press_1"
+   ],
+   "needs": [],
+   "danger": "low",
+   "hours": {
+    "game_low": 0.5,
+    "game": 0.9,
+    "game_high": 1.6,
+    "real_1x": 0.9,
+    "real_3_8x": 0.2,
+    "basis": "guess, scaled from CROP_1"
+   }
+  },
+  {
+   "id": "build_smelt_1",
+   "phase": 1,
+   "title": "Build SMELT_1",
+   "why": "Smelts a whole stack at once with a fan and one bucket of lava. A furnace needs 10 seconds a piece",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:lava_bucket",
+     "count": 1
+    },
+    {
+     "build_module": "SMELT_1",
+     "yard": [
+      4,
+      2
+     ]
+    }
+   ],
+   "after": [
+    "build_iron_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "SMELT_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 9305,
+    "new_items": 0,
+    "adds": [
+     "SMELT_FAN"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.6,
+    "game": 1.0,
+    "game_high": 2.0,
+    "real_1x": 1.0,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:chest": 2,
+    "create:chute": 1,
+    "minecraft:iron_bars": 1,
+    "create:encased_fan": 1,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:encased_chain_drive": 2,
+    "create:shaft": 1,
+    "minecraft:andesite": 9,
+    "create:andesite_funnel": 1,
+    "create:belt_connector": 1
+   }
+  },
+  {
+   "id": "build_wash_1",
+   "phase": 1,
+   "title": "Build WASH_1",
+   "why": "Gravel to iron nuggets and flint, sand to clay, crushed ore to nuggets",
+   "do": [
+    {
+     "build_module": "WASH_1",
+     "yard": [
+      4,
+      0
+     ]
+    }
+   ],
+   "done": {
+    "module": "WASH_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 10,
+    "create:belt_connector": 2,
+    "create:gearbox": 3,
+    "create:shaft": 3,
+    "create:large_cogwheel": 2,
+    "create:cogwheel": 2,
+    "create:encased_fan": 1,
+    "minecraft:oak_sign": 1,
+    "minecraft:hopper": 1,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 1,
+    "minecraft:polished_andesite": 54
+   },
+   "after": [
+    "build_mill_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.6,
+    "game": 1,
+    "game_high": 2,
+    "real_1x": 1,
+    "real_3_8x": 0.3,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_smoke_1",
+   "phase": 1,
+   "title": "Build SMOKE_1",
+   "why": "Cooks food by the stack: 16 meat in about a minute",
+   "do": [
+    {
+     "build_module": "SMOKE_1",
+     "yard": [
+      0,
+      1
+     ]
+    }
+   ],
+   "done": {
+    "module": "SMOKE_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 10,
+    "create:belt_connector": 2,
+    "create:gearbox": 3,
+    "create:shaft": 3,
+    "create:large_cogwheel": 2,
+    "create:cogwheel": 2,
+    "create:encased_fan": 1,
+    "minecraft:campfire": 1,
+    "minecraft:oak_sign": 1,
+    "minecraft:hopper": 1,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 1,
+    "minecraft:polished_andesite": 54
+   },
+   "after": [
+    "build_wash_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 0.9,
+    "game_high": 1.8,
+    "real_1x": 0.9,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_saw_1",
+   "phase": 1,
+   "title": "Build SAW_1",
+   "why": "Shafts, moulds, tracks and couplers, and stone shapes in bulk",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "SAW_1",
+     "yard": [
+      0,
+      3
+     ]
+    }
+   ],
+   "after": [
+    "build_smoke_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "SAW_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 9393,
+    "new_items": 88,
+    "adds": [
+     "SAW"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.6,
+    "game": 1.0,
+    "game_high": 2.0,
+    "real_1x": 1.0,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:chest": 2,
+    "create:chute": 1,
+    "create:mechanical_saw": 1,
+    "create:depot": 1,
+    "create:cogwheel": 2,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 6,
+    "create:andesite_funnel": 1,
+    "create:belt_connector": 1
+   }
+  },
+  {
+   "id": "build_crop_1",
+   "phase": 1,
+   "title": "Build CROP_1",
+   "why": "A wheat field that harvests and sows itself: bread for good, without hunting",
+   "do": [
+    {
+     "build_module": "CROP_1"
+    }
+   ],
+   "done": {
+    "module": "CROP_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:gearbox": 1,
+    "create:shaft": 5,
+    "create:water_wheel": 1,
+    "create:mechanical_bearing": 1,
+    "minecraft:andesite": 9,
+    "create:linear_chassis": 7,
+    "minecraft:chest": 2,
+    "create:portable_storage_interface": 2,
+    "create:mechanical_harvester": 4,
+    "minecraft:hopper": 1,
+    "minecraft:dirt": 66,
+    "minecraft:wheat_seeds": 54
+   },
+   "after": [
+    "build_saw_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "food2",
+   "phase": 1,
+   "title": "Big food store",
+   "why": "Food for the Nether and for long building days",
+   "needs": [],
+   "do": [
+    {
+     "order": {
+      "task": "hunt",
+      "count": 16
+     }
+    },
+    {
+     "get": "minecraft:cooked_beef",
+     "count": 48
+    }
+   ],
+   "danger": "low",
+   "after": [
+    "build_crop_1"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "gear",
+   "phase": 2,
+   "title": "Gear for the Nether",
+   "why": "Blazes burn and gold keeps piglins calm",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:diamond_pickaxe",
+     "count": 1
+    },
+    {
+     "get": "minecraft:golden_helmet",
+     "count": 1
+    },
+    {
+     "get": "minecraft:cobblestone",
+     "count": 64
+    },
+    {
+     "get": "minecraft:flint_and_steel",
+     "count": 1
+    },
+    {
+     "get": "minecraft:obsidian",
+     "count": 10
+    },
+    {
+     "note": "empty_blaze_burner needs netherrack, so the first 2 are made inside the Nether: bring 8 iron sheets and a crafting table"
+    },
+    {
+     "get": "create:iron_sheet",
+     "count": 8
+    },
+    {
+     "get": "minecraft:crafting_table",
+     "count": 1
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "food2"
+   ],
+   "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets",
+   "status": "ready",
+   "hours": {
+    "game_low": 1.5,
+    "game": 3,
+    "game_high": 6,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "portal",
+   "phase": 2,
+   "title": "Portal at home",
+   "why": "Only way to netherrack, quartz, soul sand and blazes",
+   "needs": [],
+   "do": [
+    {
+     "order": {
+      "task": "portal"
+     }
+    }
+   ],
+   "done": {
+    "dimension_seen": "minecraft:the_nether"
+   },
+   "after": [
+    "gear"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1.5,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "nether_mine",
+   "phase": 2,
+   "title": "First Nether trip, close to the portal",
+   "why": "Quartz for electron tubes, soul sand for the haunting fan",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:quartz",
+     "count": 48
+    },
+    {
+     "get": "minecraft:netherrack",
+     "count": 64
+    },
+    {
+     "get": "minecraft:soul_sand",
+     "count": 8
+    }
+   ],
+   "danger": "high",
+   "after": [
+    "portal"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 1.2,
+    "game": 2.4,
+    "game_high": 5.5,
+    "real_1x": 2.4,
+    "real_3_8x": 0.6,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "nether_extras",
+   "phase": 2,
+   "title": "Second look round the Nether",
+   "why": "Things for later that only grow in some parts of the Nether. Nothing here is worth a long search now",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:glowstone_dust",
+     "count": 32
+    },
+    {
+     "get": "minecraft:magma_block",
+     "count": 16
+    },
+    {
+     "get": "minecraft:basalt",
+     "count": 8
+    },
+    {
+     "get": "minecraft:crimson_stem",
+     "count": 16
+    },
+    {
+     "get": "minecraft:warped_stem",
+     "count": 16
+    },
+    {
+     "get": "minecraft:nether_wart",
+     "count": 8
+    },
+    {
+     "note": "Basalt: STONE_1 needs one block to copy, and the castle wants 4,096 polished basalt. The stems and wart save a second trip"
+    }
+   ],
+   "danger": "high",
+   "after": [
+    "nether_mine"
+   ],
+   "status": "ready",
+   "hours": {
+    "game_low": 1.2,
+    "game": 2.4,
+    "game_high": 5.5,
+    "real_1x": 2.4,
+    "real_3_8x": 0.6,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "minutes": 20
+  },
+  {
+   "id": "burners",
+   "phase": 2,
+   "title": "Two empty blaze burners",
+   "why": "Made at home, so that nobody stands in the Nether looking for iron",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:empty_blaze_burner",
+     "count": 2
+    }
+   ],
+   "danger": "low",
+   "after": [
+    "nether_mine",
+    "build_press_1"
+   ],
+   "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done",
+   "status": "ready",
+   "hours": {
+    "game_low": 1,
+    "game": 3,
+    "game_high": 8,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "blaze",
+   "phase": 2,
+   "title": "Catch 2 blazes",
+   "why": "A blaze burner is the only heat source for brass",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:blaze_burner",
+     "count": 2
+    },
+    {
+     "get": "minecraft:blaze_rod",
+     "count": 4
+    },
+    {
+     "note": "Find a fortress by looking for dark brick lines from high spots. Right-click a blaze with an empty burner, block its fireballs with the shield"
+    }
+   ],
+   "danger": "high",
+   "after": [
+    "nether_mine",
+    "burners"
+   ],
+   "alternatives": "A player can put a create:blaze_burner in any chest the bot knows; the step then counts as done",
+   "status": "ready",
+   "hours": {
+    "game_low": 1,
+    "game": 3,
+    "game_high": 8,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_mix_hot_1",
+   "phase": 3,
+   "title": "Build MIX_HOT_1",
+   "why": "Brass. Everything smart in Create is made of it",
+   "do": [
+    {
+     "build_module": "MIX_HOT_1",
+     "yard": [
+      2,
+      1
+     ]
+    }
+   ],
+   "done": {
+    "module": "MIX_HOT_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:water_wheel": 1,
+    "minecraft:andesite": 10,
+    "create:gearbox": 1,
+    "create:shaft": 2,
+    "create:large_cogwheel": 2,
+    "create:cogwheel": 1,
+    "create:mechanical_mixer": 1,
+    "create:basin": 1,
+    "create:blaze_burner": 1,
+    "create:chute": 1,
+    "quark:oak_chest": 2,
+    "minecraft:hopper": 1,
+    "minecraft:polished_andesite": 36
+   },
+   "after": [
+    "blaze"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 0.9,
+    "game_high": 1.8,
+    "real_1x": 0.9,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_stone_1",
+   "phase": 3,
+   "title": "Build STONE_1",
+   "why": "20 stone blocks per second from one water wheel. This is what makes a castle possible",
+   "do": [
+    {
+     "build_module": "STONE_1",
+     "yard": [
+      3,
+      1
+     ]
+    }
+   ],
+   "done": {
+    "module": "STONE_1"
+   },
+   "alternatives": "Until it stands, cobblestone is mined by hand",
+   "status": "ready",
+   "materials": {
+    "createcobblestone:mechanical_generator": 1,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 8,
+    "create:chute": 1,
+    "quark:oak_chest": 1,
+    "minecraft:polished_andesite": 9
+   },
+   "after": [
+    "build_mix_hot_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.4,
+    "game": 0.8,
+    "game_high": 1.6,
+    "real_1x": 0.8,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_deploy_1",
+   "phase": 3,
+   "title": "Build DEPLOY_1",
+   "why": "Casings and all \"click with an item\" recipes",
+   "do": [
+    {
+     "build_module": "DEPLOY_1",
+     "yard": [
+      4,
+      1
+     ]
+    }
+   ],
+   "done": {
+    "module": "DEPLOY_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:belt_connector": 2,
+    "create:encased_chain_drive": 3,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 8,
+    "quark:oak_chest": 3,
+    "create:andesite_funnel": 2,
+    "create:deployer": 1,
+    "minecraft:hopper": 1,
+    "minecraft:polished_andesite": 24
+   },
+   "after": [
+    "build_stone_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 1,
+    "game_high": 2,
+    "real_1x": 1,
+    "real_3_8x": 0.3,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_tree_1",
+   "phase": 1,
+   "title": "Build TREE_1",
+   "why": "The wood farm: logs without walking, for planks, sticks, charcoal and casings",
+   "do": [
+    {
+     "build_module": "TREE_1"
+    }
+   ],
+   "done": {
+    "module": "TREE_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:gearbox": 1,
+    "create:shaft": 6,
+    "create:water_wheel": 1,
+    "create:mechanical_bearing": 1,
+    "minecraft:dirt": 11,
+    "minecraft:oak_sapling": 9,
+    "create:radial_chassis": 1,
+    "create:linear_chassis": 11,
+    "create:mechanical_saw": 1,
+    "minecraft:andesite": 8,
+    "create:deployer": 1,
+    "minecraft:chest": 2,
+    "create:portable_storage_interface": 2,
+    "minecraft:hopper": 1
+   },
+   "after": [
+    "build_deploy_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.5,
+    "game_high": 1,
+    "real_1x": 0.5,
+    "real_3_8x": 0.1,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_craft5_1",
+   "phase": 3,
+   "title": "Build CRAFT5_1",
+   "why": "Recipes bigger than 3x3, like crushing wheels",
+   "do": [
+    {
+     "build_module": "CRAFT5_1",
+     "yard": [
+      2,
+      2
+     ]
+    }
+   ],
+   "done": {
+    "module": "CRAFT5_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:mechanical_crafter": 25,
+    "minecraft:hopper": 1,
+    "quark:oak_chest": 1,
+    "create:cogwheel": 1,
+    "create:shaft": 1,
+    "create:water_wheel": 2,
+    "minecraft:andesite": 12,
+    "minecraft:stone_button": 1,
+    "minecraft:polished_andesite": 54
+   },
+   "after": [
+    "build_tree_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 1.5,
+    "game": 3,
+    "game_high": 6,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_crush_1",
+   "phase": 3,
+   "title": "Build CRUSH_1",
+   "why": "Half of the iron farm: cobblestone to gravel here, gravel to iron nuggets in WASH_1. Doubles ore as well",
+   "do": [
+    {
+     "get": "create:crushing_wheel",
+     "count": 2
+    },
+    {
+     "build_module": "CRUSH_1",
+     "yard": [
+      3,
+      2
+     ]
+    }
+   ],
+   "done": {
+    "module": "CRUSH_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:crushing_wheel": 2,
+    "create:shaft": 1,
+    "create:gearbox": 1,
+    "create:encased_chain_drive": 3,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 7,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 1,
+    "minecraft:hopper": 1,
+    "minecraft:polished_andesite": 24
+   },
+   "after": [
+    "build_craft5_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 1,
+    "game": 2,
+    "game_high": 4,
+    "real_1x": 2,
+    "real_3_8x": 0.5,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_haunt_1",
+   "phase": 3,
+   "title": "Build HAUNT_2",
+   "why": "Basalt becomes netherrack and blackstone comes from cobblestone, so the Nether is rarely needed again",
+   "do": [
+    {
+     "build_module": "HAUNT_2",
+     "yard": [
+      1,
+      1
+     ]
+    }
+   ],
+   "done": {
+    "module": "HAUNT_2"
+   },
+   "status": "ready",
+   "materials": {
+    "minecraft:chest": 2,
+    "create:chute": 1,
+    "minecraft:soul_campfire": 1,
+    "create:encased_fan": 1,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:encased_chain_drive": 2,
+    "create:shaft": 1,
+    "minecraft:andesite": 7,
+    "create:andesite_funnel": 1,
+    "create:belt_connector": 1
+   },
+   "after": [
+    "build_crush_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 0.9,
+    "game_high": 1.8,
+    "real_1x": 0.9,
+    "real_3_8x": 0.2,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_mix_fluid_1",
+   "phase": 3,
+   "title": "Build MIX_FLUID_1",
+   "why": "Mixing with water, milk, paint. The biggest single unlock: train colours, dough, cardboard, concrete",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "MIX_FLUID_1",
+     "yard": [
+      1,
+      3
+     ]
+    },
+    {
+     "note": "Fluids go straight into the basin with a bucket. No pump and no tank"
+    }
+   ],
+   "after": [
+    "build_haunt_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "MIX_FLUID_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 10582,
+    "new_items": 1189,
+    "adds": [
+     "MIX_FLUID"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.8,
+    "game": 1.3,
+    "game_high": 2.5,
+    "real_1x": 1.3,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.3 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:polished_andesite": 36,
+    "minecraft:andesite": 11,
+    "minecraft:chest": 2,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:chute": 1,
+    "create:blaze_burner": 1,
+    "create:shaft": 2,
+    "minecraft:hopper": 1,
+    "create:basin": 1,
+    "create:cogwheel": 1,
+    "create:large_cogwheel": 2,
+    "create:mechanical_mixer": 1
+   }
+  },
+  {
+   "id": "build_pack_hot_1",
+   "phase": 3,
+   "title": "Build PACK_HOT_1",
+   "why": "Pressing with heat, lava or a fluid: seed oil, cast iron, granite",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "PACK_HOT_1",
+     "yard": [
+      3,
+      3
+     ]
+    },
+    {
+     "collect_all": "collect_build_pack_hot_1.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_build_pack_hot_1_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_build_pack_hot_1_16.csv",
+     "count": 16
+    }
+   ],
+   "after": [
+    "build_mix_fluid_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "PACK_HOT_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 12572,
+    "new_items": 141,
+    "adds": [
+     "PACK_PLUS"
+    ],
+    "stocked_kinds": 9
+   },
+   "hours": {
+    "game_low": 0.9,
+    "game": 1.5,
+    "game_high": 3.0,
+    "real_1x": 1.5,
+    "real_3_8x": 0.4,
+    "basis": "guess: setup 1.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:polished_andesite": 20,
+    "minecraft:andesite": 11,
+    "minecraft:chest": 2,
+    "create:chute": 1,
+    "create:encased_chain_drive": 4,
+    "create:water_wheel": 1,
+    "minecraft:hopper": 1,
+    "create:basin": 1,
+    "create:mechanical_press": 1,
+    "create:blaze_burner": 1
+   }
+  },
+  {
+   "id": "build_seq_1",
+   "phase": 3,
+   "title": "Build SEQ_1",
+   "why": "Precision mechanisms and other step by step parts",
+   "do": [
+    {
+     "build_module": "SEQ_1",
+     "yard": [
+      0,
+      2
+     ]
+    }
+   ],
+   "done": {
+    "module": "SEQ_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:belt_connector": 3,
+    "quark:oak_chest": 5,
+    "create:andesite_funnel": 2,
+    "create:deployer": 3,
+    "minecraft:hopper": 3,
+    "create:encased_chain_drive": 8,
+    "create:shaft": 2,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 6,
+    "minecraft:polished_andesite": 33
+   },
+   "after": [
+    "build_pack_hot_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.8,
+    "game": 1.5,
+    "game_high": 3,
+    "real_1x": 1.5,
+    "real_3_8x": 0.4,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "build_spout_1",
+   "phase": 3,
+   "title": "Build SPOUT_1",
+   "why": "Filling recipes: bottles, buckets, coated items",
+   "do": [
+    {
+     "build_module": "SPOUT_1",
+     "yard": [
+      1,
+      2
+     ]
+    }
+   ],
+   "done": {
+    "module": "SPOUT_1"
+   },
+   "status": "ready",
+   "materials": {
+    "create:belt_connector": 2,
+    "quark:oak_chest": 2,
+    "create:andesite_funnel": 2,
+    "create:spout": 1,
+    "create:mechanical_pump": 1,
+    "create:item_drain": 1,
+    "create:gearbox": 1,
+    "create:shaft": 2,
+    "create:cogwheel": 1,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 6,
+    "minecraft:polished_andesite": 21
+   },
+   "after": [
+    "build_seq_1"
+   ],
+   "needs": [],
+   "hours": {
+    "game_low": 0.5,
+    "game": 1,
+    "game_high": 2,
+    "real_1x": 1,
+    "real_3_8x": 0.3,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   }
+  },
+  {
+   "id": "chipped",
+   "phase": 5,
+   "title": "Benches for decoration blocks",
+   "why": "One table does every Chipped recipe and a stonecutter every stone shape: about 7,300 items on demand, none made in advance",
+   "needs": [],
+   "do": [
+    {
+     "get": "chipped:mason_table",
+     "count": 1
+    },
+    {
+     "get": "minecraft:stonecutter",
+     "count": 1
+    },
+    {
+     "get": "minecraft:smithing_table",
+     "count": 1
+    },
+    {
+     "get": "farmersdelight:cutting_board",
+     "count": 1
+    },
+    {
+     "note": "One Chipped table is enough for the bot. The other six are only for people"
+    }
+   ],
+   "after": [
+    "build_spout_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 9305,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.3,
+    "game": 0.6,
+    "game_high": 1.2,
+    "real_1x": 0.6,
+    "real_3_8x": 0.2,
+    "basis": "guess: setup 0.6 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "terminal_parts",
+   "phase": 5,
+   "title": "Parts for the storage terminal",
+   "why": "Tom's Simple Storage: one screen that shows and searches every chest. This is what makes asking for things quick",
+   "needs": [],
+   "do": [
+    {
+     "get": "toms_storage:storage_terminal",
+     "count": 1
+    },
+    {
+     "get": "toms_storage:inventory_connector",
+     "count": 1
+    },
+    {
+     "get": "toms_storage:inventory_cable",
+     "count": 16
+    },
+    {
+     "get": "toms_storage:inventory_cable_connector",
+     "count": 8
+    },
+    {
+     "get": "toms_storage:crafting_terminal",
+     "count": 1
+    },
+    {
+     "note": "Needs 5 diamonds and about 9 ender pearls: enderman hunts, or pearls a player puts in a chest"
+    }
+   ],
+   "after": [
+    "chipped"
+   ],
+   "status": "ready",
+   "danger": "medium",
+   "unlocks": {
+    "items_makeable_after": 9305,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.4,
+    "game": 0.8,
+    "game_high": 1.5,
+    "real_1x": 0.8,
+    "real_3_8x": 0.2,
+    "basis": "guess: setup 0.8 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "desk",
+   "phase": 4,
+   "title": "Hand-out desk",
+   "why": "Terminal, connector and one hand-out chest by the entrance. Ask in chat with /bot get, or take it from the screen",
+   "needs": [],
+   "do": [
+    {
+     "note": "By hand it is one minute: terminal on a wall, cable to every chest row, one connector per row"
+    },
+    {
+     "note": "Works from day one without this step: /bot get <item> <n>, then /bot deposit <item> 0 x y z"
+    },
+    {
+     "note": "New bot code needed first: order \"deliver\": get + deposit in the hand-out chest; placing the terminal blocks"
+    }
+   ],
+   "after": [
+    "terminal_parts"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 10582,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.2,
+    "game_high": 0.5,
+    "real_1x": 0.2,
+    "real_3_8x": 0.1,
+    "basis": "guess: setup 0.2 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "everything",
+   "phase": 5,
+   "title": "Stock everything the castle can already make",
+   "why": "Keeps the shared parts and slow things in the chests, so most other things are one or two steps away. Replaces the old list, which tried 1,455 things that cannot be made yet",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_now.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_now_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_now_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_now_16.csv",
+     "count": 16
+    }
+   ],
+   "after": [
+    "build_crush_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 10582,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 478
+   },
+   "hours": {
+    "game_low": 17.7,
+    "game": 31.1,
+    "game_high": 55.6,
+    "real_1x": 31.1,
+    "real_3_8x": 8.2,
+    "basis": "guess: setup 0.0 h + stocking 31.1 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "everything_2",
+   "phase": 5,
+   "title": "Stock what the saw and the fluid mixer add",
+   "why": "Same again for the things SAW_1 and MIX_FLUID_1 opened up",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_everything_2.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_everything_2_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_everything_2_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_everything_2_16.csv",
+     "count": 16
+    }
+   ],
+   "after": [
+    "everything",
+    "build_saw_1",
+    "build_mix_fluid_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 10582,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 91
+   },
+   "hours": {
+    "game_low": 2.9,
+    "game": 5.3,
+    "game_high": 10.2,
+    "real_1x": 5.3,
+    "real_3_8x": 1.4,
+    "basis": "guess: setup 0.0 h + stocking 5.3 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "gather_more",
+   "phase": 5,
+   "title": "Longer gathering list, overworld",
+   "why": "The bot only knows 98 things to pick up. Flowers, saplings, new stones, corals, tfmg ores and leaves follow from data lines (sources_more.json)",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:shears",
+     "count": 2
+    },
+    {
+     "collect_all": "collect_gather_more.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_gather_more_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_gather_more_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_gather_more_16.csv",
+     "count": 16
+    },
+    {
+     "note": "One trip per biome: ocean, jungle, desert, taiga, swamp, mushroom, lush cave, deep mine"
+    },
+    {
+     "note": "New bot code needed first: merge sources_more.json into sources.json; trips by biome, all wanted things of a biome in one go"
+    }
+   ],
+   "after": [
+    "build_crush_1",
+    "build_saw_1",
+    "build_mix_fluid_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "medium",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 11720,
+    "new_items": 1138,
+    "adds": [
+     "GATHER_MORE",
+     "SHEARS"
+    ],
+    "stocked_kinds": 199
+   },
+   "hours": {
+    "game_low": 8.8,
+    "game": 16.2,
+    "game_high": 30.4,
+    "real_1x": 16.2,
+    "real_3_8x": 4.3,
+    "basis": "guess: setup 6.0 h + stocking 10.2 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "merge sources_more.json into sources.json; trips by biome, all wanted things of a biome in one go"
+  },
+  {
+   "id": "hand_skills",
+   "phase": 5,
+   "title": "Hand skills",
+   "why": "Breaking glass, letting copper weather, milk and fish buckets, pouring concrete, maps and books",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_hand_skills.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_hand_skills_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_hand_skills_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_hand_skills_16.csv",
+     "count": 16
+    },
+    {
+     "note": "Put all copper kinds out on the first day of this step: weathering runs by itself for days"
+    },
+    {
+     "note": "New bot code needed first: seven small bot jobs, no machine; plus two sequenced recipes whose steps are missing in recipes_all.json"
+    }
+   ],
+   "after": [
+    "gather_more"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 12218,
+    "new_items": 498,
+    "adds": [
+     "HAND_BUCKET",
+     "HAND_GLASS",
+     "HAND_MISC",
+     "HAND_OXIDISE",
+     "HAND_POUR",
+     "SEQ_DATA",
+     "SMITH_2"
+    ],
+    "stocked_kinds": 66
+   },
+   "hours": {
+    "game_low": 2.3,
+    "game": 4.2,
+    "game_high": 7.9,
+    "real_1x": 4.2,
+    "real_3_8x": 1.1,
+    "basis": "guess: setup 1.0 h + stocking 3.2 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "seven small bot jobs, no machine; plus two sequenced recipes whose steps are missing in recipes_all.json"
+  },
+  {
+   "id": "silk",
+   "phase": 5,
+   "title": "Silk touch pickaxe",
+   "why": "Ores as blocks, corals, sculk, mushrooms, crystals",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:diamond_pickaxe",
+     "count": 1
+    },
+    {
+     "get": "enchantinginfuser:enchanting_infuser",
+     "count": 1
+    },
+    {
+     "get": "minecraft:bookshelf",
+     "count": 15
+    },
+    {
+     "collect_all": "collect_silk.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_silk_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_silk_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_silk_16.csv",
+     "count": 16
+    },
+    {
+     "note": "The infuser lets you choose the enchantment"
+    },
+    {
+     "note": "New bot code needed first: use the enchanting infuser; choose the right tool per block"
+    }
+   ],
+   "after": [
+    "gather_more"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 12374,
+    "new_items": 156,
+    "adds": [
+     "SILK"
+    ],
+    "stocked_kinds": 97
+   },
+   "hours": {
+    "game_low": 2.6,
+    "game": 4.6,
+    "game_high": 8.7,
+    "real_1x": 4.6,
+    "real_3_8x": 1.2,
+    "basis": "guess: setup 1.5 h + stocking 3.1 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "use the enchanting infuser; choose the right tool per block"
+  },
+  {
+   "id": "claim",
+   "phase": 4,
+   "title": "Claim the castle land",
+   "why": "24 chunks is exactly one player's limit",
+   "needs": [],
+   "do": [
+    {
+     "order": {
+      "task": "claim",
+      "area": "castle",
+      "chunks": [
+       6,
+       4
+      ]
+     }
+    }
+   ],
+   "after": [
+    "everything"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.1,
+    "game": 0.1,
+    "game_high": 0.2,
+    "real_1x": 0.1,
+    "real_3_8x": 0.0,
+    "basis": "guess: setup 0.1 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "build_spout_any_1",
+   "phase": 3,
+   "title": "Build SPOUT_ANY_1",
+   "why": "Honey, chocolate, dye, dragon breath, acid: any fluid in, and bottles emptied",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "SPOUT_ANY_1",
+     "yard": [
+      2,
+      3
+     ]
+    }
+   ],
+   "after": [
+    "build_mix_fluid_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "SPOUT_ANY_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 12431,
+    "new_items": 57,
+    "adds": [
+     "SPOUT_ANY",
+     "DRAIN"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.6,
+    "game": 1.0,
+    "game_high": 2.0,
+    "real_1x": 1.0,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:polished_andesite": 21,
+    "minecraft:andesite": 7,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:andesite_funnel": 1,
+    "minecraft:chest": 2,
+    "create:shaft": 2,
+    "create:spout": 1,
+    "create:mechanical_pump": 1,
+    "create:cogwheel": 1,
+    "create:item_drain": 1,
+    "create:belt_connector": 1
+   }
+  },
+  {
+   "id": "build_roll_1",
+   "phase": 3,
+   "title": "Build ROLL_1",
+   "why": "Rods and wires for everything electric",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "ROLL_1",
+     "yard": [
+      4,
+      3
+     ]
+    },
+    {
+     "collect_all": "collect_build_roll_1.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_build_roll_1_8.csv",
+     "count": 8
+    }
+   ],
+   "after": [
+    "gather_more"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "ROLL_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 12616,
+    "new_items": 44,
+    "adds": [
+     "ROLL"
+    ],
+    "stocked_kinds": 6
+   },
+   "hours": {
+    "game_low": 1.6,
+    "game": 2.7,
+    "game_high": 5.2,
+    "real_1x": 2.7,
+    "real_3_8x": 0.7,
+    "basis": "guess: setup 1.0 h + stocking 1.7 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "mob_farm",
+   "phase": 5,
+   "title": "Mob tower and animal pens",
+   "why": "Gunpowder, bones, string, pearls, music discs and heads without waiting for night; animals for eggs and scute",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_mob_farm.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_mob_farm_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_mob_farm_8.csv",
+     "count": 8
+    },
+    {
+     "note": "Gunpowder without creepers: 2 coal + 1 blaze powder make 3 in MIX_1, or 1 flint + 2 sugar + 3 charcoal make 3 by hand"
+    },
+    {
+     "note": "New bot code needed first: build a dark tower (schematic to make), stand and collect, breed animals"
+    }
+   ],
+   "after": [
+    "silk"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Build the mob tower 90 blocks east?",
+   "unlocks": {
+    "items_makeable_after": 13029,
+    "new_items": 413,
+    "adds": [
+     "MOB_FARM",
+     "ANIMALS"
+    ],
+    "stocked_kinds": 53
+   },
+   "hours": {
+    "game_low": 6.1,
+    "game": 10.7,
+    "game_high": 20.5,
+    "real_1x": 10.7,
+    "real_3_8x": 2.8,
+    "basis": "guess: setup 7.0 h + stocking 3.7 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "build a dark tower (schematic to make), stand and collect, breed animals"
+  },
+  {
+   "id": "arrows",
+   "phase": 2,
+   "title": "Bow and arrows",
+   "why": "For ghasts and the dragon. The mob farm gives arrows by the way; the bot has to learn to shoot first",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:bow",
+     "count": 1
+    },
+    {
+     "get": "minecraft:arrow",
+     "count": 64
+    }
+   ],
+   "danger": "medium",
+   "after": [
+    "mob_farm"
+   ],
+   "alternatives": "No diamonds: look for a ruined portal, or cast obsidian with a lava pool and water buckets",
+   "status": "ready",
+   "hours": {
+    "game_low": 1.5,
+    "game": 3,
+    "game_high": 6,
+    "real_1x": 3,
+    "real_3_8x": 0.8,
+    "basis": "guess, module steps scaled from MIX_1 (3.5) and PACK_1 (7 real minutes with materials at hand)"
+   },
+   "minutes": 15
+  },
+  {
+   "id": "castle_stock",
+   "phase": 4,
+   "title": "Castle materials",
+   "why": "33,204 blocks. Stone kinds come from STONE_1, only wood is gathered by hand",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:oak_log",
+     "count": 2068,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:polished_basalt",
+     "count": 4096,
+     "where": "castle chests"
+    },
+    {
+     "get": "create:limestone",
+     "count": 3980,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:cobblestone",
+     "count": 1604,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:lantern",
+     "count": 224,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:stone_brick_stairs",
+     "count": 32,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:stone_bricks",
+     "count": 17788,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:glass",
+     "count": 376,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:chiseled_stone_bricks",
+     "count": 8,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:oak_planks",
+     "count": 3136,
+     "where": "castle chests"
+    },
+    {
+     "get": "create:scoria",
+     "count": 676,
+     "where": "castle chests"
+    },
+    {
+     "get": "minecraft:gunpowder",
+     "count": 90
+    }
+   ],
+   "after": [
+    "claim"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "alternatives": "The bot may build one floor at a time: schematic castle_1_ground first",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 4,
+    "game": 7,
+    "game_high": 14,
+    "real_1x": 7,
+    "real_3_8x": 1.8,
+    "basis": "guess: setup 7.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "castle_1",
+   "phase": 4,
+   "title": "Castle: Ground floor",
+   "why": "Printed by the cannon",
+   "needs": [],
+   "do": [
+    {
+     "build": "castle_1_ground",
+     "at": "castle",
+     "up": 0
+    }
+   ],
+   "after": [
+    "castle_stock"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 1.3,
+    "game": 2.4,
+    "game_high": 4,
+    "real_1x": 2.4,
+    "real_3_8x": 0.6,
+    "basis": "guess: setup 2.4 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "nether_gather",
+   "phase": 5,
+   "title": "One big Nether pass",
+   "why": "All plants, trees, ores and stones of the Nether in one list, five biomes",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_nether_gather.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_nether_gather_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_nether_gather_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_nether_gather_16.csv",
+     "count": 16
+    },
+    {
+     "note": "New bot code needed first: biome search in the Nether, piglin and lava rules for long trips"
+    }
+   ],
+   "after": [
+    "silk",
+    "hand_skills"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Go for the big Nether pass? Fire resistance potions first.",
+   "unlocks": {
+    "items_makeable_after": 13733,
+    "new_items": 704,
+    "adds": [
+     "GATHER_NETHER",
+     "MOB_NETHER"
+    ],
+    "stocked_kinds": 163
+   },
+   "hours": {
+    "game_low": 13.3,
+    "game": 24.2,
+    "game_high": 44.4,
+    "real_1x": 24.2,
+    "real_3_8x": 6.4,
+    "basis": "guess: setup 8.0 h + stocking 16.2 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "biome search in the Nether, piglin and lava rules for long trips"
+  },
+  {
+   "id": "castle_2",
+   "phase": 4,
+   "title": "Castle: Upper floor",
+   "why": "Printed by the cannon",
+   "needs": [],
+   "do": [
+    {
+     "build": "castle_2_upper",
+     "at": "castle",
+     "up": 9
+    }
+   ],
+   "after": [
+    "castle_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.8,
+    "game": 1.5,
+    "game_high": 3,
+    "real_1x": 1.5,
+    "real_3_8x": 0.4,
+    "basis": "guess: setup 1.5 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "build_mix_super_1",
+   "phase": 3,
+   "title": "Build MIX_SUPER_1",
+   "why": "Blaze cakes make the burner blue: titanium alloy and other top alloys",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "MIX_SUPER_1",
+     "yard": [
+      0,
+      4
+     ]
+    },
+    {
+     "collect_all": "collect_build_mix_super_1.csv",
+     "count": 1
+    }
+   ],
+   "after": [
+    "mob_farm"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "MIX_SUPER_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 22,
+    "adds": [
+     "MIX_SUPER"
+    ],
+    "stocked_kinds": 2
+   },
+   "hours": {
+    "game_low": 1.0,
+    "game": 1.7,
+    "game_high": 3.3,
+    "real_1x": 1.7,
+    "real_3_8x": 0.4,
+    "basis": "guess: setup 1.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "minecraft:polished_andesite": 36,
+    "minecraft:andesite": 11,
+    "minecraft:chest": 2,
+    "create:gearbox": 1,
+    "create:water_wheel": 1,
+    "create:chute": 1,
+    "create:blaze_burner": 1,
+    "create:shaft": 2,
+    "minecraft:hopper": 1,
+    "create:basin": 1,
+    "create:cogwheel": 1,
+    "create:large_cogwheel": 2,
+    "create:mechanical_mixer": 1
+   }
+  },
+  {
+   "id": "build_seq_any_1",
+   "phase": 3,
+   "title": "Build SEQ_ANY_1",
+   "why": "Sequenced parts by themselves on a loop. The bot no longer carries the half made part from machine to machine",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "SEQ_ANY_1",
+     "yard": [
+      1,
+      4
+     ]
+    }
+   ],
+   "after": [
+    "build_saw_1",
+    "build_spout_any_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "done": {
+    "module": "SEQ_ANY_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 1,
+    "game": 2,
+    "game_high": 4,
+    "real_1x": 2,
+    "real_3_8x": 0.5,
+    "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "build_coke_1",
+   "phase": 6,
+   "title": "Build COKE_1",
+   "why": "Coal coke for steel and creosote. Eight ovens, because creosote drips slowly",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "COKE_1",
+     "room": "COKE"
+    },
+    {
+     "note": "Needs cast iron: PACK_HOT_1 or MIX_HOT_1 first"
+    }
+   ],
+   "after": [
+    "build_mix_fluid_1"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "done": {
+    "module": "COKE_1"
+   },
+   "unlocks": {
+    "items_makeable_after": 13786,
+    "new_items": 31,
+    "adds": [
+     "TFMG_COKING"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 1,
+    "game": 2,
+    "game_high": 4,
+    "real_1x": 2,
+    "real_3_8x": 0.5,
+    "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "build_blast_1",
+   "phase": 6,
+   "title": "Build SILICON_1",
+   "why": "Silicon for chips and solar parts",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "SILICON_1"
+    }
+   ],
+   "after": [
+    "build_coke_1",
+    "gather_more",
+    "build_pack_hot_1"
+   ],
+   "status": "ready",
+   "danger": "medium",
+   "done": {
+    "module": "SILICON_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 13803,
+    "new_items": 17,
+    "adds": [
+     "TFMG_INDUSTRIAL_BLASTING",
+     "TFMG_HOT_BLAST",
+     "TFMG_AIR",
+     "TFMG_CASTING"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 3,
+    "game": 5,
+    "game_high": 10,
+    "real_1x": 5,
+    "real_3_8x": 1.3,
+    "basis": "guess: setup 5.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "materials": {
+    "tfmg:blast_furnace_output": 1,
+    "tfmg:fireproof_bricks": 12,
+    "tfmg:fireproof_brick_reinforcement": 12,
+    "minecraft:chest": 2,
+    "create:andesite_funnel": 1,
+    "create:mechanical_pump": 1,
+    "tfmg:casting_basin": 1,
+    "minecraft:hopper": 1,
+    "create:cogwheel": 1,
+    "create:water_wheel": 1,
+    "minecraft:andesite": 8
+   }
+  },
+  {
+   "id": "build_vat_1",
+   "phase": 6,
+   "title": "Build VAT_1",
+   "why": "Aluminium, concrete, acid, rubber and plastic",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "VAT_1",
+     "room": "VAT"
+    },
+    {
+     "collect_all": "collect_build_vat_1.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_build_vat_1_4.csv",
+     "count": 4
+    }
+   ],
+   "after": [
+    "build_blast_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "medium",
+   "done": {
+    "module": "VAT_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 13870,
+    "new_items": 67,
+    "adds": [
+     "TFMG_VAT"
+    ],
+    "stocked_kinds": 2
+   },
+   "hours": {
+    "game_low": 2.1,
+    "game": 3.2,
+    "game_high": 6.4,
+    "real_1x": 3.2,
+    "real_3_8x": 0.9,
+    "basis": "guess: setup 3.0 h + stocking 0.2 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "oil",
+   "phase": 6,
+   "title": "Pumpjack and DISTIL_1",
+   "why": "Crude oil into six fuels; plastic and rubber start here",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "DISTIL_1",
+     "room": "DISTIL"
+    },
+    {
+     "collect_all": "collect_oil.csv",
+     "count": 1
+    },
+    {
+     "note": "New bot code needed first: find an oil deposit, carry the oil home or build the tower there"
+    }
+   ],
+   "after": [
+    "build_vat_1",
+    "build_spout_any_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "medium",
+   "done": {
+    "module": "DISTIL_1"
+   },
+   "ask": "Look for an oil field now?",
+   "unlocks": {
+    "items_makeable_after": 13911,
+    "new_items": 41,
+    "adds": [
+     "OIL",
+     "TFMG_DISTILLATION"
+    ],
+    "stocked_kinds": 2
+   },
+   "hours": {
+    "game_low": 3.3,
+    "game": 6.5,
+    "game_high": 14.9,
+    "real_1x": 6.5,
+    "real_3_8x": 1.7,
+    "basis": "guess: setup 6.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "find an oil deposit, carry the oil home or build the tower there"
+  },
+  {
+   "id": "build_wind_1",
+   "phase": 6,
+   "title": "Build WIND_1",
+   "why": "Coils and resistors",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "WIND_1",
+     "room": "WIND"
+    }
+   ],
+   "after": [
+    "oil"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "done": {
+    "module": "WIND_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 13923,
+    "new_items": 12,
+    "adds": [
+     "TFMG_WINDING",
+     "TFMG_POLARIZING"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.6,
+    "game": 1.0,
+    "game_high": 2.0,
+    "real_1x": 1.0,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "cannon_melt",
+   "phase": 6,
+   "title": "Build CANNON_MELT_1",
+   "why": "Molten bronze, cast iron, nethersteel",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "CANNON_MELT_1",
+     "room": "CANNON"
+    }
+   ],
+   "after": [
+    "build_pack_hot_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "done": {
+    "module": "CANNON_MELT_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 13927,
+    "new_items": 4,
+    "adds": [
+     "CANNON_MELT"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.6,
+    "game": 1.0,
+    "game_high": 2.0,
+    "real_1x": 1.0,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "cannon_cast",
+   "phase": 6,
+   "title": "Build CANNON_CAST_1",
+   "why": "Cannon parts: pour, wait, bore",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "CANNON_CAST_1",
+     "room": "CANNON_CAST"
+    },
+    {
+     "collect_all": "collect_cannon_cast.csv",
+     "count": 1
+    },
+    {
+     "note": "New bot code needed first: build and break the sand mould for every shape"
+    }
+   ],
+   "after": [
+    "cannon_melt",
+    "build_blast_1",
+    "build_mix_super_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "done": {
+    "module": "CANNON_CAST_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 14001,
+    "new_items": 74,
+    "adds": [
+     "CANNON_CAST"
+    ],
+    "stocked_kinds": 74
+   },
+   "hours": {
+    "game_low": 6.7,
+    "game": 12.3,
+    "game_high": 23.0,
+    "real_1x": 12.3,
+    "real_3_8x": 3.2,
+    "basis": "guess: setup 4.0 h + stocking 8.3 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "build and break the sand mould for every shape"
+  },
+  {
+   "id": "end_dragon",
+   "phase": 6,
+   "title": "End: find the stronghold, dragon, gather",
+   "why": "One pass: dragon breath and head, end cities, all betterend plants, ores and trees",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:ender_eye",
+     "count": 16
+    },
+    {
+     "get": "minecraft:diamond_chestplate",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_end_dragon.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_end_dragon_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_end_dragon_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_end_dragon_16.csv",
+     "count": 16
+    },
+    {
+     "note": "New bot code needed first: End travel, dragon fight, void safety"
+    }
+   ],
+   "after": [
+    "nether_gather"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Go to the End and fight the dragon? The bot has never done this. You can also clear the dragon yourself.",
+   "unlocks": {
+    "items_makeable_after": 14876,
+    "new_items": 875,
+    "adds": [
+     "DIM_END",
+     "BOSS_DRAGON"
+    ],
+    "stocked_kinds": 238
+   },
+   "hours": {
+    "game_low": 9.3,
+    "game": 17.8,
+    "game_high": 35.8,
+    "real_1x": 17.8,
+    "real_3_8x": 4.7,
+    "basis": "guess: setup 12.0 h + stocking 5.8 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "End travel, dragon fight, void safety"
+  },
+  {
+   "id": "end_benches",
+   "phase": 6,
+   "title": "End benches",
+   "why": "Thallasium, terminite and aeternium, infusion ring, forged heads",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "END_BENCH_1",
+     "room": "END_BENCH"
+    },
+    {
+     "collect_all": "collect_end_benches.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_end_benches_4.csv",
+     "count": 4
+    },
+    {
+     "note": "New bot code needed first: click the smelter, anvil and infusion pedestals"
+    }
+   ],
+   "after": [
+    "end_dragon"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "done": {
+    "module": "END_BENCH_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 14946,
+    "new_items": 70,
+    "adds": [
+     "BOT_ALLOY",
+     "BOT_ANVIL",
+     "BOT_INFUSE"
+    ],
+    "stocked_kinds": 3
+   },
+   "hours": {
+    "game_low": 0.9,
+    "game": 1.5,
+    "game_high": 3.0,
+    "real_1x": 1.5,
+    "real_3_8x": 0.4,
+    "basis": "guess: setup 1.0 h + stocking 0.5 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "click the smelter, anvil and infusion pedestals"
+  },
+  {
+   "id": "aether",
+   "phase": 6,
+   "title": "Aether pass and AETHER_1",
+   "why": "One pass: skyroot, zanite, gravitite, icestone, flowers",
+   "needs": [],
+   "do": [
+    {
+     "get": "minecraft:glowstone",
+     "count": 14
+    },
+    {
+     "get": "minecraft:water_bucket",
+     "count": 1
+    },
+    {
+     "build_module": "AETHER_1",
+     "room": "AETHER"
+    },
+    {
+     "collect_all": "collect_aether.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_aether_4.csv",
+     "count": 4
+    },
+    {
+     "collect_all": "collect_aether_8.csv",
+     "count": 8
+    },
+    {
+     "collect_all": "collect_aether_16.csv",
+     "count": 16
+    },
+    {
+     "note": "New bot code needed first: glowstone portal, dimension name aether:the_aether"
+    }
+   ],
+   "after": [
+    "mob_farm"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "done": {
+    "module": "AETHER_1"
+   },
+   "ask": "Go to the Aether? A fall there ends at the overworld.",
+   "unlocks": {
+    "items_makeable_after": 15085,
+    "new_items": 139,
+    "adds": [
+     "DIM_AETHER",
+     "AETHER"
+    ],
+    "stocked_kinds": 44
+   },
+   "hours": {
+    "game_low": 3.9,
+    "game": 7.6,
+    "game_high": 15.0,
+    "real_1x": 7.6,
+    "real_3_8x": 2.0,
+    "basis": "guess: setup 6.0 h + stocking 1.6 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "glowstone portal, dimension name aether:the_aether"
+  },
+  {
+   "id": "build_veins",
+   "phase": 5,
+   "title": "VEIN_1: endless ore",
+   "why": "Raw diamond, emerald and redstone and what is made of them; bulk iron, copper, gold without mining",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "VEIN_1",
+     "yard": [
+      2,
+      4
+     ]
+    },
+    {
+     "note": "Do iron and gold first: most of the later gathering is iron, gold and copper"
+    },
+    {
+     "note": "New bot code needed first: read the vein finder, build at the vein, empty the chest on the way"
+    }
+   ],
+   "after": [
+    "build_seq_any_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "medium",
+   "done": {
+    "module": "VEIN_1"
+   },
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 15088,
+    "new_items": 3,
+    "adds": [
+     "DRILL"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 2,
+    "game": 4,
+    "game_high": 9,
+    "real_1x": 4,
+    "real_3_8x": 1.1,
+    "basis": "guess: setup 4.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "read the vein finder, build at the vein, empty the chest on the way"
+  },
+  {
+   "id": "small_machines",
+   "phase": 6,
+   "title": "Small special machines",
+   "why": "Freezing, ending, magnet, 6 wide crafter, coil charger, grinder",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "FREEZE_1",
+     "room": "FREEZE"
+    },
+    {
+     "build_module": "ENDFAN_1",
+     "room": "ENDFAN"
+    },
+    {
+     "build_module": "MAGNET_1",
+     "room": "MAGNET"
+    },
+    {
+     "build_module": "CRAFT6_1",
+     "room": "BIGCRAFT6"
+    },
+    {
+     "build_module": "CHARGE_1",
+     "room": "CHARGE"
+    },
+    {
+     "collect_all": "collect_small_machines.csv",
+     "count": 1
+    },
+    {
+     "collect_all": "collect_small_machines_4.csv",
+     "count": 4
+    },
+    {
+     "note": "Also ENDFAN_1, MAGNET_1, CRAFT6_1 and CHARGE_1. Few items each, so they come late"
+    }
+   ],
+   "after": [
+    "end_dragon",
+    "build_roll_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 15104,
+    "new_items": 16,
+    "adds": [
+     "FREEZE",
+     "ENDFAN",
+     "MAGNET",
+     "BIGCRAFT6",
+     "CHARGE",
+     "GRIND",
+     "XP"
+    ],
+    "stocked_kinds": 2
+   },
+   "hours": {
+    "game_low": 2.9,
+    "game": 5.6,
+    "game_high": 10.9,
+    "real_1x": 5.6,
+    "real_3_8x": 1.5,
+    "basis": "guess: setup 4.0 h + stocking 1.6 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "castle_3",
+   "phase": 4,
+   "title": "Castle: Roofs and towers",
+   "why": "Printed by the cannon",
+   "needs": [],
+   "do": [
+    {
+     "build": "castle_3_roofs",
+     "at": "castle",
+     "up": 17
+    }
+   ],
+   "after": [
+    "castle_2"
+   ],
+   "status": "ready",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.4,
+    "game": 0.7,
+    "game_high": 1.5,
+    "real_1x": 0.7,
+    "real_3_8x": 0.2,
+    "basis": "guess: setup 0.7 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "storage",
+   "phase": 4,
+   "title": "Sorted storage",
+   "why": "Every kind in one place. About 1,500 kinds in stock need only 3 vaults or 45 double chests",
+   "needs": [],
+   "do": [
+    {
+     "sort_storage": "storage_map.csv"
+    }
+   ],
+   "after": [
+    "castle_3"
+   ],
+   "status": "chests ready, vaults untested",
+   "danger": "low",
+   "unlocks": {
+    "items_makeable_after": 13755,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 0.5,
+    "game": 1,
+    "game_high": 2,
+    "real_1x": 1,
+    "real_3_8x": 0.3,
+    "basis": "guess: setup 1.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "nuclear",
+   "phase": 6,
+   "title": "NUKE_FAN_1",
+   "why": "Enriched yellowcake and nitrogen. Hurts without the full suit",
+   "needs": [],
+   "do": [
+    {
+     "build_module": "NUKE_FAN_1",
+     "room": "NUKE_FAN"
+    }
+   ],
+   "after": [
+    "small_machines"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "done": {
+    "module": "NUKE_FAN_1"
+   },
+   "ask": "Handle radioactive things? Only with the full suit on.",
+   "unlocks": {
+    "items_makeable_after": 15108,
+    "new_items": 4,
+    "adds": [
+     "NUKE_FAN"
+    ],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 1,
+    "game": 2,
+    "game_high": 4,
+    "real_1x": 2,
+    "real_3_8x": 0.5,
+    "basis": "guess: setup 2.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "none beyond the module entry in modules.json"
+  },
+  {
+   "id": "restock",
+   "phase": 6,
+   "title": "Automatic restock",
+   "why": "Factory gauges and packagers refill the shared parts while nobody is there",
+   "needs": [],
+   "do": [
+    {
+     "get": "create:stock_ticker",
+     "count": 1
+    },
+    {
+     "get": "create:stock_link",
+     "count": 8
+    },
+    {
+     "get": "create:packager",
+     "count": 8
+    },
+    {
+     "get": "create:package_frogport",
+     "count": 8
+    },
+    {
+     "get": "create:factory_gauge",
+     "count": 16
+    },
+    {
+     "get": "create:chain_conveyor",
+     "count": 4
+    },
+    {
+     "note": "Optional: without it the bot refills by walking (order \"restock\" from stock_plan.csv)"
+    },
+    {
+     "note": "Packagers need cardboard, which needs MIX_FLUID_1"
+    },
+    {
+     "note": "New bot code needed first: place gauges and set levels, or do it by hand"
+    }
+   ],
+   "after": [
+    "desk",
+    "build_mix_fluid_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "This part is not proven yet. Continue by hand or skip?",
+   "unlocks": {
+    "items_makeable_after": 15578,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 0
+   },
+   "hours": {
+    "game_low": 3,
+    "game": 6,
+    "game_high": 14,
+    "real_1x": 6,
+    "real_3_8x": 1.6,
+    "basis": "guess: setup 6.0 h + stocking 0.0 h (calculated amounts x assumed speeds)"
+   }
+  },
+  {
+   "id": "loot",
+   "phase": 6,
+   "title": "Looting round",
+   "why": "Smithing templates, discs, sherds and artifacts: temples, trial chambers, bastions, end cities, Aether dungeons",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_loot.csv",
+     "count": 1
+    },
+    {
+     "note": "Good for a player to do: people are much faster at it than the bot"
+    },
+    {
+     "note": "One netherite template is enough: 7 diamonds copy it"
+    },
+    {
+     "note": "New bot code needed first: search structures, open and brush, fight bosses. Nothing of this exists yet"
+    }
+   ],
+   "after": [
+    "end_benches",
+    "aether"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Start the looting round? It is luck and takes longest.",
+   "unlocks": {
+    "items_makeable_after": 15519,
+    "new_items": 411,
+    "adds": [
+     "LOOT_OW",
+     "LOOT_NETHER",
+     "LOOT_END",
+     "LOOT_AETHER",
+     "MONUMENT",
+     "RAID",
+     "BOSS_WITHER"
+    ],
+    "stocked_kinds": 263
+   },
+   "hours": {
+    "game_low": 25.4,
+    "game": 60.7,
+    "game_high": 152.2,
+    "real_1x": 60.7,
+    "real_3_8x": 16.0,
+    "basis": "guess: setup 60.0 h + stocking 0.7 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "search structures, open and brush, fight bosses. Nothing of this exists yet"
+  },
+  {
+   "id": "space",
+   "phase": 6,
+   "title": "Moon and Mars",
+   "why": "Lunar and Martian stone and ore",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_space.csv",
+     "count": 1
+    },
+    {
+     "note": "New bot code needed first: rocket building and flight. Nobody has tried it"
+    }
+   ],
+   "after": [
+    "build_mix_super_1",
+    "build_vat_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "high",
+   "ask": "Build a rocket?",
+   "unlocks": {
+    "items_makeable_after": 15578,
+    "new_items": 59,
+    "adds": [
+     "DIM_SPACE"
+    ],
+    "stocked_kinds": 47
+   },
+   "hours": {
+    "game_low": 6.1,
+    "game": 12.1,
+    "game_high": 30.4,
+    "real_1x": 12.1,
+    "real_3_8x": 3.2,
+    "basis": "guess: setup 12.0 h + stocking 0.1 h (calculated amounts x assumed speeds)"
+   },
+   "new_code": "rocket building and flight. Nobody has tried it"
+  },
+  {
+   "id": "luxury",
+   "phase": 6,
+   "title": "Very expensive single things",
+   "why": "About twenty things that cost more than two hours of raw work each. The omega stack upgrade alone needs 720 netherite ingots",
+   "needs": [],
+   "do": [
+    {
+     "collect_all": "collect_luxury.csv",
+     "count": 1
+    }
+   ],
+   "after": [
+    "loot",
+    "build_veins",
+    "build_wind_1"
+   ],
+   "status": "designed, not proven",
+   "danger": "low",
+   "ask": "Make these too?",
+   "unlocks": {
+    "items_makeable_after": 15578,
+    "new_items": 0,
+    "adds": [],
+    "stocked_kinds": 23
+   },
+   "hours": {
+    "game_low": 217.7,
+    "game": 382.7,
+    "game_high": 660.7,
+    "real_1x": 382.7,
+    "real_3_8x": 100.7,
+    "basis": "guess: setup 0.0 h + stocking 382.7 h (calculated amounts x assumed speeds)"
+   }
+  }
+ ]
+}

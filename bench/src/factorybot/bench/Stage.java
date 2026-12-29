@@ -12,7 +12,7 @@ final class Stage {
     private boolean done = STEP.isEmpty();
     private static final String BASE = "iron_pickaxe 1,iron_pickaxe 1,iron_sword 1,iron_axe 1,iron_shovel 1,cooked_beef 48,cobblestone 64,cobblestone 64,oak_log 64,torch 64,coal 32,white_bed 1,water_bucket 1,crafting_table 1,stick 16,iron_ingot 64,wheat_seeds 32";
     private static final String NETHER = "diamond_pickaxe 1,obsidian 14,flint_and_steel 1,golden_helmet 1,bow 1,arrow 64";
-    private static final String CANNON = "iron_ingot 32,andesite 64,kelp 16,oak_log 32,gunpowder 8,redstone 16,flint 8,andesite_alloy=create 32";
+    private static final String CANNON = "iron_ingot 32,andesite 64,kelp 16,oak_log 32,gunpowder 8,redstone 16,flint 8,andesite_alloy=create 32,raw_zinc=create 16";
     private static final String HOT = "blaze_burner=create 2,blaze_rod 4,quartz 48,soul_sand 8,glowstone_dust 32,netherrack 64,andesite_alloy=create 64,raw_copper 64,raw_zinc=create 48,raw_gold 16,gunpowder 16,redstone 32";
     void tick(Brain b, Me me, org.slf4j.Logger log) {
         if (done || !b.plan.finished.contains("home")) return;

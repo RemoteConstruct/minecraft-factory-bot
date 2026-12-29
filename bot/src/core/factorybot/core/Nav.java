@@ -9,6 +9,9 @@ public final class Nav {
     public static final class Style {
         public boolean dig, place, sprint = true, careful, underground, flee, noLeaves, brief, curious, eyesOff, dry, now;
         public int maxY = 320;
+        /** The machine I may walk about in, to feed it by hand. */
+        public Stations.Built into;
+        public Style into(Stations.Built q) { into = q; return this; }
         public Style dig(boolean d) { dig = d; return this; }
         public Style place(boolean p) { place = p; return this; }
         public Style under(boolean u) { underground = u; return this; }
@@ -150,7 +153,7 @@ public final class Nav {
         if (b.tick < b.burntTill && !s.flee) for (double[] q : b.burntWay) o.dangers.add(new PathSearch.Danger(q[0], q[1], q[2], 4.5, 90));
         o.care = b.care();
         o.maxNodes = b.cfg.pathNodes;
-        for (Stations.Built q : b.stations.built) if (q.dim.equals(a.dimension()) && b.stations.modules.containsKey(q.id) && Math.hypot(q.x - a.x(), q.z - a.z()) < 60) o.off.add(b.stations.box(q));
+        for (Stations.Built q : b.stations.built) if (q != s.into && q.dim.equals(a.dimension()) && b.stations.modules.containsKey(q.id) && Math.hypot(q.x - a.x(), q.z - a.z()) < 60) o.off.add(b.stations.box(q));
         for (long k : b.foreign.keySet()) o.foreign.add(k);
         if (b.multiplayer) for (long k : b.barred.keySet()) o.foreign.add(k);
         // the same dead ends again and again: other ends first, and a longer think, for the whole way may be one that a short look does not find

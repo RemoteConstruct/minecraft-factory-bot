@@ -71,7 +71,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private <T extends net.neoforged.bus.api.Event> void on(EventPriority p, Class<T> k, java.util.function.Consumer<T> c) { hooks.add(c); NeoForge.EVENT_BUS.addListener(p, false, k, c); }
     private boolean closed;
     @Override public void command(String line) { guard("command", () -> chat(line)); }
-    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "copy", "rebuild", "record start", "record stop", "speed", "panel", "bright", "phantoms", "debug", "reload", "answer", "ask", "link")); }
+    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "copy", "rebuild", "record start", "record stop", "speed", "panel", "bright", "phantoms", "path", "debug", "reload", "answer", "ask", "link")); }
     @Override public void close() {
         if (closed) return;
         closed = true;
@@ -98,6 +98,8 @@ public final class FactoryBot implements factorybot.shell.Live {
         on(EventPriority.NORMAL, PlayerInteractEvent.EntityInteract.class, e -> { if (recorder.on() && e.getSide().isClient()) recorder.event("use_on", item(e.getItemStack()) + " on " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType())); });
         on(EventPriority.NORMAL, AttackEntityEvent.class, e -> { if (recorder.on() && e.getEntity() instanceof net.minecraft.client.player.LocalPlayer) recorder.event("hit", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getTarget().getType()) + " with " + item(e.getEntity().getMainHandItem())); });
         on(EventPriority.NORMAL, RenderFrameEvent.Pre.class, e -> guard("frame", this::frame));
+        on(EventPriority.NORMAL, net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, e -> { if (brain != null && cfg.showPath && e.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) { var c = e.getCamera().getPosition(); thoughts.camera(e.getModelViewMatrix(), e.getProjectionMatrix(), c.x, c.y, c.z); } });
+        on(EventPriority.HIGH, RenderGuiEvent.Pre.class, e -> { if (brain != null && cfg.showPath) try { e.getGuiGraphics().drawManaged(() -> thoughts.draw(e.getGuiGraphics(), mc, brain)); } catch (Throwable x) { cfg.showPath = false; LOG.warn("Factory Bot: no lines for the way", x); } });
         on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (brain != null && !cfg.overlay) guard("status", () -> status.draw(e.getGuiGraphics(), mc, brain, blocked)); });
         on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (brain != null && cfg.overlay) guard("overlay", () -> overlay(e.getGuiGraphics())); });
         on(EventPriority.HIGHEST, InputEvent.Key.class, e -> guard("key", () -> { if (e.getAction() == GLFW.GLFW_PRESS) keyPressed(e.getKey(), e.getScanCode()); }));
@@ -564,7 +566,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (brain == null) return;
         String[] p = line.trim().split("\\s+", 2);
         switch (p[0].toLowerCase(Locale.ROOT)) {
-            case "help" -> { say("Jobs: " + String.join(", ", Orders.names()) + ". Also: debug, reload, link, answer <choice>. Example: /bot gather logs 16"); return; }
+            case "help" -> { say("Jobs: " + String.join(", ", Orders.names()) + ". Also: path, debug, reload, link, answer <choice>. Example: /bot gather logs 16"); return; }
             case "record" -> { say(record(p.length > 1 ? p[1].trim().toLowerCase(Locale.ROOT) : "")); return; }
             case "copy" -> { say(copy()); return; }
             case "rebuild" -> { say(rebuild(p.length > 1 ? p[1].trim() : "")); return; }
@@ -572,6 +574,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             case "bright" -> { cfg.fullbright = !cfg.fullbright; say("Full brightness " + (cfg.fullbright ? "on" : "off")); return; }
             case "phantoms" -> { say(Control.phantoms(mc, p.length > 1 && p[1].trim().equals("on"))); return; }
             case "panel" -> { status.on = !status.on; say("Status panel " + (status.on ? "on" : "off")); return; }
+            case "path" -> { cfg.showPath = !cfg.showPath; say("What I have in mind " + (cfg.showPath ? "on" : "off")); return; }
             case "debug" -> { cfg.overlay = !cfg.overlay; say("Overlay " + (cfg.overlay ? "on" : "off")); return; }
             case "reload" -> { List<String> bad = reload(); say(bad.isEmpty() ? "Settings loaded." : "Problems: " + String.join("; ", bad)); return; }
             case "ask" -> { if (blocked != null) { say("I will not act here: " + blocked + "."); return; } say(brain.askClaude(p.length > 1 ? p[1].trim() : "")); return; }
@@ -594,6 +597,7 @@ public final class FactoryBot implements factorybot.shell.Live {
 
     private final Bright bright = new Bright();
     private final StatusPanel status = new StatusPanel();
+    private final Thoughts thoughts = new Thoughts();
     private void overlay(GuiGraphics g) {
         if (mc.options.hideGui || mc.player == null) return;
         List<String> l = new ArrayList<>();
