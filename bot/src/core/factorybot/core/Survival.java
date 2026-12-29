@@ -152,6 +152,8 @@ public final class Survival {
         }
         if (unwell(out)) return true;
         b.threats.update();
+        if (b.hasTask("front") && a.health() > 4) return false; // a wall is quicker than a fight, and to run is to fall out of the portal
+        if (a.health() > 4 && b.hasTask("travel") && Haven.besieged(b)) for (Task q : b.tasks()) if (q instanceof Gate.Go g && g.fresh()) return false;
         if (b.tick % 40 == 0) cage();
         if (b.threats.nearest() < 14) b.foeTick = b.tick;
         // hit by something I have not seen: turn round and look, on dry land if there is any near

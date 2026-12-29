@@ -196,10 +196,12 @@ public final class Gate {
         private final String to;
         private int tries, legs, kit;
         private long gate = Long.MIN_VALUE, since, arrived;
-        private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
+        private boolean bricked; private double lookYaw; private boolean near, covered, retraced, meal, hunted, spare, built, stones; private long rested;
         boolean bare;
         /** Not a trip but a way out: called off as soon as nothing threatens any more, and what I was at over there does not go on over here. */
         private boolean out, calm; private long hurtAt; private float was = 99;
+        /** Just come through, and no stone laid yet. */
+        boolean fresh() { return !bricked && !out && b.me.dimension().equals(to) && (arrived == 0 || b.tick - arrived < 60); }
         Go flee(boolean calm) { out = true; this.calm = calm; hurtAt = b.tick; return this; }
         public Go(Brain b, String to) { super(b, "travel"); this.to = to; note = "to " + to; }
         public void childDone(Task c, boolean good) { if (!good) tries++; }
@@ -223,7 +225,7 @@ public final class Gate {
                 if (quiet && h >= 9 && (h >= 14 || b.hands.canHeal()) && !b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) { b.nav.stop(); return done("nothing is after me any more, on with it"); }
             }
             if (b.me.dimension().equals(to)) {
-                if (arrived == 0) { arrived = b.tick; b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
+                if (arrived == 0) { arrived = b.tick; lookYaw = b.me.yaw(); b.nav.stop(); b.portals.put(to, P.pack(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z()))); b.save(); b.diary("Went through the portal to " + to); }
                 if (to.equals("minecraft:the_nether")) {
                     long home = Haven.spot(b);
                     // behind walls and a door: out of the portal, look, get well, and only then out
@@ -233,6 +235,8 @@ public final class Gate {
                         if (b.me.health() < 17 && b.tick - arrived < 1200 && (b.me.food() >= 18 || b.hands.hasFood(false)) && b.threats.nearest() > 1.8) { note = "getting well in the safe room"; if (b.me.food() < 20 && b.hands.hasFood(false)) b.hands.eat(out, false); else b.lookAround(out); return R.RUN; }
                         return done("arrived in " + to);
                     }
+                    // they are here already: not one step out before there is something between us
+                    if (!bricked && b.tick - arrived < 60) { if (Haven.besieged(b)) { bricked = true; b.push(new Haven.Front(b).within(100), "somebody waits here already"); return R.RUN; } if (b.tick - arrived < 36) { b.nav.stop(); out.look = true; out.yaw = lookYaw + (b.tick - arrived < 4 ? 0 : b.tick - arrived < 14 ? 100 : b.tick - arrived < 26 ? 200 : 290); out.pitch = 5; return R.RUN; } }
                     if (!built && b.tick - arrived > 20 && Haven.wanted(b)) { built = true; b.push(new Haven(b).within(240), "a safe room first"); return R.RUN; }
                 }
                 if (to.equals("minecraft:the_nether") && !bare && !covered && b.tick - arrived > 6) { covered = true; if (b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 20) > 0) { b.push(new Cover(b).within(120), "out of sight of the ghasts"); return R.RUN; } }

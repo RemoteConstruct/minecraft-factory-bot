@@ -141,4 +141,66 @@ public final class Haven extends Task {
         }
         return "";
     }
+
+    /** Somebody waits here already: is this the moment to wall the portal up? Only while I stand in it. */
+    static boolean besieged(Brain b) {
+        if (!b.me.dimension().equals("minecraft:the_nether") || b.bag.count(BRICK) < 8 || !b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) return false;
+        for (Sighting q : b.vision.sightings.values()) if (q.hostile && !q.heard && !Threats.kind(q).neutral() && b.tick - q.seenTick < 60 && q.dist(b.me.x(), b.me.y(), b.me.z()) < 28) return true;
+        return b.threats.busy();
+    }
+    /**
+     * Whoever has just come through a portal can stay in it for as long as he likes: it only takes him back once he has been out of it.
+     * So two rows of stone before and behind it, from inside, one breath and a meal behind them, and then out by the quieter side.
+     */
+    static final class Front extends Task {
+        private final Haven h; private boolean found; private long since, full; private int first = 1, out, digs; private final Map<Long, Integer> tried = new HashMap<>(); int put;
+        Front(Brain b) { super(b, "front"); h = new Haven(b); h.side = 1; note = "walling up the portal from inside"; }
+        private Cells.Info in(int[] c) { return b.mem.info(c[0], c[1], c[2]); }
+        private boolean closed(int[] c) { return in(c).height >= 0.9f; }
+        /** How many of them are on that side. */
+        private int foes(int w) { int n = 0; for (Sighting q : b.vision.sightings.values()) if (q.hostile && b.tick - q.seenTick < 300 && q.dist(b.me.x(), b.me.y(), b.me.z()) < 30) { double d = h.az == 1 ? q.x - h.x - 0.5 : q.z - h.z - 0.5; if (d * w > 0) n++; } return n; }
+        /** To this column of the portal, and as far to that side as my body may go without being in the way of the stone. */
+        private void stand(Out o, int u, int w, double off) {
+            double tx = h.x + 0.5 + h.ax * u + h.az * w * off, tz = h.z + 0.5 + h.az * u + h.ax * w * off, dx = tx - b.me.x(), dz = tz - b.me.z();
+            if (Math.hypot(dx, dz) > 0.04) { o.move(b.me, dx, dz); o.sneak = true; }
+        }
+        public R tick(Out o) {
+            if (!found) { if (!h.find() || h.wide < 1) return fail("I do not see the portal"); h.side = 1; found = true; b.nav.stop(); since = b.tick; first = foes(1) >= foes(-1) ? 1 : -1; }
+            if (!b.mem.info(P.floor(b.me.x()), b.me.footY(), P.floor(b.me.z())).is(Cells.PORTAL)) return fail("I am not in the portal any more");
+            int me = h.ax == 1 ? P.floor(b.me.x()) - h.x : P.floor(b.me.z()) - h.z;
+            if (full == 0) {
+                for (int s = 0; s < 2; s++) {
+                    int w = s == 0 ? first : -first;
+                    // the column beside me first: my own is free when I have gone over behind that stone
+                    for (int v = 0; v < 2; v++) for (int k = 0; k < h.wide; k++) {
+                        int u = k == me ? h.wide - 1 : k > me ? k - 1 : k; if (h.wide == 1) u = 0;
+                        int[] c = h.at(u, v, w); long p = P.pack(c[0], c[1], c[2]);
+                        if (closed(c) || !in(c).is(Cells.AIR | Cells.REPLACEABLE) || !closed(h.at(u, v - 1, w)) || tried.getOrDefault(p, 0) > 60) continue;
+                        if (b.bag.count(BRICK) == 0) { full = b.tick; return R.RUN; }
+                        tried.merge(p, 1, Integer::sum);
+                        int st = h.wide > 1 && u == me ? me > 0 ? me - 1 : me + 1 : me; // look at it from the next column
+                        stand(o, st, w, 0.18);
+                        if (st == me) { if (b.hands.place(o, c[0], c[1], c[2], i -> i.id.equals(BRICK), true)) put++; }
+                        return R.RUN;
+                    }
+                }
+                full = b.tick; b.log("front: the portal is walled up, " + tried.size() + " stones in " + (b.tick - since) + " ticks"); return R.RUN;
+            }
+            // behind it: get well, wait until they have lost interest
+            stand(o, me, first, 0);
+            boolean hungry = b.me.health() < 17 && (b.me.food() >= 18 || b.hands.hasFood(false));
+            if (b.tick - full < 1200 && (hungry || b.tick - full < 100)) { note = "behind my wall in the portal, getting well"; if (b.me.food() < 20 && b.hands.hasFood(false)) b.hands.eat(o, false); else b.lookAround(o); return R.RUN; }
+            if (out == 0) out = foes(1) <= foes(-1) ? 1 : -1;
+            // from the middle of it the crosshair stays on the portal itself: up against the stone first
+            double off = (h.az == 1 ? b.me.x() - h.x - 0.5 : b.me.z() - h.z - 0.5) * out;
+            for (int v = 1; v >= 0; v--) {
+                int[] c = h.at(me, v, out); if (!closed(c)) continue;
+                if (++digs > 400) return fail("I do not get my own wall open again");
+                // and stay leaning against it: a step back and the portal is in front of the crosshair again
+                if (off > 0.13) b.hands.mine(o, c[0], c[1], c[2]);
+                stand(o, me, out, 0.4); return R.RUN;
+            }
+            return done("came out of the portal well, " + (int) b.me.health() + " health");
+        }
+    }
 }

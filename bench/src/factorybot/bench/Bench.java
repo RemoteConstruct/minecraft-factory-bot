@@ -113,6 +113,36 @@ public final class Bench {
             else if (rebuild != null && ticks == stood + 1200) LOG.info("[bench] rebuilt, a minute later: {}", rebuild.check());
         } catch (Exception e) { LOG.error("[bench] copy", e); rebuild = null; }
     }
+    private int hurtT; private boolean behind, gone;
+    /** Through the portal with two blazes and a wither skeleton in front of it. Does it stay in there until the wall stands, and does the game leave it there? */
+    private void frontTest() {
+        try {
+            int y = 70, x = 200, z = 200; var n = me.level().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+            if (ticks == 100) {
+                for (int i = 11; i <= 14; i++) for (int k = 11; k <= 14; k++) n.setChunkForced(i, k, true);
+                me.player().teleportTo(n, x + 0.5, y, z + 0.5, 0, 0); me.player().setInvulnerable(true); me.player().setNoGravity(true);
+            }
+            if (ticks == 200) {
+                for (int a = -16; a <= 16; a++) for (int c = -16; c <= 16; c++) for (int b = -1; b <= 12; b++) put(x + a, y + b, z + c, b == -1 ? "minecraft:netherrack" : "minecraft:air");
+                for (int a = -1; a <= 2; a++) for (int b = -1; b <= 3; b++) if (a == -1 || a == 2 || b == -1 || b == 3) put(x + a, y + b, z, "minecraft:obsidian");
+                for (int a = 0; a <= 1; a++) for (int b = 0; b <= 2; b++) me.level().setBlock(new net.minecraft.core.BlockPos(x + a, y + b, z), net.minecraft.world.level.block.Blocks.NETHER_PORTAL.defaultBlockState(), 18);
+                for (String i : "cobblestone 64,oak_door 1,torch 16,bread 32,iron_sword 1,iron_pickaxe 1,shield 1".split(",")) { String[] w = i.split(" "); me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("minecraft:" + w[0])), Integer.parseInt(w[1]))); }
+                var it = net.minecraft.world.item.Items.IRON_CHESTPLATE; me.player().setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(it)); me.player().setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET)); me.player().setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
+            }
+            if (ticks == 220) {
+                me.player().setNoGravity(false); me.player().setPortalCooldown(); me.player().teleportTo(n, x + 0.5, y, z + 0.5, 0, 0); me.player().setPortalCooldown(); me.player().setHealth(14); me.player().setInvulnerable(false);
+                var bl = net.minecraft.world.entity.EntityType.BLAZE; if (!Boolean.getBoolean("calm")) for (int[] q : new int[][] {{0, 10}, {3, -11}}) bl.spawn(n, new net.minecraft.core.BlockPos(x + q[0], y + 1, z + q[1]), net.minecraft.world.entity.MobSpawnType.COMMAND);
+                if (!Boolean.getBoolean("calm")) net.minecraft.world.entity.EntityType.WITHER_SKELETON.spawn(n, new net.minecraft.core.BlockPos(x + 5, y, z + 12), net.minecraft.world.entity.MobSpawnType.COMMAND);
+                brain.order(Orders.fromChat("idle 1")); brain.push(new Gate.Go(brain, "minecraft:the_nether"), "test");
+            }
+            if (ticks > 220 && !gone) {
+                int w = 0; for (int u = 0; u < 2; u++) for (int v = 0; v < 2; v++) for (int k = -1; k <= 1; k += 2) if (me.level().getBlockState(new net.minecraft.core.BlockPos(x + u, y + v, z + k)).is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) w++;
+                if (w == 8 && !behind) { behind = true; LOG.info("[bench] front: closed after {} ticks, health {}", ticks - 220, me.player().getHealth()); }
+                if (ticks % 20 == 0) LOG.info("[bench] front: {} stones {} health {} food {} at {} {} dead {} {}", ticks - 220, w, me.player().getHealth(), body.food(), me.player().position(), me.level().dimension().location(), body.dead(), brain.status());
+                if (body.dead() || ticks > 2600) { gone = true; LOG.info("[bench] front: over, dead {}", body.dead()); }
+            }
+        } catch (Exception e) { LOG.error("[bench] front", e); }
+    }
     private String was = "";
     private void put(int x, int y, int z, String st) throws Exception { me.level().setBlock(new net.minecraft.core.BlockPos(x, y, z), net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(me.level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), st, false).blockState(), 3); }
     /** Machines a player would have built: does the bot use them instead of its own? */
@@ -153,8 +183,9 @@ public final class Bench {
         else if (++frozen % 100 == 0) { LOG.warn("[bench] FROZEN: the player has not been ticked for {} ticks at {}, putting it back", frozen, me.player().blockPosition()); me.player().put(me.level(), me.player().position(), me.player().getYRot()); }
         brain.perceive(102, 70, 128);
         brain.listen(null);
-        if (ticks == 100 && !Boolean.getBoolean("own")) { LOG.info("plan: {}", start()); }
+        if (ticks == 100 && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
         if (Boolean.getBoolean("own")) ownTest();
+        if (Boolean.getBoolean("front")) frontTest();
         if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
         copyTest();
         if (brain.run != Brain.Run.RUNNING) { out.clear(); body.release(); }

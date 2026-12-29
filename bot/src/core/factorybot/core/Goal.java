@@ -161,6 +161,7 @@ public interface Goal {
             if (x == bx && y == by && z == bz) return false;
             if (P.pack(x, y, z) == ghost) return true;
             Cells.Info i = w.info(x, y, z);
+            if (i.is(Cells.PORTAL) && i.id.endsWith("nether_portal") && veil(w, x, y, z, ex, ey, ez, dx / l, dy / l, dz / l, l)) { ok[0] = false; return false; }
             if (i.height > 0 && i.height < 0.99f && !i.is(Cells.CROP) && ey + dy / l * t >= y + i.height) {
                 // a slab, farmland or a little snow: over the top of it is fine
                 double out = l;
@@ -172,5 +173,21 @@ public interface Goal {
             return true;
         });
         return ok[0];
+    }
+    /** Does the thin sheet of a portal hang along x? */
+    static boolean alongX(Remembered w, int x, int y, int z) {
+        String a = w.info(x, y, z).prop("axis"); if (!a.isEmpty()) return a.equals("x");
+        return w.info(x + 1, y, z).is(Cells.PORTAL) || w.info(x - 1, y, z).is(Cells.PORTAL);
+    }
+    /** A portal is nothing to bump into, but the crosshair stays on it: a sheet a quarter of a block thick in the middle of its cell. Does this ray go through it? */
+    static boolean veil(Remembered w, int x, int y, int z, double ex, double ey, double ez, double dx, double dy, double dz, double l) {
+        boolean ax = alongX(w, x, y, z); double[] lo = {ax ? x : x + 0.375, y, ax ? z + 0.375 : z}, hi = {ax ? x + 1 : x + 0.625, y + 1, ax ? z + 0.625 : z + 1}, e = {ex, ey, ez}, d = {dx, dy, dz};
+        double a = 0, b = l;
+        for (int k = 0; k < 3; k++) {
+            if (Math.abs(d[k]) < 1e-9) { if (e[k] < lo[k] || e[k] > hi[k]) return false; continue; }
+            double p = (lo[k] - e[k]) / d[k], q = (hi[k] - e[k]) / d[k];
+            a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
+        }
+        return a <= b;
     }
 }

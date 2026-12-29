@@ -253,6 +253,13 @@ final class Sim implements WorldEye, Avatar {
         Cross[] r = {null}; double[] bt = {4.5};
         VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 4.5, (a, b, c, t) -> {
             Cells.Info i = in(a, b, c);
+            if (i.is(Cells.PORTAL) && i.id.endsWith("nether_portal")) { // the sheet of it is in the way of the crosshair
+                boolean ax = in(a + 1, b, c).is(Cells.PORTAL) || in(a - 1, b, c).is(Cells.PORTAL);
+                double[] q = hitBox(ax ? a : a + 0.375, b, ax ? c + 0.375 : c, ax ? a + 1 : a + 0.625, b + 1, ax ? c + 0.625 : c + 1, x, eyeY(), z, d[0], d[1], d[2]);
+                double tx = ax ? z - c : x - a; if (P.floor(x) == a && P.floor(eyeY()) == b && P.floor(z) == c && tx > 0.375 && tx < 0.625) q = new double[] {0, 1};
+                if (q == null || q[0] > 4.5) return true;
+                r[0] = new Cross(true, a, b, c, (int) q[1], 0); bt[0] = q[0]; return false;
+            }
             if (i.height <= 0 && !i.is(Cells.CROP | Cells.LIGHT) && !i.id.contains("kelp") && !i.id.contains("peony") && !i.id.contains("sugar_cane") && !i.id.contains("short_grass") && !i.id.contains("snow") && !i.id.contains("berry") || i.is(Cells.LAVA)) return true;
             double[] h = shapes.containsKey(get(a, b, c)) ? shapeBox(get(a, b, c), a, b, c, d[0], d[1], d[2]) : hitBox(a, b, c, a + 1, b + (i.id.endsWith(":snow") ? Integer.parseInt(i.state.replaceAll("\\D", "")) / 8.0 : i.height > 0 ? i.height : 0.9), c + 1, x, eyeY(), z, d[0], d[1], d[2]);
             if (h == null || h[0] > 4.5) return true;
