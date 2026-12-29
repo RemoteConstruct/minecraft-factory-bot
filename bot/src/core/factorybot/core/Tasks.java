@@ -2057,7 +2057,8 @@ public final class Tasks {
         public R tick(Out out) {
             if (at == Long.MIN_VALUE) return fail("I do not know of a death to go back to");
             if (!dim.equals(b.me.dimension())) return fail("my things are in " + dim);
-            if (!told && !b.dares(grave) && b.zoned(at)) return fail("that is where the monsters come from, not without armour");
+            // over there at the portal already, to fetch just this: no second thoughts. And not going now does not make the things worth less
+            if (!told && !b.dares(grave) && b.zoned(at) && !b.doing(Set.of("raid"))) return super.fail("that is where the monsters come from, not without armour");
             if (!counted) { counted = true; if (grave != null && ++grave.goes > 3) { b.graves.remove(grave); b.save(); return fail("I have been there often enough, those things are lost"); } }
             MenuView m = b.me.menu();
             if (m != null) {

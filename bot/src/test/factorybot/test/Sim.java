@@ -653,6 +653,8 @@ final class Sim implements WorldEye, Avatar {
         if (out.jump && ground && (!water || ankle)) { vy = 0.42; if (sprint) { vx -= Math.sin(Math.toRadians(yaw)) * 0.2; vz += Math.cos(Math.toRadians(yaw)) * 0.2; } }
         if (water && out.jump && !ankle) vy += 0.04;
         if (water && sneak) vy -= 0.04;
+        if (in(P.floor(x), P.floor(y), P.floor(z)).id.endsWith("bubble_column")) vy = Math.max(-0.3, vy - 0.03);
+        if (ground && !sneak && ticks % 10 == 0 && in(P.floor(x), P.floor(y - 0.06), P.floor(z)).id.endsWith("magma_block")) hurt(1, -1);
         double sp = water ? 0.02 : ground ? 0.1 * (sprint ? 1.3 : 1) : sprint ? 0.026 : 0.02, l = Math.hypot(f, s);
         if (l > 1) { f /= l; s /= l; }
         double sy = Math.sin(Math.toRadians(yaw)), cy = Math.cos(Math.toRadians(yaw));

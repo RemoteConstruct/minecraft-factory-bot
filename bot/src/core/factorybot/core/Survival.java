@@ -72,7 +72,9 @@ public final class Survival {
         if (a.riding() && b.hasTask("sail")) return false; // out on the water there is only the way on
         if (a.inLava()) return hazard(out, "getting out of lava", true);
         if (!b.tasks().isEmpty() && b.tasks().get(0) instanceof Rise r && r.opening() && a.air() > 0) return false; // the way to air is the block over my head
+        if (offHot(out)) return true; // a column that pulls me down onto hot stone is not left by swimming up
         if (breathless()) return air(out); // before anything else
+        if (glowing(out)) return true;
         if (leak(out)) return true;
         if (a.eyesInWater() && b.nav.state != Nav.State.MOVING && !b.hands.busy()) out.jump = true; // nobody stands about on the sea floor
         // hanging in vines and getting nowhere: cut them
@@ -229,6 +231,64 @@ public final class Survival {
         return false;
     }
 
+    private long hotDrop = -999; private double dropX, dropZ;
+    /** Something radioactive in the bag kills within ten seconds: out with it at once, whatever goes on, and away from where it lies. */
+    private boolean glowing(Out out) {
+        Avatar a = b.me;
+        if (a.dead()) return false;
+        if (!Radiation.harmful(b)) {
+            if (b.tick - hotDrop > 50 || Math.hypot(a.x() - dropX, a.z() - dropZ) > 6) return false;
+            if (a.menu() != null) { a.closeMenu(); return true; }
+            doing = "away from the radioactive stuff";
+            flight.go(new Goal.Away(new double[][] {{dropX, dropZ}}, 7), new Nav.Style());
+            return flight.tick(out) != Nav.State.FAILED;
+        }
+        for (int k = 0; k < 4; k++) if (!a.bag().get(39 - k).id.contains("anti_radiation_") && b.bag.count(Radiation.SUIT.get(k)) == 0) {
+            doing = "throwing out what glows";
+            MenuView m = a.menu();
+            if (m == null) { a.openInventory(); return true; }
+            if (!m.kind.equals("inventory")) { a.closeMenu(); return true; }
+            if (b.tick % 2 == 0) for (int s = 0; s < 36; s++) if (!a.bag().get(s).empty() && Radiation.hot(a.bag().get(s).id)) {
+                a.click(m.mine[s], 1, Avatar.Click.THROW); hotDrop = b.tick;
+                dropX = a.x() - Math.sin(Math.toRadians(a.yaw())) * 2; dropZ = a.z() + Math.cos(Math.toRadians(a.yaw())) * 2; break;
+            }
+            return true;
+        }
+        return false;
+    }
+    /** Water that goes down: a whirl over magma. */
+    private boolean whirl(int x, int y, int z) {
+        Cells.Info i = b.mem.info(x, y, z);
+        return i.id.endsWith("bubble_column") && !i.prop("drag").equals("false");
+    }
+    /** Standing on magma or the like, or in the whirl over it: to the side, by the shortest way. */
+    private long hotTo = Long.MIN_VALUE, hotAt = -99;
+    private boolean offHot(Out out) {
+        Avatar a = b.me;
+        int x = P.floor(a.x()), y = a.footY(), z = P.floor(a.z());
+        boolean pull = whirl(x, y, z) || whirl(x, y + 1, z), hot = a.onGround() && b.mem.info(x, P.floor(a.y() - 0.06), z).is(Cells.HURT) && b.mem.info(x, P.floor(a.y() - 0.06), z).height > 0.8;
+        if (!pull && !hot || a.menu() != null && !pull) return false;
+        Map<Long, Long> from = new HashMap<>(); ArrayDeque<Long> q = new ArrayDeque<>();
+        long s = P.pack(x, y, z), end = Long.MIN_VALUE; from.put(s, s); q.add(s);
+        while (!q.isEmpty() && from.size() < 260) {
+            long c = q.poll(); int cx = P.x(c), cy = P.y(c), cz = P.z(c);
+            if (c != s && (end == Long.MIN_VALUE || c == hotTo && b.tick - hotAt < 5) && !whirl(cx, cy, cz) && !whirl(cx, cy + 1, cz) && !b.mem.info(cx, cy, cz).is(Cells.LAVA | Cells.HURT) && (b.mem.info(cx, cy, cz).is(Cells.WATER) || b.mem.info(cx, cy - 1, cz).height > 0) && !b.mem.info(cx, cy - 1, cz).is(Cells.HURT | Cells.LAVA)) { end = c; if (c == hotTo || b.tick - hotAt >= 5) break; }
+            for (int[] d : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}}) {
+                int nx = cx + d[0], ny = cy + d[1], nz = cz + d[2]; long p = P.pack(nx, ny, nz);
+                if (from.containsKey(p) || !b.mem.known(nx, ny, nz) || b.mem.info(nx, ny, nz).height > 0.2 || b.mem.info(nx, ny + 1, nz).height > 0 || b.mem.info(nx, ny, nz).is(Cells.LAVA)) continue;
+                if (d[1] == 1 && b.mem.info(cx, cy + 2, cz).height > 0 || d[1] == -1 && b.mem.info(nx, cy + 1, nz).height > 0) continue;
+                from.put(p, c); q.add(p);
+            }
+        }
+        if (end == Long.MIN_VALUE) { if (hot && !pull && b.nav.state != Nav.State.MOVING) out.sneak = true; return false; }
+        hotTo = end; hotAt = b.tick; // the same way until I am off
+        while (from.get(end) != s) end = from.get(end);
+        doing = pull ? "out of the whirl, to the side" : "off the hot stone";
+        double dx = P.x(end) + 0.5 - a.x(), dz = P.z(end) + 0.5 - a.z();
+        out.move(a, dx, dz); out.lookAt(a, a.x() + dx * 4, a.eyeY(), a.z() + dz * 4); out.urgent = true;
+        out.jump = a.inWater() || P.y(end) > y || a.bumped();
+        return true;
+    }
     private long hole = Long.MIN_VALUE, holeAt;
     private int plugged;
     /** Water or lava comes in where I just dug: shut that hole at once, before anything else. */

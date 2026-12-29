@@ -1347,7 +1347,7 @@ public final class Brain {
             if (x == hx && z == hz) continue;
             for (int d = -1; d <= 24; d++) {
                 Cells.Info i = mem.info(x, y - d, z);
-                if (d >= 0 && i.is(Cells.LAVA) || d <= 1 && i.is(Cells.HURT) && (d > 0 || i.height <= 0)) return !pit || d < 1;
+                if (d >= 0 && i.is(Cells.LAVA) || d <= 1 && i.is(Cells.HURT) && (d > 0 || i.height <= 0) && !(d == 1 && i.height > 0.8 && mem.info(hx, y - 1, hz).is(Cells.HURT))) return !pit || d < 1;
                 if (d >= 0 && i.is(Cells.WATER | Cells.CLIMB)) break;
                 if (i.height > 0 && d >= 0) { if (d > 5 && r < 0.7 && !pit && !out.sneak) return true; break; }
                 // the very floor I am about to step on has never been seen
