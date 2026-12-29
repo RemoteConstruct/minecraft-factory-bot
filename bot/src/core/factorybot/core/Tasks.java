@@ -1182,7 +1182,10 @@ public final class Tasks {
             note = "good ore close by, before I go up";
             return true;
         }
+        private String world = "";
         public R tick(Out out) {
+            // driven out through the portal: what I was after is on the other side
+            if (world.isEmpty()) world = b.me.dimension(); else if (!world.equals(b.me.dimension())) return fail("I am not in " + world + " any more");
             R r = work(out);
             return r == R.FAIL && haul != 0 && got() >= n ? done("got " + got() + " " + want.word) : r;
         }
