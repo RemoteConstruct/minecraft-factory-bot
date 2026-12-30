@@ -234,20 +234,20 @@ public final class Tasks {
         private final double most;
         private int tries, legs, no; private boolean seen;
         private double course;
-        private int[] to;
+        private int[] to; private final List<int[]> had = new ArrayList<>();
         Settle(Brain b, double most) { super(b, "settle"); this.most = most; note = "level ground for the base"; }
         public R tick(Out out) {
             if (tries == 0 && !b.chart.ready() && b.me.hasSky() && b.tick - born < 400) { b.lookAround(out); return R.RUN; }
             if (to == null && tries++ < 2) {
-                to = b.chart.ready() ? b.chart.flat(b.me.x(), b.me.z(), most) : null;
+                to = b.chart.ready() ? b.chart.flat(b.me.x(), b.me.z(), most, had) : null;
                 if (to != null && Math.hypot(to[0] - b.me.x(), to[2] - b.me.z()) > 8) { at(P.pack(to[0], to[1], to[2])); b.push(new Goto(b, to[0], null, to[2], 3).within(160), "level ground"); return R.RUN; }
             }
-            if (to != null && Math.hypot(to[0] - b.me.x(), to[2] - b.me.z()) > 24) { if (tries < 2) { to = null; return R.RUN; } return fail("I could not get to level ground"); }
+            if (to != null && Math.hypot(to[0] - b.me.x(), to[2] - b.me.z()) > 24) { had.add(to); if (tries < 2) { to = null; return R.RUN; } return fail("I could not get to level ground"); }
             if (most > 200 && b.home != null && to != null) {
                 // the map only knows heights: moving is for ground a machine really fits on, and that I see from here
                 if (Site.find(b.mem, 9, 5, 9, Nav.feet(b.me, b.mem), b.stations) == null) {
                     if (!seen) { seen = true; b.push(new Survey(b, null, 5), "is there room here"); return R.RUN; }
-                    seen = false; to = null;
+                    seen = false; had.add(to); to = null;
                     if (++no > 5) return fail("no better ground than at home");
                 }
             }

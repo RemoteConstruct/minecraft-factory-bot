@@ -56,12 +56,16 @@ final class Chart {
         return want.test(logs.computeIfAbsent(i.id, k -> new Cells.Info(k.substring(0, k.length() - 7) + "_log[axis=y]", Cells.FULL | Cells.OPAQUE | Cells.LOG, 1, 2, "axe", false)));
     }
     /** The middle of a wide level piece of open ground, not far from a point: x, y, z, or null when the map shows none. Machines need room side by side. */
-    int[] flat(double x0, double z0, double most) {
+    int[] flat(double x0, double z0, double most) { return flat(x0, z0, most, List.of()); }
+    /** The same, but not near those I have looked at already. */
+    int[] flat(double x0, double z0, double most, List<int[]> not) {
         int[] best = null; double bs = 1e9;
         for (long k : cells.keySet().toLongArray()) {
             int cx = P.x(k), cz = P.z(k);
             double d = Math.hypot(cx * STEP + 2 - x0, cz * STEP + 2 - z0);
             if (d > most || d * 0.6 - 60 >= bs) continue;
+            boolean had = false; for (int[] q : not) had |= Math.hypot(cx * STEP + 2 - q[0], cz * STEP + 2 - q[2]) < 40;
+            if (had) continue;
             long v = cells.get(k);
             int y = (int) (v >> 32);
             if (y < 62 || !plain(v)) continue;
