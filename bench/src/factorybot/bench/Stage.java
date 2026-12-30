@@ -9,7 +9,28 @@ import net.minecraft.world.item.*;
 /** Begins in the middle: the bot finds its own home, then gets what it would have by the wanted step, and the plan goes on from there. */
 final class Stage {
     static final String STEP = System.getProperty("stage", "");
-    private boolean done = STEP.isEmpty();
+    private static final boolean RICH = STEP.startsWith("rich");
+    private boolean done = STEP.isEmpty() || RICH;
+    private static final String GEAR = "diamond_pickaxe 1,diamond_sword 1,diamond_axe 1,diamond_shovel 1,diamond_hammer=justhammers 1,cooked_beef 48,torch 32,crafting_table 1,oak_log 32,cobblestone 64,water_bucket 1,wheat_seeds 32";
+    /** Begins at the first step, but dressed in diamonds as somebody who has played for a while; "rich_cold" somewhere in the snow. */
+    static void before(Me me, org.slf4j.Logger log) {
+        if (!RICH) return;
+        var p = me.player(); var level = p.serverLevel();
+        if (STEP.endsWith("cold")) {
+            var f = level.findClosestBiome3d(h -> h.is(net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS), p.blockPosition(), 6400, 32, 64);
+            if (f == null) log.warn("[stage] no snowy plains here");
+            else {
+                int x = f.getFirst().getX(), z = f.getFirst().getZ(); level.getChunk(x >> 4, z >> 4);
+                int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                p.teleportTo(level, x + 0.5, y + 0.2, z + 0.5, 0, 0);
+                p.setRespawnPosition(level.dimension(), new net.minecraft.core.BlockPos(x, y, z), 0, true, false);
+                log.info("[stage] in the snow at {} {} {}", x, y, z);
+            }
+        }
+        ServerGive(me, GEAR);
+        p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        p.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+    }
     private static final String BASE = "iron_pickaxe 1,iron_pickaxe 1,iron_sword 1,iron_axe 1,iron_shovel 1,cooked_beef 48,cobblestone 64,cobblestone 64,oak_log 64,torch 64,coal 32,white_bed 1,water_bucket 1,crafting_table 1,stick 16,iron_ingot 64,wheat_seeds 32";
     private static final String NETHER = "diamond_pickaxe 1,obsidian 14,flint_and_steel 1,golden_helmet 1,bow 1,arrow 64";
     private static final String CANNON = "iron_ingot 32,andesite 64,kelp 16,oak_log 32,gunpowder 8,redstone 16,flint 8,andesite_alloy=create 32,raw_zinc=create 16";

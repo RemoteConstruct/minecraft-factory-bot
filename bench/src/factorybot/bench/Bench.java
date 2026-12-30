@@ -183,6 +183,7 @@ public final class Bench {
         else if (++frozen % 100 == 0) { LOG.warn("[bench] FROZEN: the player has not been ticked for {} ticks at {}, putting it back", frozen, me.player().blockPosition()); me.player().put(me.level(), me.player().position(), me.player().getYRot()); }
         brain.perceive(102, 70, 128);
         brain.listen(null);
+        if (ticks == 60) Stage.before(me, LOG);
         if (ticks == 100 && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
         if (Boolean.getBoolean("own")) ownTest();
         if (Boolean.getBoolean("front")) frontTest();

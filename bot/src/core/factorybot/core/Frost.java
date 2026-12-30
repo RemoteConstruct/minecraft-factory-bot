@@ -22,6 +22,12 @@ final class Frost {
         for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) for (int k = -2; k <= 4; k++) if (Math.abs(i) + Math.abs(j) + Math.abs(k) <= 4 && glows(b.mem.info(x + i, y + k, z + j).id)) return true;
         return false;
     }
+    /** This light is what keeps some water here from freezing: not to be knocked out only because it is in the way. */
+    static boolean keeps(Brain b, int x, int y, int z) {
+        if (!glows(b.mem.info(x, y, z).id)) return false;
+        for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) for (int k = -4; k <= 2; k++) if (Math.abs(i) + Math.abs(j) + Math.abs(k) <= 4) { Cells.Info q = b.mem.info(x + i, y + k, z + j); if (q.is(Cells.WATER) || ice(q)) return cold(b, x, y, z); }
+        return false;
+    }
     /** A cell for the torch: on something solid, not lower than the water, as near as can be. */
     static int[] spot(Brain b, int x, int y, int z) {
         int[] best = null; double bs = 1e9;

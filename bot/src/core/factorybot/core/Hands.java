@@ -208,7 +208,7 @@ public final class Hands {
         Cells.Info i = b.mem.info(c.x(), c.y(), c.z());
         // a torch or a flower between us and the block: give it a moment, then knock it out
         boolean trifle = i.hardness == 0 && i.height <= 0 && !i.is(Cells.CROP);
-        if (trifle && i.is(Cells.LIGHT) && ++inTheWay > 12) { out.attackHold = true; return; }
+        if (trifle && i.is(Cells.LIGHT) && !Frost.keeps(b, c.x(), c.y(), c.z()) && ++inTheWay > 12) { out.attackHold = true; return; }
         if (snow(i)) { out.attackHold = true; return; } // it lies on top of everything here and is gone in a moment
         if (throughLeaves && i.is(Cells.LEAVES) || i.hardness == 0 && i.height <= 0 && !i.is(Cells.CROP | Cells.LIGHT)) out.attackHold = true;
     }

@@ -11,7 +11,7 @@ final class Farm {
 
     /** Makes the field when there is none, and otherwise looks after it: reap, sow again, make bread. */
     static final class Field extends Task {
-        private int phase, tries, seeds, looks, spots, earths;
+        private int phase, tries, seeds, looks, spots, earths, posts;
         private String err = "";
         private final Set<Long> done = new HashSet<>();
         private boolean stocked, asked, homed, made, ok = true;
@@ -87,6 +87,22 @@ final class Farm {
             at(b.farm);
             Cells.Info mid = b.mem.info(x, y - 1, z);
             boolean wet = mid.is(Cells.WATER);
+            // in the snow the hole freezes over: a post beside it with a torch on top
+            if (posts < 6 && b.mem.known(x, y - 1, z) && Math.hypot(x - b.me.x(), z - b.me.z()) < 12 && (mid.id.endsWith("ice") || wet) && !Frost.lit(b, x, y - 1, z) && Frost.cold(b, x, y - 1, z)) {
+                posts++;
+                int[] c = null;
+                for (int[] d : Avatar.FACE) if (d[1] == 0) { Cells.Info q = b.mem.info(x + d[0], y, z + d[2]); if (q.is(Cells.FULL) && b.mem.info(x + d[0], y + 1, z + d[2]).height <= 0) { c = new int[] {x + d[0], y, z + d[2]}; break; } }
+                String stone = b.bag.count("minecraft:cobblestone") > 0 ? "minecraft:cobblestone" : b.bag.count("minecraft:cobbled_deepslate") > 0 ? "minecraft:cobbled_deepslate" : "minecraft:dirt";
+                if (c == null) {
+                    if (b.bag.count(stone) == 0) { b.push(Work.obtain(b, "minecraft:dirt", 2).within(200), "a post for the torch"); return R.RUN; }
+                    double best = 1e9; for (int[] d : Avatar.FACE) if (d[1] == 0) { double q = Math.hypot(x + d[0] + 0.5 - b.me.x(), z + d[2] + 0.5 - b.me.z()); if (q < best) { best = q; c = new int[] {x + d[0], y, z + d[2]}; } }
+                    if (b.mem.info(c[0], c[1], c[2]).is(Cells.CROP)) { b.push(new Tasks.Mine(b, c[0], c[1], c[2]).within(30), "room for the post"); return R.RUN; }
+                    b.push(new Tasks.Place(b, stone, c[0], c[1], c[2], true).within(40), "a post for the torch"); return R.RUN;
+                }
+                if (b.bag.count(Frost.TORCH) == 0) { b.push(new Work.Get(b, Map.of(Frost.TORCH, 4), true).within(400), "against the frost"); return R.RUN; }
+                b.event("note", "the water of the field freezes: a torch beside it");
+                b.push(new Tasks.Place(b, Frost.TORCH, c[0], c[1] + 1, c[2], true).within(40), "against the frost"); return R.RUN;
+            }
             if (phase == 1) { // what is needed
                 boolean bare = !b.mem.known(x, y - 1, z) || !wet;
                 if (!bare) { phase = 2; return R.RUN; }
@@ -143,7 +159,7 @@ final class Farm {
                     long p = P.pack(x + dx, y, z + dz);
                     Cells.Info up = b.mem.info(x + dx, y, z + dz);
                     if (up.is(Cells.CROP)) { sown++; continue; }
-                    if (done.contains(p) || b.shut(p)) continue;
+                    if (done.contains(p) || b.shut(p) || b.mem.info(x + dx, y + 1, z + dz).id.endsWith("torch") || up.id.endsWith("torch")) continue; // the post against the frost stays
                     free++;
                     double d = Math.max(Math.abs(dx), Math.abs(dz)) * 3 + P.dist(p, b.me.x(), b.me.y(), b.me.z());
                     if (d < bd) { bd = d; next = new int[] {x + dx, y, z + dz}; }
