@@ -47,7 +47,7 @@ public final class Tasks {
                 // nobody walks out of a safe mine into the dark
                 waiting = true;
                 b.nav.stop();
-                if (naps < 2 && b.tick > b.stayUp && b.threats.nearest() > 10 && b.bag.count(q -> q.id.endsWith("_bed")) > 0) { naps++; b.push(new Sleep(b).here(), "night up there"); return R.RUN; }
+                if (naps < 2 && b.maySleep() && b.tick > b.stayUp && b.threats.nearest() > 10 && b.bag.count(q -> q.id.endsWith("_bed")) > 0) { naps++; b.push(new Sleep(b).here(), "night up there"); return R.RUN; }
                 if (digs < 1 && t < 21000 && b.cfg.nightMine && b.bag.free() > 3 && b.bag.count(q -> q.kind.equals("pickaxe") && q.left() > 40) > 0) { digs++; Gather g = Gather.night(b); g.deadline = b.tick + (22600 - t); b.push(g, "night up there"); return R.RUN; }
                 note = "waiting for light"; if (deadline != Long.MAX_VALUE) b.grant(1); b.rest(out);
                 return R.RUN;
@@ -2397,6 +2397,8 @@ public final class Tasks {
                 Brain.Grave g = new Brain.Grave(there, o, grave.worth, 0); g.moved = true; g.value = grave.value; g.when = grave.when; b.graves.add(g); b.save();
                 b.event("note", "not here: it may have gone through the portal, I look on the other side");
             }
+            // I stood there and looked: what lay there is gone, for all that I lost at this place
+            if (taken == 0 && !seen && grave != null) { b.graves.removeIf(g -> !g.moved && g.dim.equals(dim) && P.dist(g.at, P.x(at), P.y(at), P.z(at)) < 14); b.save(); }
             return done(taken > 0 ? "got my things back, " + taken + " stacks" : "went back, there was nothing left");
         }
     }

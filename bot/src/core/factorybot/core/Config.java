@@ -19,6 +19,7 @@ public final class Config {
     /** Use the animals the minimap shows. */ public boolean mapAnimals = true;
     /** With a bed at home: start afresh when starving with nothing to eat anywhere. */ public boolean deathReset = true;
     /** Places chosen by the player, see {@link Places}. */ public int[] homeSpot, oldBase, mineArea, mineDoor, castleSpot; public List<int[]> keepAway = List.of();
+    public boolean serverSleep;
     public String night = "work", oreSearch = "ask";
 
     private record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
@@ -61,6 +62,7 @@ public final class Config {
         k.add(new Key("use_benches", "Also use the stonecutter, the smithing table and the Chipped tables. Switched off by itself for the session after two failures.", () -> "" + useBenches, v -> useBenches = bool(v)));
         k.add(new Key("side_ores", "While digging for one ore, take other useful ores that come into arm's reach too.", () -> "" + sideOres, v -> sideOres = bool(v)));
         k.add(new Key("shut_mine", "Put two blocks in the stairs behind us when digging down, so that no monster follows.", () -> "" + shutMine, v -> shutMine = bool(v)));
+        k.add(new Key("server_sleep", "Go to bed at night on a server too. Off, because the night only ends there when enough players sleep.", () -> "" + serverSleep, v -> serverSleep = bool(v)));
         k.add(new Key("night_mine", "With no bed near, dig for ore from inside the night shelter.", () -> "" + nightMine, v -> nightMine = bool(v)));
         k.add(new Key("auto_respawn", "Press respawn after a short pause when the bot dies (never in hardcore).", () -> "" + autoRespawn, v -> autoRespawn = bool(v)));
         k.add(new Key("recover_after_death", "After respawning, go back once for the dropped things.", () -> "" + recoverAfterDeath, v -> recoverAfterDeath = bool(v)));

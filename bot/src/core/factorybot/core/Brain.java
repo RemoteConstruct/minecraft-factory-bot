@@ -510,8 +510,10 @@ public final class Brain {
     boolean bedStale;
     long bedFail;
     /** A bed in the bag, one standing near, or mine at home when that is not far. */
+    /** With others on the server one sleeper does not end the night. */
+    boolean maySleep() { return !multiplayer || cfg.serverSleep; }
     boolean bedNear() {
-        if (tick < bedFail || tick < stayUp) return false;
+        if (tick < bedFail || tick < stayUp || !maySleep()) return false;
         if (bag.count(q -> q.id.endsWith("_bed")) > 0 || Tasks.station(this, Cells.BED, 48) != Long.MIN_VALUE) return true;
         return bedHere() && home != null && home.dim().equals(me.dimension()) && P.dist(bedAt, me.x(), me.y(), me.z()) < 110;
     }
@@ -820,7 +822,7 @@ public final class Brain {
                         readZones(o, "zones", zones); readZones(o, "deaths", deaths);
                         if (o.has("farm")) { JsonObject q = o.getAsJsonObject("farm"); farm = q.get("at").getAsLong(); farmDim = q.get("dimension").getAsString(); farmed = tick; if (q.has("when")) reapedAt = q.get("when").getAsLong(); }
                         if (o.has("bed")) bedAt = o.get("bed").getAsLong();
-                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (q.has("when")) g.when = q.get("when").getAsLong(); if (q.has("value")) g.value = q.get("value").getAsDouble(); if (q.has("holds")) { Map<String, Integer> h = new HashMap<>(); q.getAsJsonObject("holds").entrySet().forEach(x -> h.put(x.getKey(), x.getValue().getAsInt())); g.holds = h; } if (q.has("route")) { g.route = new ArrayList<>(); for (JsonElement r : q.getAsJsonArray("route")) g.route.add(r.getAsLong()); } graves.add(g); }
+                        if (o.has("graves")) for (JsonElement e : o.getAsJsonArray("graves")) { JsonObject q = e.getAsJsonObject(); Grave g = new Grave(q.get("at").getAsLong(), q.get("dimension").getAsString(), q.get("worth").getAsBoolean(), q.get("tries").getAsInt()); if (!q.has("mine") && multiplayer) continue; if (q.has("when")) g.when = q.get("when").getAsLong(); if (q.has("value")) g.value = q.get("value").getAsDouble(); if (q.has("holds")) { Map<String, Integer> h = new HashMap<>(); q.getAsJsonObject("holds").entrySet().forEach(x -> h.put(x.getKey(), x.getValue().getAsInt())); g.holds = h; } if (q.has("route")) { g.route = new ArrayList<>(); for (JsonElement r : q.getAsJsonArray("route")) g.route.add(r.getAsLong()); } graves.add(g); }
                         if (o.has("protected")) for (var e : o.getAsJsonObject("protected").entrySet()) { Map<Long, String> q = new HashMap<>(); for (var x : e.getValue().getAsJsonObject().entrySet()) q.put(Long.parseLong(x.getKey()), x.getValue().getAsString()); barredIn.put(e.getKey(), q); }
                         if (o.has("stations")) try { stations.fromJson(o.getAsJsonArray("stations")); } catch (RuntimeException e) { log("saved stations were not readable: " + e); }
                         if (o.has("build")) try { job = Build.Job.fromJson(o.getAsJsonObject("build")); } catch (RuntimeException e) { log("saved build was not readable: " + e); }
@@ -874,7 +876,7 @@ public final class Brain {
         if (farm != Long.MIN_VALUE) { JsonObject q = new JsonObject(); q.addProperty("at", farm); q.addProperty("dimension", farmDim); q.addProperty("when", reapedAt); o.add("farm", q); }
         if (bedAt != Long.MIN_VALUE) o.addProperty("bed", bedAt);
         if (!caves.isEmpty()) { JsonArray w = new JsonArray(); caves.forEach((p, v) -> { if (v <= tick) w.add(p); }); JsonObject q = new JsonObject(); q.addProperty("dimension", dim); q.add("at", w); o.add("caves", q); }
-        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("when", g.when); q.addProperty("value", g.value); if (!g.holds.isEmpty()) { JsonObject h = new JsonObject(); g.holds.forEach(h::addProperty); q.add("holds", h); } if (!g.route.isEmpty() && g.route.size() < 500) { JsonArray r = new JsonArray(); g.route.forEach(r::add); q.add("route", r); } w.add(q); } o.add("graves", w); }
+        if (!graves.isEmpty()) { JsonArray w = new JsonArray(); for (Grave g : graves) { JsonObject q = new JsonObject(); q.addProperty("at", g.at); q.addProperty("dimension", g.dim); q.addProperty("worth", g.worth); q.addProperty("tries", g.tries); q.addProperty("mine", true); q.addProperty("when", g.when); q.addProperty("value", g.value); if (!g.holds.isEmpty()) { JsonObject h = new JsonObject(); g.holds.forEach(h::addProperty); q.add("holds", h); } if (!g.route.isEmpty() && g.route.size() < 500) { JsonArray r = new JsonArray(); g.route.forEach(r::add); q.add("route", r); } w.add(q); } o.add("graves", w); }
         barredIn.put(dim, new HashMap<>(barred));
         JsonObject pr = new JsonObject();
         barredIn.forEach((k, v) -> { if (v.isEmpty()) return; JsonObject q = new JsonObject(); v.forEach((x, y) -> q.addProperty("" + x, y)); pr.add(k, q); });
@@ -983,7 +985,7 @@ public final class Brain {
     /** Call when the player has died while the bot was in charge or paused. */
     public void died(String cause) {
         if (run == Run.DEAD) return;
-        boolean ours = run == Run.RUNNING;
+        boolean ours = run == Run.RUNNING && (hasWork() || plan.on);
         fetching = ours && !hasTask("recover_items");
         risky = cause.contains(" by ") || cause.contains("mob") || cause.contains("drown") || cause.contains("lava");
         worth = valuables; // looked up while still alive: the bag is empty by now
@@ -997,7 +999,8 @@ public final class Brain {
         if (!leap) { Grave g = new Grave(deathPos, dim, worth, 0); g.when = me.gameTime(); { int k = cause.indexOf(" by "); if (k > 0) g.by = cause.substring(k + 4).trim(); } g.holds = Map.copyOf(lastBag); g.value = cause.contains("lava") ? lastCarried * 0.2 : lastCarried; // the body itself does not burn, but it takes a bucket of water to get at it
             if (route.size() > 6) g.route = new ArrayList<>(route.subList(0, route.size() - (cause.contains("lava") || cause.contains("ire") ? 3 : 1)));
             route.clear();
-            graves.add(g); }
+            // it was the player who died: he fetches his things himself
+            if (ours) graves.add(g); else log("that was not me playing: nothing to fetch"); }
         siege = !leap && tick - wokeAt < 1300 ? siege + 1 : 0;
         if (!leap) fell.add(me.gameTime());
         { int k = cause.indexOf(" by "); if (k > 0) { String w = cause.substring(k + 4).trim(); long g = me.gameTime(); killers.computeIfAbsent(w, q -> new ArrayList<>()).add(g); killers.get(w).removeIf(t -> g - t > 48000); } }
@@ -1006,7 +1009,7 @@ public final class Brain {
         if (cause.contains("drown") && !cause.contains(" by ") || me.eyesInWater() && me.air() <= 0) {
             drownedAt(P.x(deathPos), P.y(deathPos), P.z(deathPos));
             fetching = false; worth = false; // what lies down there stays there
-            if (!own && !graves.isEmpty()) graves.remove(graves.size() - 1);
+            if (!own && ours && !graves.isEmpty()) graves.remove(graves.size() - 1);
             save();
         } else if (cause.contains("radiation")) {
             // what glows there goes on glowing: nothing down there is worth it without the suit, my own things included
@@ -1204,6 +1207,9 @@ public final class Brain {
                 if (plan.steps.isEmpty()) return "I have no plan. " + plan.problem;
                 if (recipes == null) return "the recipe file is not loaded: " + recipeProblem;
                 plan.on = true;
+                // a home from an earlier try, with nothing in it, that is not where the player wants it
+                if (home != null && cfg.homeSpot != null && home.dim().equals("minecraft:overworld") && Places.about(this, cfg.homeSpot[0], cfg.homeSpot[1]) && Math.hypot(P.x(home.pos()) - cfg.homeSpot[0], P.z(home.pos()) - cfg.homeSpot[1]) > 60
+                        && stations.built.isEmpty() && chests.all.values().stream().noneMatch(cr -> cr.dim.equals("minecraft:overworld") && !cr.items.isEmpty() && Math.hypot(P.x(cr.pos) - P.x(home.pos()), P.z(cr.pos) - P.z(home.pos())) < 24)) { event("note", "home is not where it should be, I move it"); home = null; plan.finished.remove("home"); }
                 if (plan.start == null) { plan.start = Nav.feet(me, mem); plan.startDim = dim; }
                 if (plan.castle == null && cfg.castleSpot != null && Places.about(this, cfg.castleSpot[0], cfg.castleSpot[2])) plan.castle = cfg.castleSpot.clone();
                 if (r != null) { r.now(null); return "already working on it: " + r.note; }
@@ -1274,6 +1280,8 @@ public final class Brain {
     /** Look and listen. Also runs while the player plays, if allowed, so the bot learns the place. */
     public void perceive(double fovH, double fovV, double renderBlocks) {
         tick++;
+        // the player went there himself in between: whatever lay there he has seen, and taken or left
+        if (tick % 20 == 0 && run != Run.RUNNING && run != Run.DEAD && !me.dead() && graves.removeIf(g -> !g.moved && g.dim.equals(dim) && P.dist(g.at, me.x(), me.y(), me.z()) < 6)) { log("the player was at the place where I died himself: nothing to fetch there any more"); save(); }
         if (me.onGround()) { stoodAt = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z())); }
         long real = System.nanoTime();
         if (lastReal != 0 && real - lastReal > 1_500_000_000L) log("the game stood still for " + (real - lastReal) / 100_000_000L / 10.0 + " s at " + place());

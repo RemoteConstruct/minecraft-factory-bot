@@ -1776,7 +1776,7 @@ public final class Survival {
         }
         if (night && !b.nightWork() && b.outdoors() && !b.hasTask("sleep") && !b.hasTask("shelter") && (lastNight == 0 || b.tick - lastNight > (a.armor() < 8 || b.bag.weapon().empty() ? 200 : 1200))) {
             lastNight = b.tick;
-            b.push(b.cfg.night.equals("shelter") || b.tick < b.stayUp ? new Tasks.Shelter(b) : new Tasks.Sleep(b), "it is night");
+            b.push(b.cfg.night.equals("shelter") || b.tick < b.stayUp || !b.maySleep() ? new Tasks.Shelter(b) : new Tasks.Sleep(b), "it is night");
             return true;
         }
         return false;

@@ -98,7 +98,7 @@ public final class PlanRun extends Task {
     /** Choose a place to live before anything is carried about: flat, dry, close to where it all began, with trees and rock in reach. True while still looking. */
     private int climbs;
     private double low() { return Math.max(56, plan.start[1] - 16); }
-    private int trips, olds; private long unbuildAt, claimAt;
+    private int trips, olds, backs; private long unbuildAt, claimAt;
     private boolean settle(Out out) {
         if (plan.start == null || !plan.startDim.equals(b.me.dimension())) return false;
         // people live on top of the land, not at the bottom of a hole
@@ -117,14 +117,21 @@ public final class PlanRun extends Task {
         double bs = 1e9;
         for (int[] c : spot != null ? new int[][] {here} : new int[][] {plan.start, here}) {
             int[] p = Site.find(b.mem, 9, 3, 9, c, b.stations);
+            if (p == null && spot != null) p = Site.find(b.mem, 5, 3, 5, new int[] {spot[0], here[1], spot[1]}, b.stations);
             if (p == null || b.me.hasSky() && p[1] < low()) continue;
             p = new int[] {p[0] + 4, p[1], p[2] + 4};
+            if (spot != null && Math.hypot(p[0] - spot[0], p[2] - spot[1]) > 40) continue; // that is not where he said
             double[] wood = {90}, rock = {90};
             int px = p[0], pz = p[2], py = p[1];
             for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.LOG)) wood[0] = Math.min(wood[0], Math.hypot(P.x(e.getLongKey()) - px, P.z(e.getLongKey()) - pz));
             b.scanNear(i -> i.id.equals("minecraft:stone"), 96, (q, d) -> rock[0] = Math.min(rock[0], P.dist(q, px, py, pz)));
             double s = wood[0] + rock[0] + (spot != null ? Math.hypot(px - spot[0], pz - spot[1]) : Math.hypot(px - plan.start[0], pz - plan.start[2])) * 0.3;
             if (s < bs) { bs = s; best = p; }
+        }
+        if (best == null && spot != null && looks > 0) {
+            // no level ground there: then right at the spot, he knows why
+            if (Math.hypot(spot[0] - b.me.x(), spot[1] - b.me.z()) > 6 && backs++ < 2) { care = true; b.push(new Places.Trip(b, spot[0], spot[1], 4), "to where I am going to live"); return true; }
+            b.setHome(); return false;
         }
         if (best == null) {
             if (++looks > (b.me.hasSky() && b.me.y() < low() ? 9 : 3)) { b.setHome(); return false; }
@@ -359,7 +366,7 @@ public final class PlanRun extends Task {
             case "stow" -> { return new Work.Stow(b); }
             case "farm" -> { return home(new Farm.Field(b)); }
             case "home_bed" -> { return home(new Farm.HomeBed(b)); }
-            case "sleep" -> { return new Tasks.Sleep(b); }
+            case "sleep" -> { return b.maySleep() ? new Tasks.Sleep(b) : new Tasks.Shelter(b); }
             case "go_home" -> { return new Tasks.GoHome(b); }
             case "scan_chests" -> { return new Tasks.ScanChests(b, 48); }
             case "portal" -> { return home(new Gate.Make(b)); }
