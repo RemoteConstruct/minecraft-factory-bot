@@ -13,7 +13,7 @@ final class Sim implements WorldEye, Avatar {
     int AIR, STONE, DIRT, GRASS, LOG, LEAVES, IRON, COAL, WATER, LAVA, CHEST, TABLE, FURNACE, SLAB, DOOR, DOOR_OPEN, GLASS, STRIPPED, CASING, ANDESITE, SCTABLE, CANNON, LADDER, SAPLING, PLANKS, COBBLE, TORCH, BED, WHEAT, FARMLAND, OBSIDIAN;
     boolean flat = true;
 
-    double x = 0.5, y = 64, z = 0.5, vx, vy, vz;
+    int POWDER; double x = 0.5, y = 64, z = 0.5, vx, vy, vz;
     float yaw, pitch, health = 20;
     int food = 20, air = 300, armor, sel;
     boolean ground = true, bump, dead, using, sleeping, sneak, sprint;
@@ -65,6 +65,7 @@ final class Sim implements WorldEye, Avatar {
         reg("minecraft:peony", 0, 0, 0, "", false);
         PORTAL = reg("minecraft:nether_portal", Cells.PORTAL, 0, 100, "", false);
         reg("farmersdelight:cutting_board", Cells.PARTIAL | Cells.INTERACT, 0.07, 1, "axe", false);
+        POWDER = reg("minecraft:powder_snow", Cells.HURT | Cells.OPAQUE, 0, 0.25, "", false);
         WATER = reg("minecraft:water", Cells.WATER | Cells.REPLACEABLE, 0, 100, "", false);
         LAVA = reg("minecraft:lava", Cells.LAVA | Cells.LIGHT | Cells.REPLACEABLE, 0, 100, "", false);
         CHEST = reg("minecraft:chest[facing=north,type=single]", Cells.PARTIAL | Cells.CONTAINER | Cells.INTERACT, 0.875, 2.5, "axe", false);
@@ -701,6 +702,7 @@ final class Sim implements WorldEye, Avatar {
         if (cl) { vx = Math.max(-0.15, Math.min(0.15, vx)); vz = Math.max(-0.15, Math.min(0.15, vz)); vy = Math.max(vy, sneak ? 0 : -0.15); fall = 0; }
         if (in(P.floor(x), P.floor(y + 0.1), P.floor(z)).state.contains("level=3")) vx += 0.014; // a current
         if (flows) push();
+        boolean deep = snowed(); if (deep) { vx *= 0.9; vz *= 0.9; vy *= 1.5; fall = 0; if (++frost > 140 && ticks % 40 == 0) hurt(1, -1); } else frost = Math.max(0, frost - 2);
         double dx = vx, dz = vz;
         boolean was = ground;
         if (sneak && was) { /* as in the game: back in steps of a twentieth until there is ground */ while (dx != 0 && free(x + dx, y - 0.61, z)) dx = Math.abs(dx) < 0.05 ? 0 : dx - Math.signum(dx) * 0.05; while (dz != 0 && free(x, y - 0.61, z + dz)) dz = Math.abs(dz) < 0.05 ? 0 : dz - Math.signum(dz) * 0.05; while (dx != 0 && dz != 0 && free(x + dx, y - 0.61, z + dz)) { dx = Math.abs(dx) < 0.05 ? 0 : dx - Math.signum(dx) * 0.05; dz = Math.abs(dz) < 0.05 ? 0 : dz - Math.signum(dz) * 0.05; } }
@@ -720,7 +722,12 @@ final class Sim implements WorldEye, Avatar {
         if (swim) { vx *= 0.9; vz *= 0.9; vy = vy * 0.8 - 0.005; if (bump && free(x + dx, y + 0.6, z + dz)) vy = 0.3; }
         else if (water) { vx *= 0.8; vz *= 0.8; vy = vy * 0.8 - 0.005 * 4; if (bump && free(x + dx, y + 0.6, z + dz)) vy = 0.3; }
         else { if (cl && (bump || out.jump)) vy = 0.2; double fr = was ? 0.546 : 0.91; vx *= fr; vz *= fr; vy = (vy - 0.08) * 0.98; }
+        if (deep) { vx = vz = 0; vy = -0.0784; }
     }
+    int frost;
+    /** As in the game: whatever of the body touches powder snow holds the whole of it. */
+    boolean snowed() { for (int bx = P.floor(x - 0.29); bx <= P.floor(x + 0.29); bx++) for (int bz = P.floor(z - 0.29); bz <= P.floor(z + 0.29); bz++) for (int by = P.floor(y); by <= P.floor(y + 1.79); by++) if (in(bx, by, bz).id.equals("minecraft:powder_snow")) return true; return false; }
+    public boolean freezing() { return snowed(); }
     boolean stepUp(double nx, double nz) { for (double h : new double[] {0.5, 0.0625, 0.125, 0.4375, 0.5625, 0.6}) if (free(x, y + h, z) && free(nx, y + h, nz) && !free(nx, y + h - 0.07, nz)) { y += h; return true; } return false; }
 
     Mob mob(String type, double mx, double my, double mz) { Mob m = new Mob(); m.id = nextId++; m.type = type; m.x = mx; m.y = my; m.z = mz; mobs.add(m); if (type.contains("cow") || loot.containsKey(type)) m.hp = 10; return m; }

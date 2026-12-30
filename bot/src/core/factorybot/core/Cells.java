@@ -41,6 +41,8 @@ public final class Cells {
             return "";
         }
         public boolean breakable() { return hardness >= 0; }
+        /** Something to dig away before I go there: rock, and powder snow, which nobody can stand on and which holds whoever goes in. */
+        public boolean filled() { return height > 0 || is(HURT) && id.equals("minecraft:powder_snow"); }
     }
 
     private final Map<String, Integer> byState = new HashMap<>();

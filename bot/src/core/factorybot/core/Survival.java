@@ -128,11 +128,26 @@ public final class Survival {
             return true;
         }
         if (a.freezing() || feet.id.equals("minecraft:powder_snow")) {
-            // nobody can climb in it without leather boots, but bare hands clear it in a moment: dig towards solid ground
-            hazard(out, "digging out of powder snow", false);
-            out.attackHold = true;
-            out.look = true; out.pitch = b.tick / 14 % 3 == 0 ? 65 : b.tick / 14 % 3 == 1 ? 25 : -5;
-            return true;
+            // nobody can climb in it without leather boots. Hands clear it in half a second a block, but only standing still on firm ground:
+            // jumping or sinking makes it five times slower. So: not a step, first what the head is in, then what the rest of me touches
+            long cut = Long.MIN_VALUE; double cd = 1e9;
+            int top = P.floor(a.y() + 1.8);
+            for (int k = 0; k < 4; k++) for (int cy = P.floor(a.y()); cy <= top; cy++) {
+                int cx = P.floor(a.x() + (k < 2 ? 0.3 : -0.3)), cz = P.floor(a.z() + (k % 2 == 0 ? 0.3 : -0.3));
+                if (!b.mem.info(cx, cy, cz).id.equals("minecraft:powder_snow")) continue;
+                double d = Math.abs(cy + 0.5 - a.eyeY()) + 2 * Math.hypot(cx + 0.5 - a.x(), cz + 0.5 - a.z());
+                if (P.pack(cx, cy, cz) == snowAt) d -= 50; // the one that is begun
+                if (d < cd) { cd = d; cut = P.pack(cx, cy, cz); }
+            }
+            if (cut != Long.MIN_VALUE) {
+                doing = "digging out of powder snow"; snowAt = cut;
+                if (a.menu() != null) { a.closeMenu(); return true; }
+                b.nav.stop(); out.fwd = out.back = out.left = out.right = out.jump = out.sprint = false; out.urgent = true;
+                b.hands.mine(out, P.x(cut), P.y(cut), P.z(cut));
+                return true;
+            }
+            snowAt = Long.MIN_VALUE;
+            if (feet.id.equals("minecraft:powder_snow")) return hazard(out, "getting out of powder snow", false);
         }
         if (feet.is(Cells.HURT) && !(feet.is(Cells.PORTAL) && b.hasTask("travel"))) return hazard(out, "getting off " + feet.id, false);
         Cells.Info chest = b.mem.info(P.floor(a.x()), P.floor(a.y() + 1.2), P.floor(a.z()));
@@ -466,7 +481,7 @@ public final class Survival {
     private long mendAt;
     private double blindYaw;
     // --- breath
-    private boolean gasping;
+    private boolean gasping; private long snowAt = Long.MIN_VALUE;
     private long[] way = {};
     private int wayAt;
     private long wayWhen = -100;

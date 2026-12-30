@@ -1002,6 +1002,11 @@ public final class Brain {
             // it was the player who died: he fetches his things himself
             if (ours) graves.add(g); else log("that was not me playing: nothing to fetch"); }
         siege = !leap && tick - wokeAt < 1300 ? siege + 1 : 0;
+        // who it was and where it stood: what freezes me from afar is not named in the message
+        killer = ""; killX = me.x(); killZ = me.z();
+        { int k = cause.indexOf(" by "); String named = k > 0 ? cause.substring(k + 4).trim() : ""; double bd = 40;
+          for (Sighting o : vision.sightings.values()) { if (o.item || tick - o.seenTick > 900 || !(named.isEmpty() ? tough(o.type) : o.type.equals(named))) continue; double d = Math.hypot(o.x - me.x(), o.z - me.z()); if (d < bd) { bd = d; killer = o.type; killX = o.x; killZ = o.z; } }
+          if (killer.isEmpty()) killer = named; }
         if (!leap) fell.add(me.gameTime());
         { int k = cause.indexOf(" by "); if (k > 0) { String w = cause.substring(k + 4).trim(); long g = me.gameTime(); killers.computeIfAbsent(w, q -> new ArrayList<>()).add(g); killers.get(w).removeIf(t -> g - t > 48000); } }
         boolean own = leap;
@@ -1050,6 +1055,13 @@ public final class Brain {
     }
     /** Told to go on while the death screen is up: the game presses respawn. */
     public boolean wantLife;
+    private String killer = ""; private double killX, killZ;
+    /** Reaches me from afar. */
+    private static boolean shooter(String t) { Foes.Way w = Foes.of(t); return w != null && w.is('S'); }
+    /** Reaches me from afar and takes more than bare hands: nobody without armour gets near those. */
+    public static boolean tough(String t) { Foes.Way w = Foes.of(t); return w != null && w.is('S') && !w.is('N') && !w.is('W') && w.hp() >= 24; }
+    /** It still stands near where I wake up, and I wake up with nothing on. */
+    private boolean waits() { return siege >= 2 || Math.hypot(me.x() - P.x(deathPos) - 0.5, me.z() - P.z(deathPos) - 0.5) < 48 && deathDim.equals(dim) && (tough(killer) || siege == 1 && shooter(killer)); }
     /** Call once the player is alive again. */
     public void respawned() {
         if (run != Run.DEAD) return;
@@ -1058,12 +1070,13 @@ public final class Brain {
         if (bedAt != Long.MIN_VALUE && !bedStale && P.dist(bedAt, me.x(), me.y(), me.z()) > 24) { log("that was not my bed: I need a new one at home"); bedAt = Long.MIN_VALUE; }
         wokeAt = tick;
         event("respawned", "back at " + Math.round(me.x()) + " " + Math.round(me.y()) + " " + Math.round(me.z()));
-        if (siege >= 2 && dim.equals("minecraft:overworld")) {
+        if (dim.equals("minecraft:overworld") && waits() && (siege > 0 || plan.on)) {
             // something waits at my bed. Not a hand to anything there: off as far as my legs carry me, each time another way, and after a few times I would rather wake up somewhere else
             stack.clear(); fetching = false; run = Run.RUNNING;
-            double way = siege * 2.4; int far = 110;
-            event("note", "killed " + (siege + 1) + " times where I wake up: away from here first");
-            push(new Tasks.Goto(this, P.floor(me.x() + Math.cos(way) * far), null, P.floor(me.z() + Math.sin(way) * far), 12).within(60), "away from what waits here");
+            double way = siege * 2.4; int far = 150; // past 128 blocks the game takes away what waits there
+            if (Math.hypot(me.x() - killX, me.z() - killZ) > 2) way = Math.atan2(me.z() - killZ, me.x() - killX) + siege * 0.9;
+            event("note", (siege > 0 ? "killed " + (siege + 1) + " times where I wake up" : "what killed me still stands here: " + killer) + ": away from here first");
+            push(new Tasks.Goto(this, P.floor(me.x() + Math.cos(way) * far), null, P.floor(me.z() + Math.sin(way) * far), 12).within(80), "away from what waits here");
             if (siege >= 4 && bedAt != Long.MIN_VALUE && P.dist(bedAt, me.x(), me.y(), me.z()) < 6) { log("breaking my bed, waking up here is no good"); push(new Tasks.Mine(this, P.x(bedAt), P.y(bedAt), P.z(bedAt)).within(8), "no more waking up here"); bedAt = Long.MIN_VALUE; }
             return;
         }

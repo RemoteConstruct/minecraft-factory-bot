@@ -197,7 +197,7 @@ public final class Nav {
         boolean fists = b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) == 0;
         for (int i = 1; i < t.length; i++) {
             Cells.Info in = b.mem.cells.info(i);
-            t[i] = !in.breakable() || in.height <= 0 || !Names.natural(in.id) || s.noLeaves && in.is(Cells.LEAVES) ? -1 : b.bag.bestDigTicks(i, bag);
+            t[i] = !in.breakable() || !in.filled() || !Names.natural(in.id) || s.noLeaves && in.is(Cells.LEAVES) ? -1 : b.bag.bestDigTicks(i, bag);
             // with bare hands rock takes for ever: walk round, and only dig like that when there is no other way
             if (t[i] > (patient ? 260 : 60)) t[i] = -1;
             else if (hills && t[i] >= 0 && !in.is(Cells.LEAVES)) t[i] = t[i] * 1.5 + 22; // round the hill, not through it
@@ -414,7 +414,7 @@ public final class Nav {
     private int blocked(PathSearch.Step s) {
         for (int i = 0; i < s.dig.length; i++) {
             Cells.Info n = b.mem.info(P.x(s.dig[i]), P.y(s.dig[i]), P.z(s.dig[i]));
-            if (n.height > 0 && !n.is(Cells.DOOR)) return i;
+            if (n.filled() && !n.is(Cells.DOOR)) return i;
         }
         return -1;
     }
@@ -481,7 +481,7 @@ public final class Nav {
     private long after(int step, long now) {
         for (int i = step; i < Math.min(path.size(), step + 3); i++) {
             PathSearch.Step s = path.get(i);
-            for (long d : s.dig) if (d != now && b.mem.info(P.x(d), P.y(d), P.z(d)).height > 0 && P.dist(d, b.me.x(), b.me.eyeY(), b.me.z()) < b.me.reach()) return d;
+            for (long d : s.dig) if (d != now && b.mem.info(P.x(d), P.y(d), P.z(d)).filled() && P.dist(d, b.me.x(), b.me.eyeY(), b.me.z()) < b.me.reach()) return d;
             for (int h = 1; h >= 0; h--) { long d = P.pack(s.x, s.y + h, s.z); if (d != now && b.mem.info(s.x, s.y + h, s.z).height >= 1 && P.dist(d, b.me.x(), b.me.eyeY(), b.me.z()) < b.me.reach()) return d; }
         }
         return Long.MIN_VALUE;
