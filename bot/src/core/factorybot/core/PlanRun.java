@@ -33,8 +33,14 @@ public final class PlanRun extends Task {
     private boolean have(Plan.Act a) {
         // one kind of good food is as good as another
         if (Work.meal(a.what)) { int n = 0; for (String f : FOOD) n += total(f); return n >= a.count; }
-        return total(a.what) >= a.count;
+        int n = total(a.what);
+        // what is made of something better does the same work
+        int cut = a.what.lastIndexOf(':'), k = n >= a.count ? -1 : tier(a.what);
+        if (k >= 0) { String kind = a.what.substring(a.what.lastIndexOf('_')); for (int t = k + 1; t < TIERS.size() && n < a.count; t++) { int q = total(a.what.substring(0, cut + 1) + TIERS.get(t) + kind); n += q > 0 && t > k + 1 ? a.count : q; } /* two steps better outlasts any number of the cheap ones */ }
+        return n >= a.count;
     }
+    private static final List<String> TIERS = List.of("wooden", "stone", "iron", "diamond", "netherite");
+    static int tier(String id) { String p = Names.path(id); return id.startsWith("minecraft:") && p.matches("(wooden|stone|iron|diamond|netherite)_(pickaxe|axe|shovel|hoe|sword|helmet|chestplate|leggings|boots)") ? TIERS.indexOf(p.substring(0, p.indexOf('_'))) : -1; }
     private boolean moduleReady(String id) { for (Stations.Built q : b.stations.built) if (q.id.equalsIgnoreCase(id) && q.tested && q.trouble.isEmpty()) return true; return false; }
 
     public R tick(Out out) {

@@ -210,7 +210,7 @@ final class Sim implements WorldEye, Avatar {
         switch (Names.path(id)) {
             case "stone_axe", "wooden_axe" -> { i.kind = "axe"; i.max = 1; i.maxDamage = 60; i.attack = 7; i.attackSpeed = 0.9; }
             case "stone_pickaxe", "iron_pickaxe", "wooden_pickaxe" -> { i.kind = "pickaxe"; i.max = 1; i.maxDamage = 200; i.attack = 3; i.attackSpeed = 1.2; }
-            case "stone_hammer" -> { i.kind = "hammer"; i.max = 1; i.maxDamage = 527; i.attack = 4; i.attackSpeed = 1; }
+            case "stone_hammer", "diamond_hammer" -> { i.kind = "hammer"; i.max = 1; i.maxDamage = 527; i.attack = 4; i.attackSpeed = 1; }
             case "iron_axe" -> { i.kind = "axe"; i.max = 1; i.maxDamage = 200; i.attack = 9; i.attackSpeed = 0.9; }
             case "stone_sword", "iron_sword" -> { i.kind = "sword"; i.max = 1; i.maxDamage = 200; i.attack = 6; i.attackSpeed = 1.6; }
             case "water_bucket", "lava_bucket" -> i.max = 1;

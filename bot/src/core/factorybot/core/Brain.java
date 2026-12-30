@@ -319,6 +319,14 @@ public final class Brain {
     private final List<Long> fell = new ArrayList<>();
     /** How often I died round there within two days, whatever the depth: mostly the same cave full of them, seen from another side. */
     int deadly(long p) { long now = me.gameTime(); int n = 0; for (Zone q : deaths) if (q.until > now && q.dim.equals(dim) && Math.hypot(q.x - P.x(p), q.z - P.z(p)) < 42) n++; return n; }
+    /** Somebody keeps this animal: it stands on our land, at the old base, or behind a fence. Those are for breeding, never for the pot. */
+    boolean kept(Sighting s) {
+        int x = P.floor(s.x), y = P.floor(s.y + 0.2), z = P.floor(s.z);
+        if (dim.equals("minecraft:overworld") && Unbuild.inside(this, s.x, s.z) || claims != null && claims.owner(x >> 4, z >> 4) == Claims.Owner.OURS) return true;
+        int n = 0;
+        for (int[] d : Avatar.FACE) if (d[1] == 0) for (int k = 1; k <= 12; k++) { String id = Names.path(mem.info(x + d[0] * k, y, z + d[2] * k).id); if (id.endsWith("_fence") || id.endsWith("_fence_gate") || id.endsWith("_wall")) { n++; break; } if (mem.info(x + d[0] * k, y, z + d[2] * k).is(Cells.FULL)) break; }
+        return n >= 3;
+    }
     /** Down there I died twice of late and I wear next to nothing: no furnace, no ore and no chest is worth going back in like that. What stands on the surface does not count. */
     boolean grim(long p) {
         if (deaths.size() < 2 || me.armor() >= 10) return false;
@@ -688,7 +696,7 @@ public final class Brain {
     private final Map<String, Double> lair = new HashMap<>();
     long lair(String kind) { return portals.getOrDefault("lair " + kind, Long.MIN_VALUE); }
     private void herds() {
-        for (Sighting s : vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && !(cfg.spareHomeAnimals && nearHome(P.floor(s.x), P.floor(s.z))))
+        for (Sighting s : vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !kept(s) && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && !(cfg.spareHomeAnimals && nearHome(P.floor(s.x), P.floor(s.z))))
             herds.put(P.pack(Math.floorDiv(P.floor(s.x), 24) * 24 + 12, 0, Math.floorDiv(P.floor(s.z), 24) * 24 + 12), tick);
         herds.values().removeIf(t -> tick - t > 48000);
     }

@@ -710,7 +710,7 @@ public final class Work {
         private final double[] from;
         Forage(Brain b) { super(b, "forage"); from = new double[] {b.me.x(), b.me.z()}; }
         static boolean berries(Cells.Info i) { return i.is(Cells.RIPE) && i.id.endsWith(":sweet_berry_bush"); }
-        private boolean prey(Sighting s) { return !b.foreign(P.floor(s.x), P.floor(s.z)) && s.animal && !s.baby && !s.named && !s.tame && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && !(b.nearHome(P.floor(s.x), P.floor(s.z)) && b.cfg.spareHomeAnimals && b.me.food() > 6); }
+        private boolean prey(Sighting s) { return !b.foreign(P.floor(s.x), P.floor(s.z)) && s.animal && !s.baby && !s.named && !s.tame && !b.kept(s) && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && !(b.nearHome(P.floor(s.x), P.floor(s.z)) && b.cfg.spareHomeAnimals && b.me.food() > 6); }
         private int food() { int n = 0; for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !i.riskyFood) n += i.nutrition * i.count; } return n; }
         public R tick(Out out) {
             Avatar a = b.me;

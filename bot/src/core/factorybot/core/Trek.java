@@ -14,7 +14,7 @@ final class Trek extends Task {
     private double gone() { return Math.hypot(b.me.x() - x0, b.me.z() - z0); }
     static boolean game(Brain b) {
         int n = 0;
-        for (Sighting s : b.vision.sightings.values()) if (s.animal && !s.tame && !s.named && b.tick - s.seenTick < 400 && Tasks.Hunt.GAME.contains(Names.path(s.type)) && s.dist(b.me.x(), b.me.y(), b.me.z()) < 110 && !b.foreign(P.floor(s.x), P.floor(s.z))) n++;
+        for (Sighting s : b.vision.sightings.values()) if (s.animal && !s.tame && !s.named && !b.kept(s) && b.tick - s.seenTick < 400 && Tasks.Hunt.GAME.contains(Names.path(s.type)) && s.dist(b.me.x(), b.me.y(), b.me.z()) < 110 && !b.foreign(P.floor(s.x), P.floor(s.z))) n++;
         return n >= 2;
     }
     /** Nothing that grazes within an ordinary day's hunt of here. */

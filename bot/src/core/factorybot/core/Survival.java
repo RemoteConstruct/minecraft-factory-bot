@@ -1694,12 +1694,12 @@ public final class Survival {
             // sheep right here and no bed yet: three wool are a bed
             if (!b.bedHere() && b.home != null && b.tick > woolAt && Farm.HomeBed.item(b).isEmpty() && b.owned(true).entrySet().stream().noneMatch(e -> e.getKey().endsWith("_bed") || e.getKey().endsWith("_wool") && e.getValue() >= 3)) {
                 int sheep = 0;
-                for (Sighting s : b.vision.sightings.values()) if (s.type.equals("minecraft:sheep") && !s.baby && !s.named && !s.tame && !s.heard && s.dist(a.x(), a.y(), a.z()) < 24 && !b.foreign(P.floor(s.x), P.floor(s.z))) sheep++;
+                for (Sighting s : b.vision.sightings.values()) if (s.type.equals("minecraft:sheep") && !s.baby && !s.named && !s.tame && !b.kept(s) && !s.heard && s.dist(a.x(), a.y(), a.z()) < 24 && !b.foreign(P.floor(s.x), P.floor(s.z))) sheep++;
                 if (sheep >= 2) { woolAt = b.tick + 6000; b.grant(1200); b.push(new Tasks.Hunt(b, 3).only(Set.of("sheep"), "minecraft:white_wool", 3).passing().within(40), "wool for a bed"); return; }
             }
             int meals = 0;
             for (int s = 0; s < 36; s++) { ItemView i = a.bag().get(s); if (!i.empty() && i.nutrition > 1 && !i.riskyFood) meals += i.count; }
-            if (meals < 12) for (Sighting s : b.vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && s.dist(a.x(), a.y(), a.z()) < (meals < 5 ? 26 : 15) && Math.abs(s.y - a.y()) < 5 && !PathSearch.wet(b.mem.info(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z))) && !b.foreign(P.floor(s.x), P.floor(s.z)) && !(b.cfg.spareHomeAnimals && b.nearHome(P.floor(s.x), P.floor(s.z)))) {
+            if (meals < 12) for (Sighting s : b.vision.sightings.values()) if (s.animal && !s.baby && !s.named && !s.tame && !b.kept(s) && !s.heard && Tasks.Hunt.GAME.contains(Names.path(s.type)) && s.dist(a.x(), a.y(), a.z()) < (meals < 5 ? 26 : 15) && Math.abs(s.y - a.y()) < 5 && !PathSearch.wet(b.mem.info(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z))) && !b.foreign(P.floor(s.x), P.floor(s.z)) && !(b.cfg.spareHomeAnimals && b.nearHome(P.floor(s.x), P.floor(s.z)))) {
                 passing = b.tick + 300;
                 b.grant(900);
                 b.push(new Tasks.Hunt(b, 1).passing().within(24), "food on the way");

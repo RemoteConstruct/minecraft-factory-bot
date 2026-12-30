@@ -1725,7 +1725,9 @@ public final class Tasks {
             if (!hammered && want.ore && n >= 20) { // for a handful it is not worth the smelting
                 hammered = true;
                 if (Bore.hammer(b) < 0 && b.recipes != null) {
-                    if (b.chests.total(HAMMER, b.me.dimension()) > 0) { b.push(new Withdraw(b, HAMMER, 1, null).within(200), "for the mine"); return true; }
+                    String best = null; // whichever is there, the good ones first
+                    for (Chests.Rec r : b.chests.all.values()) for (String q : r.items.keySet()) if (q.startsWith("justhammers:") && q.endsWith("_hammer") && b.chests.total(q, b.me.dimension()) > 0 && (best == null || q.contains("netherite") || q.contains("diamond") && !best.contains("netherite"))) best = q;
+                    if (best != null) { b.push(new Withdraw(b, best, 1, null).within(200), "for the mine"); return true; }
                     Recipes.Plan p = b.recipes.solve(HAMMER, 1, own);
                     if (p.complete()) { b.push(new Craft(b, HAMMER, 1, 1).within(240), "a hammer for the mine"); return true; }
                 }
@@ -2458,7 +2460,7 @@ public final class Tasks {
             // a monster is fair game when we are in good shape; the fighting itself is left to the survival part
             if (kinds != null && s.hostile) return !s.heard && !skip.contains(s.id) && b.me.health() > 14 && s.dist(b.me.x(), b.me.y(), b.me.z()) < 40;
             if (quick && Math.hypot(s.x - from[0], s.z - from[1]) > 20 || PathSearch.wet(b.mem.info(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z)))) return false;
-            return s.animal && !s.baby && !s.named && !s.tame && !s.heard && !skip.contains(s.id) && GAME.contains(Names.path(s.type))
+            return s.animal && !s.baby && !s.named && !s.tame && !b.kept(s) && !s.heard && !skip.contains(s.id) && GAME.contains(Names.path(s.type))
                     && !(b.nearHome(P.floor(s.x), P.floor(s.z)) && b.cfg.spareHomeAnimals && b.me.food() > 6) && s.dist(b.me.x(), b.me.y(), b.me.z()) < 80;
         }
         public Hunt(Brain b, int n) { super(b, "hunt"); this.n = n; }
