@@ -2123,6 +2123,8 @@ public final class Work {
                         int[] w = b.stations.at(s, t.x, t.y, t.z);
                         if (!t.cell || !t.use.contains("water")) { step++; continue; }
                         long p = P.pack(w[0], w[1], w[2]);
+                        Task warm = Frost.care(b, w[0], w[1], w[2]);
+                        if (warm != null) { b.push(warm, "against the frost in " + s.id); return R.RUN; }
                         if (b.seenNow(p) && b.mem.info(w[0], w[1], w[2]).is(Cells.WATER)) { step++; peek = null; tries = 0; continue; }
                         if (peek != null) {
                             // back from looking into it
@@ -2682,7 +2684,7 @@ public final class Work {
         private final Integer fx, fy, fz;
         private final int turns;
         private Stations.Built s;
-        private int phase, tries;
+        private int phase, tries, frosts;
         private boolean ok = true, moved;
         private String childNote = "";
         /** Before a second one is built: does what stands here already do the work? */
@@ -2799,6 +2801,7 @@ public final class Work {
                     Stations.Step t = m.after.get(s.after);
                     if (!t.use.isEmpty() && b.bag.count(t.use) == 0) { if (++tries > 4) return bad("no " + t.use + ": " + childNote); b.push(new Get(b, Map.of(t.use, 1), true), "to start " + m.id); return R.RUN; }
                     int[] w = b.stations.at(s, t.x, t.y, t.z);
+                    if (t.cell && t.use.contains("water") && frosts++ < 4) { Task warm = Frost.care(b, w[0], w[1], w[2]); if (warm != null) { b.push(warm, "against the frost in " + m.id); return R.RUN; } }
                     s.after++;
                     b.save();
                     b.push(t.cell ? new Pour(b, t.use, w[0], w[1], w[2]) : new UseOn(b, t.use, w[0], w[1], w[2], Stations.turn(t.face, s.turns), t.times), "starting " + m.id);
