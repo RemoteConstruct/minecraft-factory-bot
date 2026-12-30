@@ -690,6 +690,7 @@ public final class Brain {
         return c;
     }
     final Map<Long, Long> avoid = new HashMap<>();
+    /** When the castle's land was last more than I may claim. */ long partClaim; /** The bed I put down on the way. */ long campBed = Long.MIN_VALUE;
     final List<Long> freshSeen = new ArrayList<>();
     /** Blocks placed only to stand on, in order. */
     public final LinkedHashSet<Long> scaffold = new LinkedHashSet<>();

@@ -92,7 +92,7 @@ public final class PlanRun extends Task {
     /** Choose a place to live before anything is carried about: flat, dry, close to where it all began, with trees and rock in reach. True while still looking. */
     private int climbs;
     private double low() { return Math.max(56, plan.start[1] - 16); }
-    private int trips, olds; private long unbuildAt;
+    private int trips, olds; private long unbuildAt, claimAt;
     private boolean settle(Out out) {
         if (plan.start == null || !plan.startDim.equals(b.me.dimension())) return false;
         // people live on top of the land, not at the bottom of a hole
@@ -360,7 +360,7 @@ public final class PlanRun extends Task {
             case "claim" -> {
                 if (b.claims == null) { childNote = "I cannot claim land yet"; return null; }
                 if (plan.castle == null) { childNote = "I do not know where the castle goes. Stand where its north west corner should be and type /bot plan castle"; return null; }
-                return new Claim(b, plan.castle[0] >> 4, plan.castle[2] >> 4, 6, 4);
+                return Claim.castle(b);
             }
             default -> { childNote = "I cannot do " + a.what; return null; }
         }
@@ -560,6 +560,9 @@ public final class PlanRun extends Task {
         if (here && off < 90 && b.cfg.oldBase != null && b.tick > unbuildAt && !plan.parts.contains(Unbuild.DONE) && b.me.dayTime() < 6000 && Unbuild.by(b) && b.me.openSky() && Haul.load0 < 6 && Math.hypot(P.x(b.home.pos()) - b.cfg.oldBase[0], P.z(b.home.pos()) - b.cfg.oldBase[1]) < 600) {
             unbuildAt = b.tick + 6000;
             b.push(new Unbuild(b).within(2400), "the old base comes along"); return true;
+        }
+        if (here && !plan.parts.contains("castle/claimed") && b.tick > claimAt && b.me.openSky() && b.me.dayTime() < 9000 && Claim.due(b)) {
+            claimAt = b.tick + 12000; b.push(Claim.castle(b).within(200), "the castle's land"); return true;
         }
         // light round the house, by day, a few torches at a time
         if (here && off < 40 && b.me.openSky() && b.tick > lampAt && b.me.dayTime() < 10000 && b.owned(true).getOrDefault("minecraft:torch", 0) + 4 * (b.owned(true).getOrDefault("minecraft:coal", 0) + b.owned(true).getOrDefault("minecraft:charcoal", 0)) >= 24) {

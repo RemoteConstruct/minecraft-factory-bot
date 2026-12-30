@@ -3476,7 +3476,7 @@ public final class Tasks {
                         int[] f = Nav.feet(b.me, b.mem);
                         for (int[] d : Avatar.FACE) {
                             if (d[1] != 0 || !clear(f[0] + d[0] * 2, f[1], f[2] + d[2] * 2) || !clear(f[0] + d[0] * 3, f[1], f[2] + d[2] * 3) || !clear(f[0] + d[0], f[1], f[2] + d[2])) continue;
-                            carried = mine;
+                            carried = mine; b.campBed = P.pack(f[0] + d[0] * 2, f[1], f[2] + d[2] * 2);
                             b.push(new Place(b, mine, f[0] + d[0] * 2, f[1], f[2] + d[2] * 2, true), "a place to sleep");
                             return R.RUN;
                         }
@@ -3490,6 +3490,8 @@ public final class Tasks {
                     return R.RUN;
                 }
                 at(bed);
+                // the one I put down here earlier tonight comes along as well
+                if (carried.isEmpty() && b.campBed != Long.MIN_VALUE && P.dist(b.campBed, P.x(bed), P.y(bed), P.z(bed)) < 2.5) carried = b.mem.info(P.x(bed), P.y(bed), P.z(bed)).id;
             }
             if (b.tick < wait) return R.RUN;
             int x = P.x(bed), y = P.y(bed), z = P.z(bed);

@@ -169,7 +169,7 @@ public final class Orders {
             case "restock" -> new Barrels.Restock(b, 400);
             case "deliver" -> new Barrels.Deliver(b, o.s("what"), o.i("count", 1));
             case "stow" -> new Work.Stow(b);
-            case "claim" -> { boolean c = "castle".equals(o.s("what")); int r = o.i("radius", 0); yield c ? new Claim(b, b.plan.castle[0] >> 4, b.plan.castle[2] >> 4, 6, 4) : new Claim(b, (P.floor(b.me.x()) >> 4) - r, (P.floor(b.me.z()) >> 4) - r, 2 * r + 1, 2 * r + 1); }
+            case "claim" -> { boolean c = "castle".equals(o.s("what")); int r = o.i("radius", 0); yield c ? Claim.castle(b) : new Claim(b, (P.floor(b.me.x()) >> 4) - r, (P.floor(b.me.z()) >> 4) - r, 2 * r + 1, 2 * r + 1); }
             case "module" -> { Stations.Module m = null; for (Stations.Module k : b.stations.modules.values()) if (k.id.equalsIgnoreCase(o.s("what"))) m = k; yield new Work.MakeModule(b, m, o.i("x"), o.i("y"), o.i("z"), o.i("rotation", 0) / 90); }
             case "build" -> Build.make(b, o);
             case "farm" -> new Farm.Field(b);
