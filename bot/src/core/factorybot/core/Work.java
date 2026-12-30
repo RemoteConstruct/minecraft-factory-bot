@@ -1015,7 +1015,7 @@ public final class Work {
                 // stone for enough furnaces is a minute of work and saves many of waiting
                 dug = true;
                 int near = b.owned(true).getOrDefault("minecraft:furnace", 0);
-                for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.FURNACE) && P.dist(e.getLongKey(), b.me.x(), b.me.y(), b.me.z()) < 48) near++;
+                for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.FURNACE) && !b.shut(e.getLongKey()) && P.dist(e.getLongKey(), b.me.x(), b.me.y(), b.me.z()) < 48) near++;
                 int k = (Math.min(4, wantOvens) - near) * 8 - b.owned(true).getOrDefault("minecraft:cobblestone", 0) + (in.equals("minecraft:cobblestone") ? n : 0);
                 if (k > 0) { b.push(new Tasks.Gather(b, "minecraft:cobblestone", k), "for furnaces"); return R.RUN; }
             }

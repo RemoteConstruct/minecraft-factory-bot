@@ -118,7 +118,7 @@ public final class Brain {
         for (Way w : ways) {
             long in = w.at.get(0), end = w.at.get(w.at.size() - 1);
             double d = Math.hypot(P.x(in) - me.x(), P.z(in) - me.z());
-            if (d >= bd || !w.dim.equals(dim) || P.y(end) > toY || Math.abs(P.y(in) - me.y()) > 12 || w.at.stream().anyMatch(p -> zoned(p) || avoid.getOrDefault(p, 0L) > tick) || !match(end)) continue;
+            if (d >= bd || !w.dim.equals(dim) || P.y(end) > toY || Math.abs(P.y(in) - me.y()) > 12 || grim(end) || w.at.stream().anyMatch(p -> zoned(p) || avoid.getOrDefault(p, 0L) > tick) || !match(end)) continue;
             bd = d; best = w.at;
         }
         return best;
@@ -238,7 +238,7 @@ public final class Brain {
     /** Comes from over there and from nowhere else: losing it means going again. */
     boolean recipesOnly(String id) { return id.equals("create:blaze_burner") || id.equals("minecraft:blaze_rod") || id.equals("minecraft:ancient_debris") || id.equals("minecraft:netherite_scrap"); }
     /** Not now, or not ours. */
-    boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p); }
+    boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p) || grim(p); }
     private void mention(String team) { if (told.add(dim + team)) { diary("claimed by " + team + ", going around"); log("claimed by " + team + ", going around"); } }
     /** What we did here was undone, or a door stayed shut: this land has an owner, whatever the map says. */
     void refused(int x, int z) {
@@ -319,6 +319,16 @@ public final class Brain {
     private final List<Long> fell = new ArrayList<>();
     /** How often I died round there within two days, whatever the depth: mostly the same cave full of them, seen from another side. */
     int deadly(long p) { long now = me.gameTime(); int n = 0; for (Zone q : deaths) if (q.until > now && q.dim.equals(dim) && Math.hypot(q.x - P.x(p), q.z - P.z(p)) < 42) n++; return n; }
+    /** Down there I died twice of late and I wear next to nothing: no furnace, no ore and no chest is worth going back in like that. What stands on the surface does not count. */
+    boolean grim(long p) {
+        if (deaths.size() < 2 || me.armor() >= 10) return false;
+        int x = P.x(p), y = P.y(p), z = P.z(p), n = 0;
+        int up = home != null && home.dim.equals(dim) ? P.y(home.pos) : 63, h = chart.height(x, z); if (h != Integer.MIN_VALUE) up = h;
+        if (me.hasSky() && up - y < 9) return false;
+        long now = me.gameTime();
+        for (Zone q : deaths) if (q.until - 24000 > now && q.dim.equals(dim) && Math.abs(q.y - y) < 24 && Math.hypot(q.x - x, q.z - z) < 28) n++;
+        return n >= 2;
+    }
     /** Not worth another walk: there is ore and there are caves elsewhere. The ground at my own door does not count, there is no way round that. */
     boolean cursed(long p) { return deaths.size() >= 3 && deadly(p) >= 3 && !(home != null && home.dim.equals(dim) && Math.hypot(P.x(home.pos) - P.x(p), P.z(home.pos) - P.z(p)) < 45); }
     /** Died there, went back for my things and died there again: what lies there stays there, whatever I wear. The third body would only be one more. */
@@ -406,6 +416,7 @@ public final class Brain {
         deaths.add(new Zone(x, y, z, dim, false, now + 48000));
         long at = P.pack(x, y, z);
         if (cursed(at)) { log("died " + deadly(at) + " times round " + x + " " + z + ": I look for ore somewhere else"); if (mine != null && mineDim.equals(dim) && mine.stream().anyMatch(this::cursed)) mine = null; ways.removeIf(w -> w.dim.equals(dim) && w.at.stream().anyMatch(this::cursed)); }
+        if (mine != null && mineDim.equals(dim) && grim(mine.get(mine.size() - 1))) mine = null;
         if (twice && !nearHome(x, z) || often >= 2 && home != null && Math.hypot(P.x(home.pos()) - x, P.z(home.pos()) - z) > 20) zones.add(new Zone(x, y, z, dim, false, now + 48000));
     }
     private static JsonArray zonesJson(List<Zone> l) { JsonArray w = new JsonArray(); for (Zone z : l) { JsonObject q = new JsonObject(); q.addProperty("x", z.x); q.addProperty("y", z.y); q.addProperty("z", z.z); q.addProperty("dimension", z.dim); q.addProperty("water", z.water); q.addProperty("until", z.until); w.add(q); } return w; }
@@ -739,7 +750,7 @@ public final class Brain {
         stations.dim = dimension;
         stations.barred = (x, z) -> foreign(x, z) || room != null && room.dim.equals(dim) && room.inside(x, z, 2);
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
-        chests.closed = r -> r.dim.equals(dim) && (room != null && room.isDesk(r.dim, r.pos) || foreign(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
+        chests.closed = r -> r.dim.equals(dim) && (room != null && room.isDesk(r.dim, r.pos) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.value = worths::value;
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
