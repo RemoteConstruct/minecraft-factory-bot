@@ -103,8 +103,8 @@ public final class PlanRun extends Task {
         if (plan.start == null || !plan.startDim.equals(b.me.dimension())) return false;
         // people live on top of the land, not at the bottom of a hole
         if (b.me.hasSky() && (!b.me.openSky() || b.me.y() < low()) && climbs < 3) { climbs++; care = true; b.push(new Tasks.Surface(b), "home belongs up in the open"); return true; }
-        int[] spot = b.cfg.homeSpot != null && plan.startDim.equals("minecraft:overworld") ? b.cfg.homeSpot : null;
-        int[] old = plan.startDim.equals("minecraft:overworld") ? b.cfg.oldBase : null;
+        int[] spot = b.cfg.homeSpot != null && plan.startDim.equals("minecraft:overworld") && Places.about(b, b.cfg.homeSpot[0], b.cfg.homeSpot[1]) ? b.cfg.homeSpot : null;
+        int[] old = plan.startDim.equals("minecraft:overworld") && b.cfg.oldBase != null && Places.about(b, b.cfg.oldBase[0], b.cfg.oldBase[1]) ? b.cfg.oldBase : null;
         if (old != null && !plan.parts.contains(Unbuild.SEEN) && olds < 4) {
             care = true; olds++;
             if (!Unbuild.inside(b, b.me.x(), b.me.z())) b.push(new Places.Trip(b, old[0], old[1], Math.max(4, old[2] * 0.6)), "a look at the old base first");

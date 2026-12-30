@@ -19,6 +19,8 @@ final class Places {
         for (String s : v.split(";")) if (!s.isBlank()) { int[] c = nums(s, 3); c[2] = Math.max(4, Math.min(200, c[2])); l.add(c); }
         return l;
     }
+    /** The places belong to one world: too far to walk means that this is another one. */
+    static boolean about(Brain b, int x, int z) { return Math.hypot(x - b.me.x(), z - b.me.z()) < 1500; }
     /** x0, z0, x1, z1 with the smaller first, or null. */
     static int[] area(String v) { int[] a = nums(v, 4); return a == null ? null : new int[] {Math.min(a[0], a[2]), Math.min(a[1], a[3]), Math.max(a[0], a[2]), Math.max(a[1], a[3])}; }
     static double off(int[] a, double x, double z) { return Math.hypot(Math.max(0, Math.max(a[0] - x, x - a[2] - 1)), Math.max(0, Math.max(a[1] - z, z - a[3] - 1))); }

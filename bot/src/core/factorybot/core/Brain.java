@@ -1205,7 +1205,7 @@ public final class Brain {
                 if (recipes == null) return "the recipe file is not loaded: " + recipeProblem;
                 plan.on = true;
                 if (plan.start == null) { plan.start = Nav.feet(me, mem); plan.startDim = dim; }
-                if (plan.castle == null && cfg.castleSpot != null) plan.castle = cfg.castleSpot.clone();
+                if (plan.castle == null && cfg.castleSpot != null && Places.about(this, cfg.castleSpot[0], cfg.castleSpot[2])) plan.castle = cfg.castleSpot.clone();
                 if (r != null) { r.now(null); return "already working on it: " + r.note; }
                 stop("replaced by the plan");
                 push(new PlanRun(this), "the big plan");
