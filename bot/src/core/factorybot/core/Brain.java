@@ -1105,7 +1105,7 @@ public final class Brain {
      * a chest that changed or somewhere to wait for all count. Otherwise the job is given up, and what asked for it too when it happens again.
      */
     /** Ticks without new ground, new things or anything else that is different: whatever I am at, it is no use. */
-    static final int BARREN = Integer.getInteger("BARREN", 1200);
+    static final int BARREN = Integer.getInteger("BARREN", 2400);
     private final ArrayDeque<Long> bagsHad = new ArrayDeque<>(); private int busyFor;
     private int barren() {
         for (Task t : stack) if ((t != stack.peekLast() || !t.name.equals("plan")) && t.patient() || t.name.equals("idle") || t.name.equals("follow")) { gainAt = tick; return 0; }
@@ -1185,6 +1185,7 @@ public final class Brain {
                 if (recipes == null) return "the recipe file is not loaded: " + recipeProblem;
                 plan.on = true;
                 if (plan.start == null) { plan.start = Nav.feet(me, mem); plan.startDim = dim; }
+                if (plan.castle == null && cfg.castleSpot != null) plan.castle = cfg.castleSpot.clone();
                 if (r != null) { r.now(null); return "already working on it: " + r.note; }
                 stop("replaced by the plan");
                 push(new PlanRun(this), "the big plan");

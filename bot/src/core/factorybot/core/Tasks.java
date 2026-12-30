@@ -1688,7 +1688,7 @@ public final class Tasks {
         private int kit, larder, dodges;
         private boolean dried, relocate;
         private int soaked, moved;
-        private long lowCheck, noMine;
+        private long lowCheck, noMine; private int placed, shifts;
         private int soft;
         private boolean woodTrip, under, bedLooked, handles, box, unloaded;
         /** What a person puts in the bag before a long dig, as far as we own it: spare pickaxe, sticks, a table, torches. */
@@ -1757,6 +1757,7 @@ public final class Tasks {
         static final String HAMMER = "justhammers:stone_hammer";
         private boolean goodWay(int[] f, int dx, int dz) {
             double then = Math.hypot(f[0] + dx * 8 - leash[0], f[2] + dz * 8 - leash[1]);
+            if (Places.leaves(b, f, dx, dz)) return false;
             if (then > leash[2] && then > Math.hypot(f[0] - leash[0], f[2] - leash[1]) + 3) return false; // along the edge is fine, further out is not
             if (b.zoned(f[0] + dx * 6, f[1], f[2] + dz * 6)) return false;
             return rockAhead(f, dx, dz) || !b.mem.known(f[0] + dx * 3, f[1] + 1, f[2] + dz * 3);
@@ -1925,6 +1926,18 @@ public final class Tasks {
             if (sealed && Surface.deep(b)) covered = true;
             if ((sealed || a.armor() < 10) && a.onGround() && !a.openSky() && seal(f)) return R.RUN;
             if (a.openSky()) plugged = 0; else if (a.onGround() && plug()) return R.RUN;
+            if (want.ore && !sealed && placed < 6 && (a.openSky() || a.hasSky() && b.skyPos != Long.MIN_VALUE && P.y(b.skyPos) - a.y() < 12)) {
+                // the player has said where to dig
+                int[] q = Places.mine(b, moves > shifts);
+                shifts = moves;
+                if (q != null) {
+                    placed++;
+                    if (b.mine != null && Places.off(b.cfg.mineArea, P.x(b.mine.get(0)), P.z(b.mine.get(0))) > 0) b.mine = null;
+                    leash[0] = q[0]; leash[1] = q[1];
+                    b.push(new Places.Trip(b, q[0], q[1], 3), "to where the mine is");
+                    return R.RUN;
+                }
+            }
             // the last mine is still there: use its stairs rather than dig new ones
             if (b.mine != null && a.openSky() && b.tick > noMine && a.dimension().equals(b.mineDim)) {
                 long in = b.mine.get(0), end = b.mine.get(b.mine.size() - 1);
@@ -1982,6 +1995,7 @@ public final class Tasks {
             if (f[1] > want.bestY + (b.me.openSky() ? 1 : 2)) {
                 note += ", going down to y " + want.bestY;
                 aim(a);
+                if (Places.leaves(b, f, dirX, dirZ)) { int[] q = Places.along(b, f, dirX, dirZ); dirX = q[0]; dirZ = q[1]; }
                 if ((want.ore || sealed) && b.tick > stairBad && b.me.onGround() && !b.me.inWater() && !b.me.openSky() && Math.abs(dirX) + Math.abs(dirZ) == 1 && b.bag.count(i -> i.kind.equals("pickaxe") && !i.spent()) > 0) {
                     b.nav.stop();
                     b.push(new Stairs(b, dirX, dirZ, want.bestY + 1, 8, side ? i -> main.test(i) || i.is(Cells.ORE) && (i.id.contains("iron") || i.id.contains("diamond") || i.id.contains("gold")) && can(i) && b.worthTaking(i.id) : main), "down to y " + want.bestY);

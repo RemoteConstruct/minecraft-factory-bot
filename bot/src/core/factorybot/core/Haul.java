@@ -34,7 +34,7 @@ public final class Haul extends Task {
     /** Lies about everywhere: digging it at home is quicker than any walk for it. */
     private static final Set<String> PLENTY = Set.of("cobblestone", "dirt", "sand", "gravel", "cobbled_deepslate", "stone", "andesite", "mud", "clay_ball", "tuff", "granite", "diorite");
     /** The same, but what the next steps of the plan ask for comes right after iron and food. */
-    static int rk(Brain b, String id) { int r = rank(id); return b.worths.need(id) > 0 && !PLENTY.contains(Names.path(id)) ? Math.min(r, 2) : r; }
+    static int rk(Brain b, String id) { int r = rank(id); if (r == 99 && b.cfg.oldBase != null && !PLENTY.contains(Names.path(id)) && !Tasks.Toss.litter(id)) r = 13; return b.worths.need(id) > 0 && !PLENTY.contains(Names.path(id)) ? Math.min(r, 2) : r; }
     /** What a stack is worth to me when the bag is too small for everything: more is dearer. */
     static double price(ItemView i) {
         if (i.empty()) return -1;
@@ -77,7 +77,7 @@ public final class Haul extends Task {
             double d = off(b, r.pos);
             if (d > FAR || row(b, r.pos) || d < 20 && house(b, r) || b.avoid.getOrDefault(r.pos ^ 77, 0L) > b.tick || sunk(b, r.pos)) continue;
             // a day's walk for a few odds and ends costs more than making them again
-            if (d > 150 && b.worths.known()) { double v = 0; for (var e : r.items.entrySet()) if (rk(b, e.getKey()) != 99 && !PLENTY.contains(Names.path(e.getKey()))) v += b.worths.value(e.getKey(), e.getValue()); if (v < d / 2) continue; }
+            if (d > 150 && b.worths.known() && !Unbuild.inside(b, P.x(r.pos), P.z(r.pos))) { double v = 0; for (var e : r.items.entrySet()) if (rk(b, e.getKey()) != 99 && !PLENTY.contains(Names.path(e.getKey()))) v += b.worths.value(e.getKey(), e.getValue()); if (v < d / 2) continue; }
             l.add(r);
         }
         return l;

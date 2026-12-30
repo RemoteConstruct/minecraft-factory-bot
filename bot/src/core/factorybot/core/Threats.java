@@ -410,6 +410,7 @@ public final class Threats {
         for (Sighting s : b.vision.sightings.values()) if (shunned.getOrDefault(s.id, 0L) > b.tick && !hostile.contains(s) && !kind(s).neutral && b.tick - s.seenTick < 1200) l.add(new PathSearch.Danger(s.x, s.y, s.z, 6, 70));
         for (Sighting s : b.vision.sightings.values())
             if (s.type.equals("minecraft:enderman") && !hostile.contains(s)) l.add(new PathSearch.Danger(s.x, s.y, s.z, 5, 12));
+        Places.add(b, l);
         return l;
     }
 }

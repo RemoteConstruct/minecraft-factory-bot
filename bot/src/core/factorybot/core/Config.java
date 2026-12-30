@@ -18,6 +18,7 @@ public final class Config {
     /** Bright picture for whoever watches, singleplayer only. */ public boolean fullbright = true;
     /** Use the animals the minimap shows. */ public boolean mapAnimals = true;
     /** With a bed at home: start afresh when starving with nothing to eat anywhere. */ public boolean deathReset = true;
+    /** Places chosen by the player, see {@link Places}. */ public int[] homeSpot, oldBase, mineArea, mineDoor, castleSpot; public List<int[]> keepAway = List.of();
     public String night = "work", oreSearch = "ask";
 
     private record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
@@ -29,6 +30,12 @@ public final class Config {
         k.add(new Key("watch_while_playing", "Remember what you look at while you play yourself. Same rule as the bot: only what is really in view.", () -> "" + watchWhilePlaying, v -> watchWhilePlaying = bool(v)));
         k.add(new Key("run_unfocused", "Keep working when the game window is not in front. Turns off pause-on-lost-focus only while the bot is running.", () -> "" + runUnfocused, v -> runUnfocused = bool(v)));
         k.add(new Key("auto_resume_seconds", "After you touch the mouse or keys the bot pauses. Resume by itself after this many quiet seconds. 0 = wait for /bot resume or the resume key.", () -> "" + autoResumeSeconds, v -> autoResumeSeconds = num(v, 0, 3600)));
+        k.add(new Key("home_spot", "Where the base goes: x z. The bot walks there before it settles. Empty = where it likes.", () -> list(homeSpot), v -> homeSpot = Places.nums(v, 2)));
+        k.add(new Key("old_base", "A base of yours that may be packed up: x z radius. Everything in its chests, then the machines and empty chests, go to the new home. Only blocks inside this circle. Empty = nothing is taken down.", () -> list(oldBase), v -> { int[] q = Places.nums(v, 3); if (q != null) q[2] = Math.max(4, Math.min(64, q[2])); oldBase = q; }));
+        k.add(new Key("mine_area", "Where to dig for ore: x1 z1 x2 z2, two corners. Used when home is within 300 blocks of it. Empty = near home.", () -> list(mineArea), v -> mineArea = Places.area(v)));
+        k.add(new Key("mine_door", "Where the first stairs into that area go: x z, inside it. Empty = anywhere in it.", () -> list(mineDoor), v -> mineDoor = Places.nums(v, 2)));
+        k.add(new Key("castle_spot", "North west corner of the castle: x y z. Empty = set it with /bot plan castle.", () -> list(castleSpot), v -> castleSpot = Places.nums(v, 3)));
+        k.add(new Key("keep_away", "Places to walk round, such as an outpost: x z radius; x z radius", () -> { StringJoiner q = new StringJoiner("; "); for (int[] c : keepAway) q.add(list(c)); return q.toString(); }, v -> keepAway = Places.circles(v)));
         k.add(new Key("home_radius", "Blocks around home that count as home.", () -> "" + homeRadius, v -> homeRadius = num(v, 4, 256)));
         k.add(new Key("protect_home", "Never dig or chop inside the home radius (ripe crops are fine).", () -> "" + protectHome, v -> protectHome = bool(v)));
         k.add(new Key("spare_home_animals", "Never hunt animals inside the home radius.", () -> "" + spareHomeAnimals, v -> spareHomeAnimals = bool(v)));
@@ -72,6 +79,7 @@ public final class Config {
         k.add(new Key("overlay", "Show the debug overlay (also /bot debug).", () -> "" + overlay, v -> overlay = bool(v)));
         return k;
     }
+    private static String list(int[] a) { if (a == null) return ""; StringJoiner s = new StringJoiner(" "); for (int i : a) s.add("" + i); return s.toString(); }
     private static boolean bool(String v) { if (v.equalsIgnoreCase("true")) return true; if (v.equalsIgnoreCase("false")) return false; throw new IllegalArgumentException("true or false"); }
     private static int num(String v, int lo, int hi) { return Math.max(lo, Math.min(hi, Integer.parseInt(v))); }
     private static String one(String v, String... o) { for (String s : o) if (s.equalsIgnoreCase(v)) return s; throw new IllegalArgumentException("one of " + String.join(", ", o)); }

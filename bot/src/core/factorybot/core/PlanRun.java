@@ -92,14 +92,24 @@ public final class PlanRun extends Task {
     /** Choose a place to live before anything is carried about: flat, dry, close to where it all began, with trees and rock in reach. True while still looking. */
     private int climbs;
     private double low() { return Math.max(56, plan.start[1] - 16); }
+    private int trips, olds; private long unbuildAt;
     private boolean settle(Out out) {
         if (plan.start == null || !plan.startDim.equals(b.me.dimension())) return false;
         // people live on top of the land, not at the bottom of a hole
         if (b.me.hasSky() && (!b.me.openSky() || b.me.y() < low()) && climbs < 3) { climbs++; care = true; b.push(new Tasks.Surface(b), "home belongs up in the open"); return true; }
+        int[] spot = b.cfg.homeSpot != null && plan.startDim.equals("minecraft:overworld") ? b.cfg.homeSpot : null;
+        int[] old = plan.startDim.equals("minecraft:overworld") ? b.cfg.oldBase : null;
+        if (old != null && !plan.parts.contains(Unbuild.SEEN) && olds < 4) {
+            care = true; olds++;
+            if (!Unbuild.inside(b, b.me.x(), b.me.z())) b.push(new Places.Trip(b, old[0], old[1], Math.max(4, old[2] * 0.6)), "a look at the old base first");
+            else { plan.parts.add(Unbuild.SEEN); b.push(new Tasks.ScanChests(b, old[2]).within(600), "what is in the old chests"); }
+            return true;
+        }
+        if (spot != null && Math.hypot(spot[0] - b.me.x(), spot[1] - b.me.z()) > 24 && trips < 3) { trips++; care = true; b.push(new Places.Trip(b, spot[0], spot[1], 8), "to where I am going to live"); return true; }
         int[] here = Nav.feet(b.me, b.mem);
         int[] best = null;
         double bs = 1e9;
-        for (int[] c : new int[][] {plan.start, here}) {
+        for (int[] c : spot != null ? new int[][] {here} : new int[][] {plan.start, here}) {
             int[] p = Site.find(b.mem, 9, 3, 9, c, b.stations);
             if (p == null || b.me.hasSky() && p[1] < low()) continue;
             p = new int[] {p[0] + 4, p[1], p[2] + 4};
@@ -107,7 +117,7 @@ public final class PlanRun extends Task {
             int px = p[0], pz = p[2], py = p[1];
             for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.LOG)) wood[0] = Math.min(wood[0], Math.hypot(P.x(e.getLongKey()) - px, P.z(e.getLongKey()) - pz));
             b.scanNear(i -> i.id.equals("minecraft:stone"), 96, (q, d) -> rock[0] = Math.min(rock[0], P.dist(q, px, py, pz)));
-            double s = wood[0] + rock[0] + Math.hypot(px - plan.start[0], pz - plan.start[2]) * 0.3;
+            double s = wood[0] + rock[0] + (spot != null ? Math.hypot(px - spot[0], pz - spot[1]) : Math.hypot(px - plan.start[0], pz - plan.start[2])) * 0.3;
             if (s < bs) { bs = s; best = p; }
         }
         if (best == null) {
@@ -546,6 +556,10 @@ public final class PlanRun extends Task {
         if (here && off < 90 && b.tick > haulAt && (b.me.gameTime() / 24000 != haulDay || Haul.load0 >= 14)) {
             haulAt = b.tick + 400;
             if (Haul.due(b)) { haulDay = b.me.gameTime() / 24000; b.push(new Haul(b).within(2400), "my things to where I live now"); return true; }
+        }
+        if (here && off < 90 && b.cfg.oldBase != null && b.tick > unbuildAt && !plan.parts.contains(Unbuild.DONE) && b.me.dayTime() < 6000 && Unbuild.by(b) && b.me.openSky() && Haul.load0 < 6 && Math.hypot(P.x(b.home.pos()) - b.cfg.oldBase[0], P.z(b.home.pos()) - b.cfg.oldBase[1]) < 600) {
+            unbuildAt = b.tick + 6000;
+            b.push(new Unbuild(b).within(2400), "the old base comes along"); return true;
         }
         // light round the house, by day, a few torches at a time
         if (here && off < 40 && b.me.openSky() && b.tick > lampAt && b.me.dayTime() < 10000 && b.owned(true).getOrDefault("minecraft:torch", 0) + 4 * (b.owned(true).getOrDefault("minecraft:coal", 0) + b.owned(true).getOrDefault("minecraft:charcoal", 0)) >= 24) {
