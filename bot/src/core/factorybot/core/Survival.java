@@ -539,7 +539,7 @@ public final class Survival {
                     boolean known = b.mem.known(nx, ny, nz) && b.mem.known(nx, ny + 1, nz);
                     if (pass == 0 && !known) {
                         // the water goes on where I cannot see yet: the furthest such place is the best guess
-                        if (c != from && b.mem.info(x, y, z).is(Cells.WATER)) { ArrayDeque<Long> l = new ArrayDeque<>(); for (long k = c; k != from; k = came.get(k)) l.addFirst(k); double far = P.dist(c, diveX, a.y(), diveZ); if (hope == null || far > hopeFar) { hopeFar = far; hope = l.stream().mapToLong(Long::longValue).toArray(); } }
+                        if (c != from && b.mem.info(x, y, z).is(Cells.WATER)) { ArrayDeque<Long> l = new ArrayDeque<>(); for (long k = c; k != from; k = came.get(k)) l.addFirst(k); double far = 5.0 * (y - P.y(from)) + Math.min(8, P.dist(c, diveX, a.y(), diveZ)); /* air is above, not far away */ if (hope == null || far > hopeFar) { hopeFar = far; hope = l.stream().mapToLong(Long::longValue).toArray(); } }
                         continue;
                     }
                     Cells.Info u = b.mem.info(nx, ny, nz), v = b.mem.info(nx, ny + 1, nz);
@@ -576,6 +576,11 @@ public final class Survival {
         if (pinned > 30) {
             int px = P.floor(a.x()), pz = P.floor(a.z()), hy = P.floor(a.eyeY()), turn = pinned < 190 ? 0 : (int) ((pinned - 190) / 60) % 4 + 1;
             if (pinned == 31) { StringBuilder s = new StringBuilder("held under water, round me:"); for (int dy = 2; dy >= -2; dy--) { s.append(" | ").append(dy); for (int[] d : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) s.append(' ').append(b.mem.known(px + d[0], hy + dy, pz + d[1]) ? Names.path(b.mem.info(px + d[0], hy + dy, pz + d[1]).id) : "?"); } b.log(s + ", way " + wayAt + "/" + way.length + (wayAt < way.length ? " to " + P.str(way[wayAt]) : "")); }
+            // the water beside me has air over it: over there with all I have, before I dig at the roof
+            if (pinned < 110) for (int[] q : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (b.mem.info(px + q[0], hy, pz + q[1]).height <= 0 && b.mem.info(px + q[0], hy - 1, pz + q[1]).height <= 0 && b.mem.known(px + q[0], hy + 1, pz + q[1]) && b.mem.info(px + q[0], hy + 1, pz + q[1]).is(Cells.AIR)) {
+                out.move(a, px + q[0] + 0.5 - a.x(), pz + q[1] + 0.5 - a.z()); out.sprint = true; out.jump = true; out.look = true; out.urgent = true;
+                out.yaw = (float) Math.toDegrees(Math.atan2(-(px + q[0] + 0.5 - a.x()), pz + q[1] + 0.5 - a.z())); out.pitch = -30; return true;
+            }
             int[] d = turn == 0 ? new int[] {0, 0} : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}[turn - 1];
             for (int k = turn == 0 ? 1 : 0; k <= 2; k++) if (b.mem.info(px + d[0], hy + k, pz + d[1]).height > 0) { 
                 if (turn == 0) { // digging while afloat takes five times as long: feet on the ground if there is any
