@@ -43,6 +43,15 @@ public final class CreateCannon implements Cannon {
 
     public CreateCannon(Config cfg) { this.cfg = cfg; }
 
+    /** Ears: the game itself says what is to be heard here, near enough and loud enough. The listener holds on to nothing but the number, so an older build can go. */
+    private final long[] shot = {Long.MIN_VALUE};
+    private net.minecraft.client.sounds.SoundEventListener ears;
+    @Override public void leave() { if (ears != null) mc.getSoundManager().removeListener(ears); ears = null; }
+    @Override public long silence() {
+        if (ears == null) { long[] at = shot; ears = (s, w, range) -> { if (s.getLocation().getPath().startsWith("schematicannon_")) at[0] = net.minecraft.client.Minecraft.getInstance().gui.getGuiTicks(); }; mc.getSoundManager().addListener(ears); }
+        return shot[0] == Long.MIN_VALUE ? -1 : Math.max(0, mc.gui.getGuiTicks() - shot[0]);
+    }
+
     /** Schematics delivered next to the link folder. */
     private Path extra() { try { Path p = Path.of(cfg.linkDir).toAbsolutePath().getParent(); return p == null ? null : p.resolve("schematics"); } catch (RuntimeException e) { return null; } }
     private static void list(Path dir, Set<String> to) {

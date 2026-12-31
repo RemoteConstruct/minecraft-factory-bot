@@ -78,7 +78,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         for (Object h : hooks) NeoForge.EVENT_BUS.unregister(h);
         if (brain != null && !worldKey.isEmpty() && brain.run == Brain.Run.RUNNING && brain.plan.on) { System.setProperty("factorybot.carry", speed.wanted() + " " + control.holding()); if (mc.hasSingleplayerServer() && !body.dead()) { body.release(); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); } }
         try { restoreGrab(); left(); lastRan = 0; focus(false); if (mc != null) control.release(mc); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
-        try { if (link != null) link.close(); if (brain != null && brain.oracle != null) brain.oracle.close(); pool.shutdown(); io.shutdown(); io.awaitTermination(3, TimeUnit.SECONDS); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
+        try { if (link != null) link.close(); if (brain != null && brain.cannon != null) brain.cannon.leave(); if (brain != null && brain.oracle != null) brain.oracle.close(); pool.shutdown(); io.shutdown(); io.awaitTermination(3, TimeUnit.SECONDS); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
     }
 
     public FactoryBot(factorybot.shell.Shell shell) {

@@ -455,7 +455,7 @@ public final class Work {
 
     /** Empty the bag into chests with room, adding a chest to the storage area when there is none. */
     public static final class Stow extends Task {
-        private int tries;
+        private int tries, looks; private boolean packed;
         private long placed = Long.MIN_VALUE;
         public Stow(Brain b) { super(b, "stow"); }
         /** Down in the mine: a chest in the wall, no walk home for it. */
@@ -465,6 +465,13 @@ public final class Work {
         public R tick(Out out) {
             int f = b.bag.free();
             if (f >= 14 || tries == 0 && f >= 12) return done("put things away");
+            // the backpack is right here, home is not
+            if (!packed && b.me.hasPack()) {
+                Chests.Rec pk = b.chests.pack(); if (pk == null && looks++ == 0) { b.push(new Tasks.LookInPack(b).within(20), "room in the backpack?"); return R.RUN; }
+                packed = true; if (pk != null && pk.free >= 4) { b.push(new Tasks.Deposit(b, "junk", 0, Chests.PACK).within(60), "into the backpack"); return R.RUN; }
+            }
+            // in the middle of a building I do not carry its walls home: what is made goes to the cannon next
+            if (b.hasTask("cannon") && f >= 1) return done("the rest is for the cannon");
             if (!tossed && Tasks.Toss.rubble(b).size() >= 2) { tossed = true; b.push(new Tasks.Toss(b), "rubble first"); return R.RUN; }
             // in another world than home there is no chest and often no wood for one: what is cheap goes, and if that is not enough the lot goes home through the portal
             if (b.home != null && !b.home.dim().equals(b.me.dimension())) {

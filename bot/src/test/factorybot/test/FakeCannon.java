@@ -23,6 +23,7 @@ final class FakeCannon implements Cannon {
     /** Belts are laid with connectors and shafts, as in the game. */
     public Map<String, Integer> cost(String st) { if (st.contains("_wall_sign")) return Map.of(st.replaceAll("\\[.*", "").replace("_wall_sign", "_sign"), 1); if (st.contains("_belt_funnel")) return Map.of(st.replaceAll("\\[.*", "").replace("_belt_funnel", "_funnel"), 1); return !st.startsWith("create:belt") ? null : st.contains("part=start") ? Map.of("create:belt_connector", 1, "create:shaft", 1) : st.contains("part=middle") ? Map.of() : Map.of("create:shaft", 1); }
     public boolean upload(String n) { if (s.menu == null || !s.menu.kind.equals("table") || s.open[0].empty() || !files.containsKey(n)) return false; uploading = Math.max(40, files.get(n).length / 1024 * 10); written = n; renewed.remove(n); return true; }
+    long shotAt = -1; public long silence() { return shotAt < 0 ? -1 : s.game - shotAt; }
     String written; public String written(int i) { return s.inv[i].id.equals("create:schematic") ? written : null; }
     public int position(String n, int x, int y, int z, int t) {
         if (!s.inv[s.sel].id.equals("create:schematic")) return 0; cur = n;
@@ -74,7 +75,7 @@ final class FakeCannon implements Cannon {
         String st = schem.palette.get(b[3]), id = st.contains("[") ? st.substring(0, st.indexOf('[')) : st;
         Map<String, Integer> co = cost(st);
         for (String q : co == null ? Set.of(id) : co.keySet()) if (!take(c, q)) { state = "PAUSED"; msg = "missingBlock"; missing = q; return; }
-        missing = ""; state = "RUNNING"; msg = "placing"; fuel--; placed++; delay = 1;
+        missing = ""; state = "RUNNING"; msg = "placing"; fuel--; placed++; delay = 1; shotAt = s.game;
         int[] w = schem.world(b, ox, oy, oz, turns);
         if (!s.ids.containsKey(id) && id.contains("sign")) s.reg(id, 0, 0, 1, "axe", false);
         if (!s.ids.containsKey(id)) { boolean full = id.contains("andesite") && !id.contains("funnel") || id.contains("gearbox") || id.contains("chain_drive"); s.reg(id, full ? Cells.FULL | Cells.OPAQUE : Cells.PARTIAL | Cells.MACHINE, id.contains("shaft") || id.contains("cogwheel") ? 0.8 : 1, 1, "pickaxe", true); }

@@ -157,7 +157,7 @@ public final class Brain {
     public String sees(int x, int y, int z) { return mem.info(x, y, z).id + (shut(P.pack(x, y, z)) ? " shut " : " ") + (avoid.getOrDefault(P.pack(x, y, z), 0L) > tick ? "avoided " : ""); }
     public String told() { return new ArrayList<>(nav.told).toString(); }
     /** What the player looked into while I only watched. */
-    public void noteChest(long at, MenuView m) { long p = Chests.canonical(mem, at); if (mem.info(P.x(p), P.y(p), P.z(p)).is(Cells.CONTAINER)) chests.record(dim, p, mem.info(P.x(p), P.y(p), P.z(p)).id, m); }
+    public void noteChest(long at, MenuView m) { if (m.pack) { chests.record(dim, Chests.PACK, Chests.WORN, m); return; } /* he opened his backpack while he looked at a chest */ long p = Chests.canonical(mem, at); if (mem.info(P.x(p), P.y(p), P.z(p)).is(Cells.CONTAINER)) chests.record(dim, p, mem.info(P.x(p), P.y(p), P.z(p)).id, m); }
     /** For the tests: what the mines look like. */
     public String mines() { return pits.toString(); }
     public boolean onLine() { int[] f = Nav.feet(me, mem); for (Pit p : pits) if (p.y == f[1]) return true; return false; }

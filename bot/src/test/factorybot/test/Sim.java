@@ -379,7 +379,7 @@ final class Sim implements WorldEye, Avatar {
         if (menu == null) return null;
         if (term != Long.MIN_VALUE) return terminal();
         rows(); MenuView m = new MenuView();
-        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn;
+        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack) m.deep = deep;
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
         return m;
@@ -388,6 +388,8 @@ final class Sim implements WorldEye, Avatar {
     int sinv(int slot) { int s = slot - menu.own; return s < 27 ? s + 9 : s - 27; }
     void openMenu(String kind, int own) { menu = new MenuView(); menu.kind = kind; menu.own = own; menu.title = kind; }
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
+    int deep = 1;
+    private boolean join(int slot, ItemView v) { for (int i = 0; i < worn.length; i++) if (!worn[i].empty() && worn[i].id.equals(v.id) && worn[i].count + v.count <= worn[i].max * deep) { worn[i] = copy(with(worn[i], worn[i].count + v.count), i); inv[sinv(slot)] = ItemView.EMPTY; return true; } return false; }
     ItemView[] worn; int packs; private boolean inPack;
     public boolean hasPack() { return worn != null; }
     public void openPack() { if (worn == null || menu != null) return; packs++; open = worn; openMenu("chest", worn.length); inPack = true; }
@@ -463,7 +465,9 @@ final class Sim implements WorldEye, Avatar {
             if (v.empty()) return;
             if (menu.kind.equals("inventory") && slot >= 5 && slot <= 8) { int a = 36 + 8 - slot; if (!inv[a].empty() && add(inv[a])) inv[a] = ItemView.EMPTY; return; }
             if (menu.kind.equals("inventory")) { int a = v.id.endsWith("_boots") ? 36 : v.id.endsWith("_leggings") ? 37 : v.id.endsWith("_chestplate") ? 38 : v.id.endsWith("_helmet") ? 39 : -1; if (a > 0 && inv[a].empty()) { inv[a] = copy(v, a); inv[sinv(slot)] = ItemView.EMPTY; return; } int from = sinv(slot); for (int q = from < 9 ? 9 : 0; q < (from < 9 ? 36 : 9); q++) if (inv[q].empty()) { inv[q] = copy(v, q); inv[from] = ItemView.EMPTY; break; } return; }
-            if (slot < menu.own) { if (add(with(v, v.count))) put(slot, ItemView.EMPTY); }
+            if (slot < menu.own && v.count > v.max) { if (add(with(v, v.max))) put(slot, with(v, v.count - v.max)); }
+            else if (slot < menu.own) { if (add(with(v, v.count))) put(slot, ItemView.EMPTY); }
+            else if (open == worn && worn != null && deep > 1 && v.max > 1 && join(slot, v)) { }
             else if (open != null && menu.kind.equals("cannon")) { int to = v.id.equals("create:schematic") ? 0 : v.id.equals("minecraft:gunpowder") ? 4 : -1; if (to >= 0 && open[to].empty()) { open[to] = copy(v, to); inv[sinv(slot)] = ItemView.EMPTY; } }
             else if (open != null && menu.kind.equals("table")) { if (v.id.equals("create:empty_schematic") && open[0].empty()) { open[0] = copy(v, 0); inv[sinv(slot)] = ItemView.EMPTY; } }
             else if (open != null) for (int i = 0; i < open.length; i++) if (open[i].empty()) { open[i] = copy(v, i); inv[sinv(slot)] = ItemView.EMPTY; break; }

@@ -2070,7 +2070,7 @@ public final class Tasks {
         private List<Integer> list() {
             if (only != null) { List<Integer> q = new ArrayList<>(); for (int s = 0; s < 36; s++) if (only.contains(b.me.bag().get(s).id)) q.add(s); return q; }
             List<Integer> l = rubble(b);
-            if (under <= 0 || !b.worths.known()) return l;
+            if (under <= 0 || !b.worths.known() || b.hasTask("cannon") || b.hasTask("build")) return l;
             List<Integer> k = new ArrayList<>();
             for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !b.cfg.stays(i) && !l.contains(s) && !b.wanted(i.id) && b.worths.price(i) < under) k.add(s); }
             k.sort(Comparator.comparingDouble(s -> b.worths.price(b.me.bag().get(s))));
@@ -2126,14 +2126,16 @@ public final class Tasks {
         private static final java.util.regex.Pattern LITTER = java.util.regex.Pattern.compile("(?:minecraft:(?:sand|red_sand|gravel|snowball|rabbit_hide|rabbit_foot|rotten_flesh|spider_eye|poisonous_potato|pointed_dripstone|dripstone_block|calcite|.*_sapling|egg|feather|ink_sac)|create:(?:crimsite|ochrum|veridium|scoria|scorchia|asurine|limestone)|.*:fireclay_ball)");
         static boolean litter(String id) { return LITTER.matcher(id).matches(); }
         /** Stacks that may go. One of cobblestone always stays, two while there is little of it at home. */
-        static List<Integer> rubble(Brain b) {
+        public static List<Integer> rubble(Brain b) {
             int keep = b.owned(true).getOrDefault("minecraft:cobblestone", 0) > 320 ? 1 : 2;
             List<Integer> l = new ArrayList<>();
             Set<String> used = new HashSet<>();
             if (Radiation.harmful(b)) for (int s = 0; s < 36; s++) if (!b.me.bag().get(s).empty() && Radiation.hot(b.me.bag().get(s).id)) l.add(s);
+            // on a building site none of it is rubble: walls are made of just that. And what a building still lacks is never thrown away
+            if (b.hasTask("cannon") || b.hasTask("build")) return l;
             for (int s = 0; s < 36; s++) {
                 ItemView i = b.me.bag().get(s);
-                if (i.empty() || !i.id.startsWith("minecraft:") || !RUBBLE.contains(Names.path(i.id))) continue;
+                if (b.gunMiss.containsKey(i.id) || i.empty() || !i.id.startsWith("minecraft:") || !RUBBLE.contains(Names.path(i.id))) continue;
                 if (i.id.equals("minecraft:cobblestone") && keep > 0) { keep--; continue; }
                 if (!i.id.equals("minecraft:cobblestone") && used.add(i.id) && b.wanted(i.id)) continue; // the job is made of it
                 l.add(s);
@@ -2914,8 +2916,13 @@ public final class Tasks {
             if (l.isEmpty() || !all && left <= 0 || ++stall > 45) { finish(m); return R.DONE; }
             int free = 0;
             for (int i = 0; i < m.own; i++) if (m.slots.get(i).empty()) free++;
-            if (free == 0) { finish(m); skip.add(box); return R.DONE; }
             ItemView i = l.get(0);
+            if (free == 0) {
+                // every slot is taken, and yet a backpack with a stack upgrade in it has room where the same thing lies already
+                int deep = m.pack ? Chests.deep(m) : 1; i = null;
+                if (deep > 1) for (ItemView q : l) { for (int k = 0; k < m.own && i == null; k++) { ItemView at = m.slots.get(k); if (q.max > 1 && at.id.equals(q.id) && at.name.equals(q.name) && at.enchanted == q.enchanted && at.count + q.count <= at.max * deep) i = q; } if (i != null) break; }
+                if (i == null || !all && i.count > left) { finish(m); skip.add(box); return R.DONE; }
+            }
             if (!all && i.count > left) {
                 // part of a stack: pick it up, drop the wanted amount one by one, put the rest back
                 int spot = -1;

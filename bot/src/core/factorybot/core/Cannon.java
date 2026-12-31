@@ -26,6 +26,10 @@ public interface Cannon {
     default String written(int slot) { return null; }
     /** Ticks the table needs at most to write this one: Create sends a kilobyte every ten ticks, so a big building takes minutes. */
     default int writing(String name) { try { return 600 + read(name).length / 1024 * 12; } catch (IOException e) { return 600; } }
+    /** Ticks since I last heard a schematicannon shoot, or -1 when I have not heard one. Only what really sounds here, as loud and as near as anyone needs it. */
+    default long silence() { return -1; }
+    /** This build of me goes: nothing of it stays behind in the game. */
+    default void leave() { }
     /** With the schematic in hand: move it into place with Create's own tool. 0 = not yet, 1 = confirmed on the item, -1 = failed. */
     int position(String name, int x, int y, int z, int turns);
     /** Null unless the cannon screen is open. */

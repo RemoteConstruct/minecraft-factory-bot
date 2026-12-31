@@ -6,6 +6,7 @@ import java.util.*;
 /** What was in each container the last time the bot opened it. */
 public final class Chests {
     public static final class Rec {
+        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1;
         public long pos;
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
@@ -81,12 +82,14 @@ public final class Chests {
     public static final long PACK = P.pack(31000000, 0, 31000000);
     public static final String WORN = "sophisticatedbackpacks:worn";
     static String key(String dim, long pos) { return pos == PACK ? "worn" : dim + "|" + P.str(pos); }
+    /** How many ordinary stacks one slot takes, as far as what lies in there shows it: a stack upgrade makes it 2, 4, 8 or 16. */
+    static int deep(MenuView m) { int k = Math.max(1, m.deep); for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (v.max > 1) while (v.count > v.max * k && k < 1 << 20) k *= 2; } return k; }
     /** What I know to be in my backpack, or null. */
     public Rec pack() { return all.get("worn"); }
 
     public Rec record(String dim, long pos, String block, MenuView m) {
         Rec r = new Rec();
-        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own;
+        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1;
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
