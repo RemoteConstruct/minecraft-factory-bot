@@ -209,12 +209,20 @@ public final class Feeder extends Task {
         m = java.util.regex.Pattern.compile("go out for (.+)").matcher(err); if (m.find()) return "needs " + Names.path(m.group(1)).replace('_', ' ');
         return err.contains("took too long") ? "took too long, I try again later" : "";
     }
+    /** Nobody knows the odd plant at the far end of a long chain: then what the thing itself is made of is named. */
+    public static String near(Brain b, String id, String w) {
+        if (!w.startsWith("out of ") || b.recipes == null || b.recipes.book == null) return w;
+        List<Recipes.Grid> l = b.recipes.book.making(id); if (l == null) return w;
+        String best = "";
+        for (Recipes.Grid g : l) { Set<String> all = new LinkedHashSet<>(); for (List<String> c : g.slots()) if (!c.isEmpty()) { if (c.stream().anyMatch(i -> Names.path(i).replace('_', ' ').equals(w.substring(7)))) return w; all.add(c.get(0)); } if (best.isEmpty() && all.size() == 1) best = all.iterator().next(); }
+        return best.isEmpty() ? w : "out of " + Names.path(best).replace('_', ' ');
+    }
     /** One line for each thing, most of it first. */
     private void tellCant() {
         Map<String, Integer> lack = Site.minus(left(), stock()); List<String> l = new ArrayList<>(why.keySet()); l.removeIf(k -> lack.getOrDefault(k, 0) <= 0);
         l.sort(Comparator.comparingInt(k -> -lack.get(k)));
         if (!l.isEmpty()) b.say.accept("I need you to bring these, I can't make them:");
-        for (String k : l) { String w = plain(why.get(k)); b.say.accept("  " + Names.path(k).replace('_', ' ') + ": " + Menu.stacks(lack.get(k)) + (w.isEmpty() ? "" : " (" + w + ")")); }
+        for (String k : l) { String w = near(b, k, plain(why.get(k))); b.say.accept("  " + Names.path(k).replace('_', ' ') + ": " + Menu.stacks(lack.get(k)) + (w.isEmpty() ? "" : " (" + w + ")")); }
         why.clear();
     }
     private boolean waited; private long packTry; private final Set<String> noCut = new HashSet<>();

@@ -3068,6 +3068,9 @@ public final class Tasks {
         /** Leave this container alone. */
         Fetch not(long pos) { if (pos != Long.MIN_VALUE) skip.add(pos); return this; }
         Fetch not(Collection<Long> all) { skip.addAll(all); return this; }
+        private long just = Long.MIN_VALUE;
+        /** Out of this one and no other. */
+        Fetch just(long pos) { just = pos; return this; }
         /** Things in the bag that somebody is waiting for. */
         Fetch keep(Collection<String> ids) { hold.addAll(ids); return this; }
         /** @param want how many more of each to bring */
@@ -3116,15 +3119,16 @@ public final class Tasks {
             double bs = 1e9;
             for (Chests.Rec r : b.chests.all.values()) {
                 if (!r.dim.equals(b.me.dimension()) || skip.contains(r.pos) || b.chests.closed.test(r) || b.chests.buried.test(r)) continue;
+                if (just != Long.MIN_VALUE && r.pos != just) continue;
                 int kinds = 0;
-                for (String id : left.keySet()) if (r.items.getOrDefault(id, 0) > 0 && !b.chests.notWorth(id, r)) kinds++;
+                for (String id : left.keySet()) if (r.items.getOrDefault(id, 0) > 0 && (just != Long.MIN_VALUE || !b.chests.notWorth(id, r))) kinds++;
                 if (kinds == 0) continue;
                 // one with several of the things is worth a few steps more
                 double d = (r.pos == Chests.PACK ? -500 : P.dist(r.pos, b.me.x(), b.me.y(), b.me.z())) - (kinds - 1) * 10;
                 if (d < bs) { bs = d; best = r; }
             }
             if (best == null) return fail(took == 0 ? "no chest I have looked in has " + Work.text(left) : "could not find " + Work.text(left));
-            if (shortcuts < 3 && best.pos != Chests.PACK) for (var e : left.entrySet()) {
+            if (shortcuts < 3 && just == Long.MIN_VALUE && best.pos != Chests.PACK) for (var e : left.entrySet()) {
                 Task t = tried.contains(e.getKey()) ? null : Work.closer(b, e.getKey(), e.getValue(), P.dist(best.pos, b.me.x(), b.me.y(), b.me.z()));
                 if (t == null) continue;
                 tried.add(e.getKey()); shortcuts++; now = e.getKey(); count = b.bag.count(now);

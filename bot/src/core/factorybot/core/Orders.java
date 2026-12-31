@@ -35,6 +35,7 @@ public final class Orders {
         spec("scan_chests", "radius i 1 256");
         spec("deposit", "!what w", "count i 0 2304", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("withdraw", "!what w", "count i 1 2304", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
+        spec("move_store", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("craft", "!what w", "count i 1 2304");
         spec("smelt", "!what w", "count i 1 64");
         spec("place", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
@@ -161,6 +162,7 @@ public final class Orders {
             case "scan_chests" -> new Tasks.ScanChests(b, o.i("radius", 48));
             case "deposit" -> new Tasks.Deposit(b, o.s("what"), o.i("count", 0), pos);
             case "withdraw" -> new Tasks.Withdraw(b, o.s("what"), o.i("count", 1), pos);
+            case "move_store" -> new MoveStore(b, pos);
             case "craft" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "smelt" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "place" -> new Tasks.Place(b, o.s("what"), o.i("x"), o.i("y"), o.i("z"), false);
