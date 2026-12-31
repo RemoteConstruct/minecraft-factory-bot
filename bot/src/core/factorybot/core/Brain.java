@@ -1147,6 +1147,7 @@ public final class Brain {
     /** Something he asked for: out of his stores first, and only what is not in there gets chopped, dug or made. */
     /** What the cannon was short of at the last count. Making that is what the chests beside it are for. */
     public Map<String, Integer> gunMiss = Map.of();
+    /** Places of the building that a look all over it did not show: something stands in front. */ Set<Long> hidden = Set.of();
     private boolean forTheBuilding() { for (Task t : stack) if (t instanceof Work.Get g && !plan.on && g.all().stream().allMatch(gunMiss::containsKey)) return true; return false; }
     boolean asked() { return !plan.on && (hasTask("get") || hasTask("cannon") || hasTask("build")); }
     boolean errand() { return stocking && hasTask("plan") || hasTask("scan_chests") || hasTask("cannon") || !plan.on && hasTask("build"); }

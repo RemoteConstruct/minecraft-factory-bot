@@ -22,7 +22,7 @@ public final class Feeder extends Task {
 
     Feeder(Brain b, boolean check) { super(b, "cannon"); this.check = check; note = check ? "what the cannon needs" : "keeping the cannon filled"; }
     /** Where it ought to go: as told, or where the building job for the same file says. Fix: move it there myself. */
-    private boolean fix, placedRight; private int[] want; private int fixing, turns;
+    private boolean looked; private boolean fix, placedRight; private int[] want; private int fixing, turns;
     Feeder at_(boolean fix, int[] spot) { this.fix = fix; want = spot; if (fix) note = "putting the schematic in the right place"; return this; }
     /** Empty when it lies right or nobody said where it should lie, else what is wrong with it. */
     private String misplaced() {
@@ -112,7 +112,8 @@ public final class Feeder extends Task {
             }
             case 21 -> {
                 if (b.bag.count(Build.EMPTY) > 0) { phase = 22; return R.RUN; }
-                if (++writes > 3) return fail("I need an empty schematic" + (err.isEmpty() ? "" : ": " + err));
+                if (writes == 0 && b.me.hasPack() && b.chests.pack() == null) { writes++; b.push(new Tasks.LookInPack(b).within(20), "an empty schematic in my backpack?"); return R.RUN; }
+                if (++writes > 4) return fail("I need an empty schematic" + (err.isEmpty() ? "" : ": " + err));
                 if (b.owned(true).getOrDefault(Build.EMPTY, 0) > 0) b.push(new Tasks.Fetch(b, Map.of(Build.EMPTY, 1)).within(400), "an empty schematic"); else b.push(new Tasks.Craft(b, Build.EMPTY, 1, 0).within(300), "an empty schematic");
             }
             case 22 -> {
@@ -224,6 +225,13 @@ public final class Feeder extends Task {
             return R.DONE;
         }), "for the cannon");
     }
+    /** How much of it stands, in one short sentence. */
+    private String standing() {
+        if (loaded == null || !print.placed()) return "";
+        int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int ok = 0, all = 0, hid = 0;
+        for (int[] q : loaded.blocks) { String id = Schem.id(loaded.palette.get(q[3])); if (Schem.air(loaded.palette.get(q[3]))) continue; all++; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (!b.mem.known(w[0], w[1], w[2])) { if (b.hidden.contains(P.pack(w[0], w[1], w[2]))) hid++; } else if (b.mem.info(w[0], w[1], w[2]).id.equals(id)) ok++; }
+        return ok + " of " + all + " blocks stand" + (hid > 0 ? " and " + hid + " are hidden, I take those as laid" : "") + ". ";
+    }
     /** The sums, once: what the file takes, less what stands already. Null when the file is not on this computer. */
     private boolean count() {
         if (need != null || bad != null) return true;
@@ -234,7 +242,7 @@ public final class Feeder extends Task {
         }
         Schem s = loaded; if (s == null) return false;
         int[] c = print.placed() ? Schem.corner(s.sx, s.sz, print.anchor(), print.turns()) : null;
-        need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
+        need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); if (!b.mem.known(w[0], w[1], w[2]) && b.hidden.contains(P.pack(w[0], w[1], w[2]))) return false; return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
         int shots = s.solid() - (last == null ? 0 : last.shotsLeft()); if (last != null && last.placed() > 0) shots -= last.placed();
         int want = (int) Math.ceil(Math.max(0, shots) / 400.0) + (shots > 0 ? 1 : 0);
         want -= powder; // what lies in the cannon itself
@@ -260,7 +268,7 @@ public final class Feeder extends Task {
             case 2 -> {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (load != null) {
-                    if (last.state().equals("RUNNING")) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
+                    if (last.state().equals("RUNNING") && !(print != null && print.file().equalsIgnoreCase(load) && b.cannon.renewed(load))) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
                     if (print == null || !print.file().equalsIgnoreCase(load) || b.cannon.renewed(load)) { if (print != null && print.file().equalsIgnoreCase(load)) b.say.accept("There is a newer " + load + " than the one in the cannon. I put that in, what stands already stays"); phase = 20; return R.RUN; }
                     load = null; // it is in there already
                 }
@@ -281,6 +289,15 @@ public final class Feeder extends Task {
                     else if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
                 }
                 chest = beside();
+                // what he asks for is what is left: first a look at what stands, or all I have not seen yet counts as missing
+                if (check && !looked && need != null && print.placed()) {
+                    looked = true; int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int stand = 0, all = 0;
+                    for (int[] q : loaded.blocks) { if (Schem.air(loaded.palette.get(q[3]))) continue; all++; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (b.mem.known(w[0], w[1], w[2]) && b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(loaded.palette.get(q[3])))) stand++; }
+                    if ((stand > 0 || last.placed() > 0) && Math.hypot(c[0] - b.me.x(), c[2] - b.me.z()) < 200) {
+                        b.say.accept("I look the building over first, so that I count only what is left"); need = null;
+                        b.push(new Inspect(b, print.file(), c[0], c[1], c[2], print.turns()).quiet(), "what stands already"); return R.RUN;
+                    }
+                }
                 if (!summed) {
                     summed = true;
                     if (need == null) b.say.accept(bad + ", so I can only bring what the cannon asks for, one thing at a time");
@@ -291,7 +308,7 @@ public final class Feeder extends Task {
                         // one line for each thing, or it is a wall of words nobody reads
                         if (miss.isEmpty()) b.say.accept(t);
                         else {
-                            b.say.accept(print.file() + ": " + miss.size() + (miss.size() == 1 ? " thing is short" : " things are short"));
+                            b.say.accept(print.file() + ": " + standing() + "Still to get, not counting what you have:");
                             miss.entrySet().stream().sorted((a, c) -> c.getValue() - a.getValue()).limit(12).forEach(e -> b.say.accept("  " + Names.path(e.getKey()).replace('_', ' ') + ": " + Menu.stacks(e.getValue())));
                             if (miss.size() > 12) b.say.accept("  and " + (miss.size() - 12) + " more kinds. The whole list: menu, Build, What it needs");
                         }

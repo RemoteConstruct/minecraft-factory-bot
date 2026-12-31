@@ -8,6 +8,8 @@ public final class Inspect extends Task {
     private volatile Schem loaded; private volatile String bad; private boolean loading;
     private long from; private Deque<int[]> way; private int all;
     Inspect(Brain b, String file, int x, int y, int z, int turns) { super(b, "inspect"); this.file = file; this.x = x; this.y = y; this.z = z; this.turns = turns; note = "checking " + file; }
+    /** Only to know what still has to be laid: no report. What a good look round cannot see has something in front of it, and where nothing is laid sight goes through. */
+    private boolean quiet; Inspect quiet() { quiet = true; note = "looking at what stands of " + file; return this; }
     static Task make(Brain b, Orders.Order o) {
         String f = o.s("file"); Build.Job j = b.job; boolean here = o.i("x") != null && o.i("y") != null && o.i("z") != null;
         if (f == null && j != null) f = j.file;
@@ -37,6 +39,10 @@ public final class Inspect extends Task {
             return R.RUN;
         }
         Schem.Seen r = s.compare(b.mem, x, y, z, turns, this::fresh);
+        if (quiet) {
+            Set<Long> h = new HashSet<>(); for (int[] q : s.blocks) { if (Schem.air(s.palette.get(q[3]))) continue; int[] w = s.world(q, x, y, z, turns); if (!b.mem.known(w[0], w[1], w[2])) h.add(P.pack(w[0], w[1], w[2])); }
+            b.hidden = h; return done(r.text() + ", " + h.size() + " hidden");
+        }
         int snow = 0; for (int[] q : s.blocks) { int[] w = s.world(q, x, y, z, turns); if (!fresh(w[0], w[1], w[2]) && b.mem.known(w[0], w[1] + 1, w[2]) && b.mem.info(w[0], w[1] + 1, w[2]).id.startsWith("minecraft:snow")) snow++; }
         String text = r.text() + (r.unseen() > 0 ? ", " + r.unseen() + " I cannot see" + (snow > 0 ? " (" + snow + " of them lie under snow)" : "") : "");
         b.event("build_checked", file + ": " + text, "gaps", String.join("; ", r.gaps()));
