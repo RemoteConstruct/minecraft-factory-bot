@@ -762,7 +762,7 @@ public final class Brain {
         stations.dim = dimension;
         stations.barred = (x, z) -> foreign(x, z) || room != null && room.dim.equals(dim) && room.inside(x, z, 2);
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
-        chests.closed = r -> r.pos == Chests.PACK ? chestOff.getOrDefault(r.pos, 0L) > tick : r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
+        chests.closed = r -> r.supply && !chests.showAll && !hasTask("cannon") && !hasTask("build") && !hasTask("inspect") || (r.pos == Chests.PACK ? chestOff.getOrDefault(r.pos, 0L) > tick : r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r))));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.value = worths::value;
         chests.ordered = () -> !plan.on && (hasTask("build") || hasTask("cannon"));
@@ -1343,6 +1343,10 @@ public final class Brain {
         if (tick % 4 == 0) crumb();
         if (tick % 4 == 0) mark();
         if (tick % 40 == 0) borders();
+        if (tick % 100 == 50 && !me.dead()) {
+            List<Long> guns = new ArrayList<>(); scanNear(i -> i.id.equals(Build.CANNON), 40, (p, d) -> guns.add(p));
+            for (Chests.Rec r : chests.all.values()) if (r.pos != Chests.PACK && r.dim.equals(dim) && P.dist(r.pos, me.x(), me.y(), me.z()) < 28 && !Chests.terminal(r)) { boolean q = false; for (long g : guns) q |= far(r.pos, g) < 9; if (q != r.supply) { r.supply = q; chests.dirty = true; } }
+        }
         // the two halves of a big chest are one: the half that was written down by itself goes
         if (tick % 100 == 0) chests.all.values().removeIf(r -> r.pos != Chests.PACK && r.dim.equals(dim) && mem.known(P.x(r.pos), P.y(r.pos), P.z(r.pos)) && mem.info(P.x(r.pos), P.y(r.pos), P.z(r.pos)).id.contains("chest") && Chests.canonical(mem, r.pos) != r.pos && chests.get(dim, Chests.canonical(mem, r.pos)) != null);
         if (tick % 20 == 0 && !me.dead()) {

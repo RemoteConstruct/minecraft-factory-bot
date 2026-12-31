@@ -339,6 +339,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             public void save() { try { java.nio.file.Files.writeString(cfgFile, cfg.write()); } catch (java.io.IOException e) { LOG.warn("factorybot.cfg", e); menu.say("I could not write the settings file: " + e.getMessage()); } }
             public void close() { ignoreInputUntil = System.currentTimeMillis() + 600; mc.setScreen(null); }
             public int color(String id) { var r = net.minecraft.resources.ResourceLocation.tryParse(id); return r == null ? 0x808080 : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(r).defaultMapColor().col; }
+            public List<String> makeable() { return lists.make; }
             public String name(String id) { var s = BotScreen.stack(id); return s.isEmpty() ? Names.path(id).replace('_', ' ') : s.getHoverName().getString(); }
         });
         mc.setScreen(new BotScreen(menu, k -> menuKey != null && menuKey.matches(k, 0)));

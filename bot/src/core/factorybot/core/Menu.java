@@ -17,6 +17,8 @@ public final class Menu {
         /** The colour a block has on a map. */
         int color(String block);
         String name(String item);
+        /** Everything that can be made. */
+        default List<String> makeable() { return List.of(); }
     }
     private static final int BACK = 0xF0140F1C, SIDE = 0xFF1D1629, CARD = 0xFF281F38, HOT = 0xFF3A2D52, LINE = 0xFF4A3A66, GOLD = 0xFFFFC850, TEXT = 0xFFEDE6F7, DIM = 0xFFA89CBC, GOOD = 0xFF7FE08A, BAD = 0xFFFF7A66, WARN = 0xFFFFD060, BLUE = 0xFF8FB8FF;
     private static final String[][] TABS = {{"Home", "minecraft:red_bed"}, {"Build", "create:schematicannon"}, {"Storage", "minecraft:chest"}, {"Jobs", "minecraft:diamond_pickaxe"}, {"Settings", "minecraft:comparator"}};
@@ -29,7 +31,7 @@ public final class Menu {
     private String said = "", tip = ""; private int saidAt = -1000;
     /** The box that is being typed in, and what is in each. */
     private String focus = ""; private final Map<String, String> typed = new HashMap<>(); private boolean fresh;
-    private String chosen = "", item = "", group = "Easy";
+    private String chosen = "", item = "", group = "Easy"; private long from = Long.MIN_VALUE;
     /** A second click makes it so. */
     private String sure = ""; private int sureAt;
 
@@ -184,7 +186,7 @@ public final class Menu {
     private static final class Plan3 { volatile Schem s; volatile int[] px; volatile int w, h; volatile String bad; Map<String, Integer> need; }
     private final Map<String, Plan3> plans = new HashMap<>();
     private Map<String, Integer> own = Map.of(); private int ownAt = -1000;
-    private Map<String, Integer> own() { if (tick - ownAt > 40 || tick < ownAt) { own = b.owned(true); ownAt = tick; } return own; }
+    private Map<String, Integer> own() { if (tick - ownAt > 40 || tick < ownAt) { b.chests.showAll = true; try { own = b.owned(true); } finally { b.chests.showAll = false; } ownAt = tick; } return own; }
     private Plan3 plan(String n) {
         return plans.computeIfAbsent(n, k -> { Plan3 q = new Plan3(); b.pool.execute(() -> { try { Schem s = Schem.read(b.cannon.read(k)); picture(q, s); q.s = s; } catch (Exception | LinkageError e) { q.bad = "cannot read it: " + e.getMessage(); } }); return q; });
     }
@@ -280,24 +282,38 @@ public final class Menu {
         button("minecraft:spyglass", "Look again", x + w - 84, y - 3, 84, 18, TEXT, "Reads the chests, the storage terminal and the backpack near me", () -> host.order("scan 48"));
         y += 20; h -= 20;
         if (!item.isEmpty()) {
-            int have = own.getOrDefault(item, 0), max = 64; String it = item;
-            frame(x, y, w, 44, CARD, GOLD); p.item(it, x + 6, y + 6, 2); text(host.name(it), x + 44, y + 5, w - 62, TEXT); p.text(many(have) + " in all", x + 44, y + 15, DIM);
+            int have = own.getOrDefault(item, 0); String it = item;
+            List<Chests.Rec> at = new ArrayList<>(); for (Chests.Rec q : b.chests.all.values()) if (q.dim.equals(b.me.dimension()) && q.items.getOrDefault(it, 0) > 0 && !b.chests.twice(q)) at.add(q);
+            at.sort((q, c) -> c.items.get(it) - q.items.get(it)); if (at.size() > 5) at = at.subList(0, 5);
+            if (at.stream().noneMatch(q -> q.pos == from)) from = Long.MIN_VALUE;
+            int rows = at.isEmpty() ? 0 : (at.size() + 2) / 2, ch = 62 + rows * 16 + (rows > 0 ? 3 : 0), most = Math.max(1, Math.min(2304, b.bag.free() * 64));
+            frame(x, y, w, ch, CARD, GOLD); p.item(it, x + 6, y + 6, 2); text(host.name(it), x + 44, y + 5, w - 62, TEXT); p.text(have == 0 ? "You have none" : many(have) + " in all", x + 44, y + 15, DIM);
             cross(x + w - 13, y + 3, () -> item = "");
-            int bx = x + 44, bw = (w - 50 - 9) / 4;
-            for (int k : new int[] {1, 16, max}) { button("", "Bring " + k, bx, y + 26, bw, 14, have > 0 ? TEXT : DIM, "Fetches it into my bag", have > 0 ? () -> host.order("withdraw " + it + " " + k) : null); bx += bw + 3; }
-            button("", "Make 64", bx, y + 26, bw, 14, TEXT, "Makes this many, out of what I have", () -> host.order("get " + it + " " + (own.getOrDefault(it, 0) + 64)));
-            y += 49; h -= 49;
+            int bx = x + 44; box("amount", "64", bx, y + 26, 44, null); bx += 48; int qw = (w - 98 - 4 * 3) / 5;
+            for (String k : new String[] {"1", "64", "256", "640", "Max"}) { button("", k, bx, y + 26, qw, 16, TEXT, k.equals("Max") ? "As much as fits into my bag" : "", () -> typed.put("amount", k.equals("Max") ? "" + (have > 0 ? Math.min(have, most) : most) : k)); bx += qw + 3; }
+            String s = typed.getOrDefault("amount", "").trim(); int n = s.matches("\\d{1,5}") ? Math.max(1, Integer.parseInt(s)) : 64, take = Math.min(n, 2304), hw = (w - 54) / 2; long src = from;
+            button("minecraft:hopper", "Bring " + n, x + 44, y + 44, hw, 16, have > 0 ? TEXT : DIM, src == Long.MIN_VALUE ? "Fetches it into my bag. Chests beside a cannon are left alone: pick one below to take from it" : "Fetches it from the place picked below", have > 0 ? () -> host.order("withdraw " + it + " " + take + (src == Long.MIN_VALUE || src == Chests.PACK ? "" : " " + P.str(src))) : null);
+            button("minecraft:crafting_table", "Make " + n, x + 48 + hw, y + 44, hw, 16, TEXT, "Makes this many more, out of what is in the stores and in my bag", () -> host.order("get " + it + " " + (b.owned(true).getOrDefault(it, 0) + n)));
+            for (int i = 0; i < at.size() + (at.isEmpty() ? 0 : 1); i++) {
+                Chests.Rec q = i == 0 ? null : at.get(i - 1); int cw = (w - 15) / 2, a = x + 6 + i % 2 * (cw + 3), d = y + 64 + i / 2 * 16; long pos = q == null ? Long.MIN_VALUE : q.pos; boolean on = pos == from, o = over(a, d, cw, 14);
+                String t = q == null ? "From anywhere" : (q.pos == Chests.PACK ? "Backpack" : Chests.terminal(q) ? "Storage terminal" : q.supply ? "By the cannon" : "Chest " + P.x(q.pos) + " " + P.y(q.pos) + " " + P.z(q.pos)), c = q == null ? "" : many(q.items.get(it));
+                frame(a, d, cw, 14, on ? HOT : SIDE, on || o ? GOLD : LINE); text(t, a + 4, d + 3, cw - 12 - p.width(c), on ? TEXT : DIM); p.text(c, a + cw - 4 - p.width(c), d + 3, q != null && q.supply ? WARN : DIM);
+                if (o) tip = q == null ? "The nearest place, never the chests beside a cannon" : (q.supply ? "Meant for the building. " : "") + "At " + (q.pos == Chests.PACK ? "my back" : P.str(q.pos)) + ", " + q.items.get(it) + " in there"; zone(a, d, cw, 14, () -> from = pos);
+            }
+            y += ch + 5; h -= ch + 5;
         }
         List<Map.Entry<String, Integer>> l = new ArrayList<>();
         for (var e : own.entrySet()) if (e.getValue() > 0 && (find.isEmpty() || host.name(e.getKey()).toLowerCase(Locale.ROOT).contains(find) || e.getKey().replace('_', ' ').contains(find))) l.add(e);
         l.sort((a, c) -> c.getValue() - a.getValue());
+        // what I have none of, but could make
+        if (find.length() > 1) { int k = 0; for (String id : host.makeable()) if (own.getOrDefault(id, 0) <= 0 && (id.replace('_', ' ').contains(find) || host.name(id).toLowerCase(Locale.ROOT).contains(find))) { l.add(Map.entry(id, 0)); if (++k >= 60) break; } }
         begin(x, y, w, h); int n = Math.max(4, w / 26), step = w / n, i = 0, y0 = y - scroll[tab];
         for (var e : l) {
             int a = x + i % n * step, d = y0 + i / n * 28; i++;
             if (d > y + h || d + 26 < y) continue;
             boolean o = over(a, d, step - 2, 26); frame(a, d, step - 2, 26, o || e.getKey().equals(item) ? HOT : CARD, o || e.getKey().equals(item) ? GOLD : 0xFF33284A);
-            p.item(e.getKey(), a + (step - 18) / 2, d + 1, 1); String s = many(e.getValue()); p.text(s, a + (step - 2 - p.width(s)) / 2, d + 17, DIM);
-            if (o) tip = host.name(e.getKey()) + ": " + e.getValue(); zone(a, d, step - 2, 26, () -> item = e.getKey());
+            p.item(e.getKey(), a + (step - 18) / 2, d + 1, 1); String s = many(e.getValue()); p.text(e.getValue() == 0 ? "make" : s, a + (step - 2 - p.width(e.getValue() == 0 ? "make" : s)) / 2, d + 17, e.getValue() == 0 ? BLUE : DIM);
+            if (o) tip = host.name(e.getKey()) + (e.getValue() == 0 ? ": you have none, it can be made" : ": " + e.getValue()); zone(a, d, step - 2, 26, () -> { item = e.getKey(); from = Long.MIN_VALUE; });
         }
         end(x, y, w, h, (i + n - 1) / n * 28);
         if (l.isEmpty()) para(own.isEmpty() ? "I do not know of anything yet. Stand by your storage and press Look again." : "Nothing by that name.", x + 4, y + 6, w - 8, 3, DIM);

@@ -40,6 +40,7 @@ public final class MenuShots implements Paint {
         Menu.Host host = new Menu.Host() {
             public void order(String l) { orders.add(l); m[0].say("started " + l); } public void save() { orders.add("save"); } public void close() { }
             public int color(String id) { BufferedImage t = cur[0].tex(id); if (t == null) return 0x8070A0; long r = 0, g = 0, a = 0, n = 0; for (int x = 0; x < t.getWidth(); x++) for (int y = 0; y < t.getHeight(); y++) { int c = t.getRGB(x, y); if (c >>> 24 > 100) { r += c >> 16 & 255; g += c >> 8 & 255; a += c & 255; n++; } } return n == 0 ? 0x808080 : (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (a / n); }
+            public List<String> makeable() { return List.of("minecraft:cracked_stone_bricks"); }
             public String name(String id) { String q = Names.path(id).replace('_', ' '); return Character.toUpperCase(q.charAt(0)) + q.substring(1); } };
         m[0] = new Menu(b, host);
         BufferedImage bg = new BufferedImage(W * S, H * S, 1); Graphics2D g0 = bg.createGraphics(); g0.setPaint(new GradientPaint(0, 0, new Color(0x7FA7D8), 0, H * S, new Color(0x5D7F49))); g0.fillRect(0, 0, W * S, H * S);
