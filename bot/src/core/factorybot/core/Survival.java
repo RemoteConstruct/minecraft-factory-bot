@@ -1709,7 +1709,7 @@ public final class Survival {
                 return;
             }
         }
-        if (b.tick > passing && !b.hasTask("hunt") && !b.hasTask("forage") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && a.openSky() && (!a.hasSky() || a.dayTime() < 11000) && a.health() > 8) {
+        if (b.tick > passing && !b.stocking && !b.hasTask("scan_chests") && !b.hasTask("hunt") && !b.hasTask("forage") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && a.openSky() && (!a.hasSky() || a.dayTime() < 11000) && a.health() > 8) {
             passing = b.tick + 100;
             // sheep right here and no bed yet: three wool are a bed
             if (!b.bedHere() && b.home != null && b.tick > woolAt && Farm.HomeBed.item(b).isEmpty() && b.owned(true).entrySet().stream().noneMatch(e -> e.getKey().endsWith("_bed") || e.getKey().endsWith("_wool") && e.getValue() >= 3)) {
@@ -1769,6 +1769,8 @@ public final class Survival {
             b.push(new Tasks.Shelter(b), "it is night and I have no weapon");
             return true;
         }
+        // dressed and armed, with my own chests round me: what is in them first, that needs no daylight
+        if (b.stocking && b.hasTask("plan") && a.hasSky() && b.armed() && a.armor() >= 10 && a.health() > 10) return false;
         // with a bed at hand the night is over in a moment
         if (a.hasSky() && t > 12560 && t < 22000 && a.dimension().equals("minecraft:overworld") && a.onGround() && !a.inWater() && a.menu() == null && b.threats.nearest() > 9 && b.tick - bedTime > 400 && b.bedNear()
                 && Set.of("sleep", "home_bed", "start_afresh", "perch", "recover_items", "cannon", "collect", "craft_step", "place", "visit", "pour").stream().noneMatch(b::hasTask)) {

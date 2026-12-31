@@ -23,7 +23,7 @@ public final class PlanRun extends Task {
     private long thinking;
     private Orders.Order advice;
 
-    public PlanRun(Brain b) { super(b, "plan"); plan = b.plan; }
+    public PlanRun(Brain b) { super(b, "plan"); plan = b.plan; b.stocking = true; }
     public void childDone(Task c, boolean good) {
         if (care) { care = false; if (!good) b.log("plan: looking after myself: " + c.note); return; }
         ok = good; came = true; childNote = c.note;
@@ -53,6 +53,8 @@ public final class PlanRun extends Task {
             Task t = known ? Orders.build(b, o) : null;
             if (t != null) { care = true; b.push(t.within(900), "Claude's advice"); return R.RUN; }
         }
+        if (stock < 2 && !b.threats.busy()) { if (stockTake()) return R.RUN; stock = 2; }
+        if (stock > 1) b.stocking = false;
         if (step == null) {
             step = pick();
             if (step == null) return waitOrEnd(out);
@@ -91,6 +93,38 @@ public final class PlanRun extends Task {
         }
         end(step, true);
         return R.RUN;
+    }
+    private int stock;
+    /** A chest somebody put there, on my own land or close by, that I have not looked into for a while. Loot of the world is another matter. */
+    private boolean unread(long p) {
+        int x = P.x(p), z = P.z(p); Cells.Info i = b.mem.info(x, P.y(p), z);
+        if (i.is(Cells.TREASURE | Cells.SPAWNER) || i.id.contains("lootr") || b.stations.inside(b.me.dimension(), x, P.y(p), z)) return false;
+        double d = P.dist(p, b.me.x(), b.me.y(), b.me.z());
+        if (d > 48 && (b.claims == null || b.claims.peek(x >> 4, z >> 4) != Claims.Owner.OURS)) return false;
+        Chests.Rec r = b.chests.get(b.me.dimension(), p);
+        if (r == null) return true;
+        try { return java.time.Duration.between(java.time.Instant.parse(r.when), java.time.Instant.now()).toMinutes() > 20; } catch (RuntimeException e) { return true; }
+    }
+    /** Before anything is gathered or made: what is there already? Then as much of it as I can carry comes along when I live somewhere else. */
+    private boolean stockTake() {
+        if (stock++ == 0) {
+            Set<Long> l = new HashSet<>();
+            for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) < 260 && !b.foreign(p) && unread(p)) l.add(p); }
+            if (l.isEmpty()) { stock = 1; return stockTake(); }
+            care = true; b.event("note", "first a look into the chests here: " + l.size());
+            b.push(new Tasks.ScanChests(b, 260).only(p -> l.contains(p) || unread(p)).within(Math.min(900, 60 + l.size() * 15)), "what is there already");
+            return true;
+        }
+        int[] to = b.cfg.homeSpot != null && b.me.dimension().equals("minecraft:overworld") && Places.about(b, b.cfg.homeSpot[0], b.cfg.homeSpot[1]) ? b.cfg.homeSpot : null;
+        if (to == null || Math.hypot(to[0] - b.me.x(), to[1] - b.me.z()) < 60 || b.bag.free() < 8) return false;
+        List<Plan.Step> next = new ArrayList<>();
+        for (Plan.Step q : plan.steps) if (next.size() < Worth.AHEAD.length && plan.open(q) && q.ready()) next.add(q);
+        b.worths.look(next);
+        Map<String, Integer> m = Haul.along(b, 80, b.bag.free() - 6);
+        if (m.isEmpty()) return false;
+        care = true; b.log("along to the new home: " + Work.text(m));
+        b.push(new Tasks.Fetch(b, m).within(300), "for the new home");
+        return true;
     }
     private int looks;
     /** When each kind of tool may be made again: one that failed must not hold up the others. */

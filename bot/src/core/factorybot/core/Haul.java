@@ -69,6 +69,16 @@ public final class Haul extends Task {
         return up - P.y(p) > 12;
     }
     private static boolean house(Brain b, Chests.Rec r) { return off(b, r.pos) < 20 && Math.abs(P.y(r.pos) - P.y(b.home.pos())) < 10; }
+    /** Before a move: what the next steps ask for and what is dear, as much as fits in, out of the chests round here. */
+    static Map<String, Integer> along(Brain b, double r, int room) {
+        Map<String, Integer> all = new HashMap<>(), m = new LinkedHashMap<>(); Map<Integer, Integer> had = new HashMap<>();
+        for (Chests.Rec c : b.chests.all.values()) if (c.dim.equals(b.me.dimension()) && !c.block.startsWith("lootr:") && !c.block.contains(":lootr_") && P.dist(c.pos, b.me.x(), b.me.y(), b.me.z()) < r && !b.chests.machine.test(c) && !b.chests.closed.test(c)) c.items.forEach((k, v) -> all.merge(k, v, Integer::sum));
+        List<String> ids = new ArrayList<>(all.keySet());
+        ids.removeIf(k -> { int q = rk(b, k); return q == 5 || q > 11 || PLENTY.contains(Names.path(k)) && b.worths.need(k) <= 0; });
+        ids.sort(Comparator.<String>comparingInt(k -> rk(b, k)).thenComparing(k -> -all.get(k)).thenComparing(k -> k));
+        for (String k : ids) { int q = rk(b, k), n = Math.min(all.get(k), Math.min(cap(q), 128) - had.getOrDefault(q, 0)); if (q == 7) n = Math.min(all.get(k), 64); n = Math.min(n, room * 64); if (n <= 0) continue; if (q != 7) had.merge(q, n, Integer::sum); m.put(k, n); room -= slots(k, n); if (room <= 0) break; }
+        return m;
+    }
     /** Old chests worth a visit: on the surface, mine, and not part of a machine. */
     private static List<Chests.Rec> old(Brain b, Set<Long> skip) {
         List<Chests.Rec> l = new ArrayList<>();

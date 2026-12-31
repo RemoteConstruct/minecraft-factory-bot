@@ -2740,6 +2740,8 @@ public final class Tasks {
         private final double cx, cy, cz;
         private long dwell;
         private int legs;
+        private java.util.function.Predicate<Long> only;
+        ScanChests only(java.util.function.Predicate<Long> f) { only = f; return this; }
         public ScanChests(Brain b, double r) { super(b, "scan_chests"); this.r = r; cx = b.me.x(); cy = b.me.y(); cz = b.me.z(); }
         R inside(MenuView m, Out out) {
             if (m.own <= 0) { bad++; return R.DONE; }
@@ -2759,7 +2761,7 @@ public final class Tasks {
             for (var e : b.mem.notable.long2IntEntrySet()) {
                 if (!b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) continue;
                 long p = Chests.canonical(b.mem, e.getLongKey());
-                if (did.contains(p) || P.dist(p, cx, cy, cz) > r || b.foreign(p)) continue;
+                if (did.contains(p) || P.dist(p, cx, cy, cz) > r || b.foreign(p) || only != null && !only.test(p)) continue;
                 double d = P.dist(p, b.me.x(), b.me.y(), b.me.z());
                 if (d < bd) { bd = d; best = p; }
             }

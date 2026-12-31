@@ -1132,6 +1132,8 @@ public final class Brain {
 
     /** The pause screen is up, so an order from the link may take over; and whether one did. */
     public boolean away, woken;
+    /** The plan has just begun and I still look what is there already. */
+    boolean stocking;
     /** No climbing down into caves before this tick. */
     long noCave;
     private final LongOpenHashSet newGround = new LongOpenHashSet();
