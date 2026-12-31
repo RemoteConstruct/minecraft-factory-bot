@@ -40,7 +40,7 @@ public final class Inspect extends Task {
         }
         Schem.Seen r = s.compare(b.mem, x, y, z, turns, this::fresh);
         if (quiet) {
-            Set<Long> h = new HashSet<>(); for (int[] q : s.blocks) { if (Schem.air(s.palette.get(q[3]))) continue; int[] w = s.world(q, x, y, z, turns); if (!b.mem.known(w[0], w[1], w[2])) h.add(P.pack(w[0], w[1], w[2])); }
+            Set<Long> h = new HashSet<>(); for (int[] q : s.blocks) { if (Schem.air(s.palette.get(q[3]))) continue; int[] w = s.world(q, x, y, z, turns); if (!fresh(w[0], w[1], w[2]) && !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3])))) h.add(P.pack(w[0], w[1], w[2])); }
             b.hidden = h; return done(r.text() + ", " + h.size() + " hidden");
         }
         int snow = 0; for (int[] q : s.blocks) { int[] w = s.world(q, x, y, z, turns); if (!fresh(w[0], w[1], w[2]) && b.mem.known(w[0], w[1] + 1, w[2]) && b.mem.info(w[0], w[1] + 1, w[2]).id.startsWith("minecraft:snow")) snow++; }

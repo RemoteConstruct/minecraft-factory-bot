@@ -72,12 +72,12 @@ public final class Mem implements Remembered {
     public Cells cells() { return cells; }
 
     /** Game time in units of 10 seconds. */
-    static char stamp(long gameTime) { return (char) Math.min(65535, gameTime / 200 + 1); }
+    static char stamp(long gameTime) { return (char) (gameTime / 200 % 65535 + 1); } // round and round, a turn is a week: on an old server it stood still at the top and everything counted as just seen
     /** Seconds since this spot was last looked at, or -1 if never. */
     public long ageSeconds(int x, int y, int z, long gameTime) {
         Section s = sec(x, y, z);
         int i = idx(x, y, z);
-        return s == null || s.cells[i] == 0 ? -1 : Math.max(0, (stamp(gameTime) - s.seen[i]) * 10L);
+        return s == null || s.cells[i] == 0 ? -1 : Math.floorMod(stamp(gameTime) - s.seen[i], 65535) * 10L;
     }
 
     /** Not sure of this one any more: it has to be looked at again. */

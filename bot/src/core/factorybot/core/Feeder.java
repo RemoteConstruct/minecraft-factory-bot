@@ -229,7 +229,7 @@ public final class Feeder extends Task {
     private String standing() {
         if (loaded == null || !print.placed()) return "";
         int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int ok = 0, all = 0, hid = 0;
-        for (int[] q : loaded.blocks) { String id = Schem.id(loaded.palette.get(q[3])); if (Schem.air(loaded.palette.get(q[3]))) continue; all++; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (!b.mem.known(w[0], w[1], w[2])) { if (b.hidden.contains(P.pack(w[0], w[1], w[2]))) hid++; } else if (b.mem.info(w[0], w[1], w[2]).id.equals(id)) ok++; }
+        for (int[] q : loaded.blocks) { String id = Schem.id(loaded.palette.get(q[3])); if (Schem.air(loaded.palette.get(q[3]))) continue; all++; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (b.mem.info(w[0], w[1], w[2]).id.equals(id)) ok++; else if (b.hidden.contains(P.pack(w[0], w[1], w[2]))) hid++; }
         return ok + " of " + all + " blocks stand" + (hid > 0 ? " and " + hid + " are hidden, I take those as laid" : "") + ". ";
     }
     /** The sums, once: what the file takes, less what stands already. Null when the file is not on this computer. */
@@ -242,7 +242,7 @@ public final class Feeder extends Task {
         }
         Schem s = loaded; if (s == null) return false;
         int[] c = print.placed() ? Schem.corner(s.sx, s.sz, print.anchor(), print.turns()) : null;
-        need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); if (!b.mem.known(w[0], w[1], w[2]) && b.hidden.contains(P.pack(w[0], w[1], w[2]))) return false; return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
+        need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); if (b.hidden.contains(P.pack(w[0], w[1], w[2]))) return false; return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
         int shots = s.solid() - (last == null ? 0 : last.shotsLeft()); if (last != null && last.placed() > 0) shots -= last.placed();
         int want = (int) Math.ceil(Math.max(0, shots) / 400.0) + (shots > 0 ? 1 : 0);
         want -= powder; // what lies in the cannon itself
@@ -289,6 +289,11 @@ public final class Feeder extends Task {
                     else if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
                 }
                 chest = beside();
+                // just loaded and near enough to have the whole site in view of the server: what it counts itself is the truth, whatever I remember
+                if (need != null && print.placed() && last.message().equals("ready") && last.total() == last.placed() && last.missing().isEmpty()) {
+                    int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
+                    if (Math.hypot(c[0] + loaded.sx / 2.0 - b.me.x(), c[2] + loaded.sz / 2.0 - b.me.z()) < 100) { String t = print.file() + " is finished: the cannon itself finds nothing left to put there"; b.event("cannon_done", t); return done(t); }
+                }
                 // what he asks for is what is left: first a look at what stands, or all I have not seen yet counts as missing
                 if (check && !looked && need != null && print.placed()) {
                     looked = true; int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int stand = 0, all = 0;
