@@ -24,6 +24,7 @@ final class Book implements Recipes.Book {
             for (ItemStack s : h.value().getIngredients().get(0).getItems()) in.add(BuiltInRegistries.ITEM.getKey(s.getItem()).toString());
             if (!in.isEmpty()) cook.add(new Resolver.Cook(in, BuiltInRegistries.ITEM.getKey(out.getItem()).toString()));
         } catch (RuntimeException | LinkageError e) { /* skip an odd one */ }
+        times(rm.getAllRecipesFor(RecipeType.SMELTING), "furnace", reg); times(rm.getAllRecipesFor(RecipeType.BLASTING), "blast_furnace", reg); times(rm.getAllRecipesFor(RecipeType.SMOKING), "smoker", reg);
         for (RecipeHolder<CraftingRecipe> h : rm.getAllRecipesFor(RecipeType.CRAFTING)) {
             try {
                 CraftingRecipe r = h.value();
@@ -60,6 +61,16 @@ final class Book implements Recipes.Book {
     @Override public List<Recipes.Grid> making(String item) { return byItem.getOrDefault(item, List.of()); }
     private final List<Resolver.Cook> cook = new ArrayList<>();
     @Override public Collection<Recipes.Grid> all() { List<Recipes.Grid> l = new ArrayList<>(); byItem.values().forEach(l::addAll); return l; }
+    private final Map<String, Integer> ticks = new HashMap<>();
+    private <T extends AbstractCookingRecipe> void times(List<RecipeHolder<T>> l, String oven, HolderLookup.Provider reg) {
+        for (RecipeHolder<T> h : l) try {
+            ItemStack out = h.value().getResultItem(reg);
+            if (out.isEmpty() || h.value().getIngredients().isEmpty()) continue;
+            String o = BuiltInRegistries.ITEM.getKey(out.getItem()).toString();
+            for (ItemStack s : h.value().getIngredients().get(0).getItems()) ticks.putIfAbsent(oven + "|" + BuiltInRegistries.ITEM.getKey(s.getItem()) + "|" + o, Math.max(1, h.value().getCookingTime()));
+        } catch (RuntimeException | LinkageError e) { /* skip an odd one */ }
+    }
+    @Override public int cookTicks(String in, String out, String oven) { return ticks.getOrDefault(oven + "|" + in + "|" + out, oven.equals("furnace") ? 200 : 0); }
     @Override public Collection<Resolver.Cook> smelting() { return cook; }
     Set<String> items() { return byItem.keySet(); }
     int size() { return byItem.size(); }

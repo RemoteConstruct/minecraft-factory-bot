@@ -16,6 +16,10 @@ public final class Work {
         Visit(Brain b, String what, long pos, int limit, BiFunction<MenuView, Out, R> act) { super(b, "visit"); this.act = act; this.limit = limit; note = what; begin(pos); }
         R inside(MenuView m, Out out) { if (since == 0) since = b.tick; if (b.tick - since > limit) { err = "it took too long"; return R.DONE; } return act.apply(m, out); }
         void unreachable(String why) { err = why; }
+        private boolean slow;
+        /** Something that takes its time while I stand at it: that nothing moves meanwhile is no trouble. The limit still holds. */
+        Visit slow() { slow = true; return this; }
+        public boolean patient() { return slow && since > 0 && b.me.menu() != null; }
         public R tick(Out out) {
             if (b.me.menu() == null && b.bag.held().id.equals("create:schematic")) { b.me.select((b.me.selected() + 1) % 9); return R.RUN; }
             if (!run(out)) return R.RUN;
@@ -982,7 +986,14 @@ public final class Work {
         private int given, got, turn, tries, setup;
         private long next, moved;
         private String err = "";
-        public SmeltMany(Brain b, String in, String outId, int n) { super(b, "smelt_many"); this.in = in; this.outId = outId; this.n = n; note = n + " " + outId; moved = b.tick; had = b.bag.count(outId); }
+        public SmeltMany(Brain b, String in, String outId, int n) { super(b, "smelt_many"); this.in = in; this.outId = outId; this.n = n; note = n + " " + outId; moved = b.tick; had = b.bag.count(outId); slow = ticks("furnace"); for (String o : new String[] {"blast_furnace", "smoker"}) { int t = ticks(o); if (t > 0 && t < slow) { quick = "minecraft:" + o; fast = t; } } }
+        /** A whole block of ore takes nine times as long as one lump: fuel and patience go by what the recipe says. */
+        private final int slow; private int fast; private String quick = "";
+        private int ticks(String oven) { return b.recipes == null || b.recipes.book == null ? oven.equals("furnace") ? 200 : 0 : b.recipes.book.cookTicks(in, outId, oven); }
+        private int per(long p) { return !quick.isEmpty() && b.mem.info(P.x(p), P.y(p), P.z(p)).id.equals(quick) ? fast : slow; }
+        /** So many of them burn on one piece of this. A quick oven eats its fuel as much faster as it cooks. */
+        private double burn(String id) { return Resolver.burn(id) * 200 / Math.max(200, slow); }
+        private long patience() { return Math.max(2600, slow * 2L); }
         private final int had;
         private boolean dry;
         private long trip;
@@ -1020,8 +1031,8 @@ public final class Work {
             // fuel in the hand before the ore goes in, or the ore stays behind in a furnace far down
             if (given == 0 && !askedFuel && fuel() == null && b.bag.count(in) > 0) { askedFuel = true; trip = b.tick; if (fetchFuel()) return R.RUN; trip = 0; }
             if (tries > 6) return fail(err.isEmpty() ? "the furnaces are not working" : err);
-            if (b.tick - moved > 2600 && inside() > 0 && rescue < 2) { rescue++; moved = b.tick; next = 0; trip = 0; b.log("smelt: back to what I left in the furnace"); }
-            if (b.tick - moved > 2600) return fail("the furnaces are not cooking " + in);
+            if (b.tick - moved > patience() && inside() > 0 && rescue < 2) { rescue++; moved = b.tick; next = 0; trip = 0; b.log("smelt: back to what I left in the furnace"); }
+            if (b.tick - moved > patience()) return fail("the furnaces are not cooking " + in);
             int wantOvens = Math.min(b.cfg.maxFurnaces, (n + 15) / 16);
             if (setup == 0 && !dug && n > 40 && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 80) > 0) {
                 // stone for enough furnaces is a minute of work and saves many of waiting
@@ -1034,6 +1045,8 @@ public final class Work {
             if (setup == 0) {
                 List<long[]> l = new ArrayList<>();
                 for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells().info(e.getIntValue()).is(Cells.FURNACE) && !b.shut(e.getLongKey())) { double d = P.dist(e.getLongKey(), b.me.x(), b.me.y(), b.me.z()); if (d < 48) l.add(new long[] {e.getLongKey(), (long) (d * 10)}); }
+                // a blast furnace or a smoker that cooks this does it in half the time: before any plain one
+                if (!quick.isEmpty()) b.scanNear(i -> i.id.equals(quick), 40, (p, d) -> { if (!b.shut(p) && !b.foreign(p) && b.avoid.getOrDefault(p, 0L) <= b.tick) l.add(new long[] {p, (long) (d * 10) - 100000}); });
                 l.sort(Comparator.comparingLong(a -> a[1]));
                 ovens.clear();
                 for (long[] a : l) if (ovens.size() < wantOvens && (ovens.isEmpty() || P.dist(ovens.get(0), P.x(a[0]), P.y(a[0]), P.z(a[0])) < 18)) ovens.add(a[0]);
@@ -1065,11 +1078,13 @@ public final class Work {
             long p = ovens.get(turn);
             int was = got;
             b.push(new Visit(b, "tending a furnace", p, 900, (m, o) -> tend(p, m)), "smelting");
-            if (++turn >= ovens.size()) { turn = 0; next = b.tick + (given >= n || b.bag.count(in) == 0 ? Math.min(1400, 200L * Math.max(1, most() - (most() > 8 ? most() / 2 : 0)) + 10) : 200); }
+            if (++turn >= ovens.size()) { turn = 0; next = b.tick + (given >= n || b.bag.count(in) == 0 ? Math.min(1400, (long) pace() * Math.max(1, most() - (most() > 8 ? most() / 2 : 0)) + 10) : pace() < 200 ? pace() : 200); }
             return R.RUN;
         }
+        private int pace() { int t = 1; for (long p : ovens) t = Math.max(t, per(p)); return t; }
         private int rescue;
         private boolean fetchFuel() {
+            int n = (int) Math.ceil(this.n * Math.max(200, slow) / 200.0);
             for (String f : List.of("minecraft:coal", "minecraft:charcoal")) if (bring(b, Map.of(f, Math.min(64, n / 8 + 1)), "fuel")) return true;
             for (var e : b.owned(true).entrySet()) if (Resolver.burn(e.getKey()) > 0 && !e.getKey().equals(in) && bring(b, Map.of(e.getKey(), Math.min(64, n)), "fuel")) return true;
             if (n <= 12 && !Names.isLog(in)) { aside = true; b.push(new Tasks.Gather(b, "logs", Math.max(2, n / 2)).within(90), "something to burn"); return true; }
@@ -1117,12 +1132,12 @@ public final class Work {
                 return R.RUN;
             }
             int cook = i.count;
-            if (cook > 0 && f.count * Math.max(0.5, Resolver.burn(f.id)) < cook) {
+            if (cook > 0 && f.count * Math.max(0.05, burn(f.id)) < cook) {
                 String id = f.empty() ? fuel() : f.id;
                 if (id != null) for (int s = 0; s < 36; s++) {
                     ItemView v = b.me.bag().get(s);
                     if (v.empty() || !v.id.equals(id)) continue;
-                    int k = (int) Math.min(Math.min(v.count, 64 - f.count), Math.ceil(cook / Resolver.burn(id)) - f.count);
+                    int k = (int) Math.min(Math.min(v.count, 64 - f.count), Math.ceil(cook / burn(id)) - f.count);
                     if (k > 0) { split = new Tasks.Split(m.mine[s], 1, k); return R.RUN; }
                 }
                 if (id == null) dry = true;

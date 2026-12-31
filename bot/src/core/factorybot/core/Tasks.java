@@ -2829,8 +2829,12 @@ public final class Tasks {
         private int moved, stall, part = -1;
         private Split split;
         public Deposit(Brain b, String what, int n, Long pos) { super(b, "deposit"); this.what = what; left = n; all = n <= 0; fixed = pos; note = what; }
+        private Set<String> these;
+        /** Just these kinds, all of them. */
+        Deposit these(Collection<String> ids) { these = new HashSet<>(ids); return this; }
         private boolean match(ItemView i) {
             if (i.empty() || b.cfg.stays(i) && !i.id.equals(what)) return false;
+            if (these != null) return these.contains(i.id);
             if (what.equals("all")) return true;
             if (what.equals("spare")) return hold.contains(i.slot);
             if (!what.equals("junk")) return i.id.equals(what);

@@ -377,6 +377,23 @@ public final class Resolver {
                 if (n <= 1e-9) break;
             }
             if (n <= 1e-9) continue;
+            // ingots that lie about, loose or as nuggets, go into the block before anybody digs for ore: only what they lack is made new
+            if (id.endsWith("_block")) {
+                boolean pressed = false;
+                for (Way u : crafts(id)) {
+                    if (u.in.size() != 1 || u.in.get(0).n != 9 || u.makes != 1 || w.banned.contains(u.key())) continue;
+                    String ing = null; int most = 0;
+                    for (String o : u.in.get(0).any) if (o.endsWith("_ingot") && !want.containsKey(o) && order.containsKey(o)) {
+                        int hv = have.getOrDefault(o, 0) - (int) Math.ceil(need.getOrDefault(o, 0.0)), nug = have.getOrDefault(o.replace("_ingot", "_nugget"), 0);
+                        if (Math.max(0, hv) + nug / 9 > most) { most = Math.max(0, hv) + nug / 9; ing = o; }
+                    }
+                    if (ing == null) continue;
+                    Act a = new Act(); a.way = u; a.runs = (int) Math.ceil(n - 1e-9); a.amount = a.runs; a.pick.add(ing);
+                    if (!need.containsKey(ing)) q.add(ing);
+                    need.merge(ing, 9.0 * a.runs, Double::sum); p.acts.add(a); pressed = true; break;
+                }
+                if (pressed) continue;
+            }
             // everything for it lies here: then it is made of that, whatever would be cheaper from nothing
             Act ready = null;
             for (Way u : crafts(id)) {

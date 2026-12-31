@@ -37,6 +37,8 @@ public final class Recipes {
         /** Everything at once, for the resolver. */
         default Collection<Grid> all() { return List.of(); }
         default Collection<Resolver.Cook> smelting() { return List.of(); }
+        /** Ticks that one of these takes in a furnace, blast_furnace or smoker; 0 when it does not cook in there. */
+        default int cookTicks(String in, String out, String oven) { return oven.equals("furnace") ? 200 : 0; }
     }
 
     public static final class Route {

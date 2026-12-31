@@ -84,7 +84,7 @@ public final class Feeder extends Task {
         return R.RUN;
     }
     /** Another schematic into the cannon: written at a schematic table, put in its place and loaded. */
-    private String load; private boolean loadedNew, cleared; private int stows, tables, writes; private long table = Long.MIN_VALUE;
+    private String load; private boolean loadedNew, cleared, right, sentOff; private int stows, tables, writes; private long table = Long.MIN_VALUE;
     Feeder load(String file) { if (file != null) { load = file; fix = true; note = "loading " + file; } return this; }
     private R fresh() {
         String name = b.cannon.names().stream().filter(q -> q.equalsIgnoreCase(load)).findFirst().orElse(null);
@@ -93,8 +93,10 @@ public final class Feeder extends Task {
         if (want == null) return fail("say where it goes: /bot cannon load x y z " + name);
         switch (phase) {
             case 20 -> {
+                // the right one is in my bag already, written by him or left from last time: into the cannon with it
+                if (b.bag.count(Build.SCHEMATIC) == 1 && !b.cannon.renewed(name)) for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.SCHEMATIC) && name.equalsIgnoreCase(b.cannon.written(s))) right = true;
                 // a schematic I carry is another one: away with it first
-                if (b.bag.count(Build.SCHEMATIC) > 0) { if (++stows > 3) return fail("I carry another schematic and find no room for it: " + err); b.push(new Tasks.Deposit(b, Build.SCHEMATIC, 0, null).within(200), "the old schematic"); return R.RUN; }
+                if (!right && b.bag.count(Build.SCHEMATIC) > 0) { if (++stows > 3) return fail("I carry another schematic and find no room for it: " + err); b.push(new Tasks.Deposit(b, Build.SCHEMATIC, 0, null).within(200), "the old schematic"); return R.RUN; }
                 if (!cleared) {
                     if (b.bag.free() < 2) return fail("my bag is full, I need two free slots");
                     cleared = true; boolean[] halt = {last != null && !last.state().equals("STOPPED")}; // standing still for want of something: he has another plan for it
@@ -108,7 +110,7 @@ public final class Feeder extends Task {
                     }), "for the cannon");
                     return R.RUN;
                 }
-                phase = 21;
+                phase = right ? 24 : 21; if (right) return R.RUN;
             }
             case 21 -> {
                 if (b.bag.count(Build.EMPTY) > 0) { phase = 22; return R.RUN; }
@@ -132,19 +134,20 @@ public final class Feeder extends Task {
             case 23 -> {
                 if (++writes > 3) return fail("the schematic table did not write it" + (err.isEmpty() ? "" : ": " + err));
                 phase = 24; boolean[] sent = {false};
-                b.push(new Work.Visit(b, "writing the schematic", table, 600, (m, o) -> {
+                b.push(new Work.Visit(b, "writing the schematic", table, b.cannon.writing(name), (m, o) -> {
                     if (b.tick < next) return R.RUN;
                     next = b.tick + 6 + b.rnd.nextInt(5);
                     if (m.own != 2) return R.DONE;
                     if (!m.slots.get(1).empty()) { b.me.click(1, 0, Avatar.Click.QUICK); return R.RUN; }
                     if (b.bag.count(Build.SCHEMATIC) > 0) return R.DONE;
                     if (m.slots.get(0).empty() && !sent[0]) { for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.EMPTY)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; } return R.DONE; }
-                    if (!sent[0]) { sent[0] = true; next = b.tick + 20; if (!b.cannon.upload(name)) return R.DONE; }
+                    if (!sent[0]) { sent[0] = true; next = b.tick + 20; if (!b.cannon.upload(name)) return R.DONE; sentOff = true; int w = b.cannon.writing(name); if (w > 1200) b.say.accept("Writing " + name + " onto the schematic. It is a big one, that takes about " + (w / 1200 + 1) + " minutes. I stay at the table"); }
                     return R.RUN;
-                }), "for the cannon");
+                }).slow(), "for the cannon");
             }
             default -> {
-                if (b.bag.count(Build.SCHEMATIC) == 0) { phase = b.bag.count(Build.EMPTY) > 0 ? 23 : 21; return R.RUN; }
+                if (b.bag.count(Build.SCHEMATIC) == 0) { // what was sent off lies in the table still, or is written there by now
+                    phase = b.bag.count(Build.EMPTY) > 0 || sentOff && writes < 3 ? 23 : 21; return R.RUN; }
                 // from here on it is the same as moving one that lies wrong
                 print = new Cannon.Print(name, new int[3], 0, false); load = null; loadedNew = true; loaded = null; loading = false; bad = null; need = null; turns = 0; fails = 0; next = 0; fixing = 2; moveBy = b.tick + 2400; phase = 9;
             }
@@ -195,6 +198,19 @@ public final class Feeder extends Task {
         Map<String, Integer> m = b.owned(true);
         for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null && !b.chests.twice(c)) c.items.forEach((k, v) -> m.merge(k, -v, Integer::sum)); }
         return m;
+    }
+    private boolean stow; private int loads;
+    /** What of the things still wanted lies in the backpack. */
+    private Map<String, Integer> packed(Map<String, Integer> l) {
+        Map<String, Integer> m = new TreeMap<>(); Chests.Rec pk = b.me.hasPack() ? b.chests.pack() : null;
+        if (pk != null) pk.items.forEach((k, v) -> { if (v > 0 && l.containsKey(k)) m.put(k, v); });
+        return m;
+    }
+    /** In the stores, without what I have on me. */
+    private Map<String, Integer> away() { Map<String, Integer> m = stock(); packed(m).forEach((k, v) -> m.merge(k, -v, Integer::sum)); m.replaceAll((k, v) -> v - b.bag.count(k)); return m; }
+    /** Still wanted after what I have on me, and to be had. */
+    private Map<String, Integer> rest() {
+        Map<String, Integer> l = left(), in = packed(l), a = away(); l.replaceAll((k, v) -> v - in.getOrDefault(k, 0) - b.bag.count(k)); l.entrySet().removeIf(e -> e.getValue() <= 0 || a.getOrDefault(e.getKey(), 0) <= 0); return l;
     }
     private Map<String, Integer> left() { return need == null ? new TreeMap<>() : Site.minus(need, fed); }
     private static String list(Map<String, Integer> m, int max) {
@@ -366,7 +382,9 @@ public final class Feeder extends Task {
                     return R.RUN;
                 }
                 int with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
-                trip = Site.trip(l, stock(), urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), c.free));
+                // what I brought along in the backpack goes in first, before I walk again
+                Map<String, Integer> st = stock(), in = packed(l); boolean near = !in.isEmpty() && (urgent.isEmpty() || in.containsKey(urgent)); stow = !near; loads = 0;
+                trip = Site.trip(l, near ? in : st, urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), c.free));
                 if (trip.isEmpty()) { phase = 7; next = urgent.isEmpty() ? 0 : b.tick + 100; return R.RUN; }
                 phase = 5;
                 Map<String, Integer> get = new LinkedHashMap<>();
@@ -374,11 +392,26 @@ public final class Feeder extends Task {
                 if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(touching()).keep(trip.keySet()), "for the cannon");
             }
             case 5 -> {
+                // over there with a full bag, a long way from the cannon: into the backpack with it, and the bag full once more
+                if (stow) {
+                    stow = false; Chests.Rec pk = b.me.hasPack() ? b.chests.pack() : null;
+                    int n = 0; for (int s = 0; s < 36; s++) if (trip.containsKey(b.me.bag().get(s).id)) n++;
+                    if (pk != null && pk.free >= 4 && n >= 8 && P.dist(chest, b.me.x(), b.me.y(), b.me.z()) > 48 && !rest().isEmpty()) { phase = 25; b.push(new Tasks.Deposit(b, "the load", 0, Chests.PACK).these(trip.keySet()).within(60), "into the backpack, for the cannon"); return R.RUN; }
+                }
                 Map<String, Integer> put = new LinkedHashMap<>(); before.clear();
                 for (var e : trip.entrySet()) { int n = Math.min(e.getValue(), b.bag.count(e.getKey())); if (n > 0) { put.put(e.getKey(), n); before.put(e.getKey(), b.bag.count(e.getKey())); } }
                 emptied = false; phase = 6;
                 if (put.isEmpty()) { if (++empty > 3) return fail("I do not get at the things: " + err); phase = 7; next = 0; return R.RUN; }
                 empty = 0; b.push(new Work.Feed(b, chest, put, null), "for the cannon");
+            }
+            case 25 -> {
+                phase = 5;
+                // with a stack upgrade in it the backpack takes many bagfuls: as long as it has room and there is something to bring
+                stow = ++loads < 8; Chests.Rec c = b.chests.get(b.me.dimension(), chest);
+                Map<String, Integer> more = Site.trip(rest(), away(), "", Math.min(b.bag.free() - 2, c == null ? 0 : c.free)), get = new LinkedHashMap<>(more);
+                for (String k : trip.keySet()) { int n = b.bag.count(k); if (n > 0) more.merge(k, n, Integer::sum); }
+                trip = more;
+                if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(touching()).not(Chests.PACK).keep(trip.keySet()), "for the cannon, the second load");
             }
             case 6 -> { before.forEach((k, v) -> { int d = v - b.bag.count(k); if (d > 0) fed.merge(k, d, Integer::sum); }); before.clear(); urgent = ""; chestAt = b.tick; phase = 7; next = 0; }
             // beside it while it shoots

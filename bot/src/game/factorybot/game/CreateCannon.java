@@ -132,6 +132,10 @@ public final class CreateCannon implements Cannon {
         } catch (IOException | ReflectiveOperationException | RuntimeException e) { FactoryBot.LOG.warn("Schematic table", e); return false; }
     }
 
+    @Override public String written(int slot) {
+        String f = mc.player == null ? null : mc.player.getInventory().getItem(slot).get(AllDataComponents.SCHEMATIC_FILE);
+        return f == null ? null : f.endsWith(".nbt") ? f.substring(0, f.length() - 4) : f;
+    }
     @Override public int position(String name, int x, int y, int z, int turns) {
         if (mc.player == null) return 0;
         ItemStack held = mc.player.getMainHandItem();

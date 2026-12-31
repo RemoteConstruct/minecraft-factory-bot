@@ -48,7 +48,7 @@ public final class Build extends Task {
         private final BiFunction<MenuView, Out, R> act;
         String err = "";
         Visit(String what, long pos, BiFunction<MenuView, Out, R> act) { super(Build.this.b, "visit"); this.act = act; note = what; begin(pos); }
-        R inside(MenuView m, Out out) { if (since == 0) since = b.tick; if (b.tick - since > 1600) { err = note + " took too long"; return R.DONE; } return act.apply(m, out); }
+        R inside(MenuView m, Out out) { if (since == 0) since = b.tick; if (b.tick - since > (box == job.table ? Math.max(1600, b.cannon.writing(job.file)) : 1600)) { err = note + " took too long"; return R.DONE; } return act.apply(m, out); }
         private long since;
         void unreachable(String why) { err = why; }
         public R tick(Out out) {

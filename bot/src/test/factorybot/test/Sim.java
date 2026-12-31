@@ -379,7 +379,7 @@ final class Sim implements WorldEye, Avatar {
         if (menu == null) return null;
         if (term != Long.MIN_VALUE) return terminal();
         rows(); MenuView m = new MenuView();
-        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest");
+        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn;
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
         return m;
@@ -388,6 +388,9 @@ final class Sim implements WorldEye, Avatar {
     int sinv(int slot) { int s = slot - menu.own; return s < 27 ? s + 9 : s - 27; }
     void openMenu(String kind, int own) { menu = new MenuView(); menu.kind = kind; menu.own = own; menu.title = kind; }
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
+    ItemView[] worn; int packs; private boolean inPack;
+    public boolean hasPack() { return worn != null; }
+    public void openPack() { if (worn == null || menu != null) return; packs++; open = worn; openMenu("chest", worn.length); inPack = true; }
     public void closeMenu() {
         if (menu == null) return;
         if (term != Long.MIN_VALUE) { while (!post.isEmpty()) ((Runnable) post.poll()[1]).run(); grid = null; term = Long.MIN_VALUE; }
@@ -531,16 +534,17 @@ final class Sim implements WorldEye, Avatar {
     Runnable machine;
     static final Map<String, String> COOK = Map.of("minecraft:raw_iron", "minecraft:iron_ingot", "minecraft:cobblestone", "minecraft:stone", "minecraft:stone", "minecraft:smooth_stone", "minecraft:oak_log", "minecraft:charcoal", "minecraft:sand", "minecraft:glass", "minecraft:raw_copper", "minecraft:copper_ingot");
     final Map<Long, double[]> heat = new HashMap<>(); // burn left, progress
+    int blast; final Map<String, Integer> cookFor = new HashMap<>();
     void cookAll() {
         for (var e : boxes.entrySet()) {
-            if (get(P.x(e.getKey()), P.y(e.getKey()), P.z(e.getKey())) != FURNACE) continue;
+            int oven = get(P.x(e.getKey()), P.y(e.getKey()), P.z(e.getKey())); if (oven != FURNACE && (blast == 0 || oven != blast)) continue; int quick = oven == FURNACE ? 1 : 2;
             ItemView[] o = e.getValue(); double[] h = heat.computeIfAbsent(e.getKey(), k -> new double[2]);
             String out = o[0].empty() ? null : ovens.getOrDefault(o[0].id, COOK.get(o[0].id));
             boolean can = out != null && (o[2].empty() || o[2].id.equals(out) && o[2].count < 64);
             if (h[0] > 0) h[0]--;
             if (!can) { h[1] = 0; continue; }
-            if (h[0] <= 0) { double b = burnTicks(o[1].id); if (o[1].empty() || b <= 0) { h[1] = 0; continue; } h[0] = b; o[1] = with(o[1], o[1].count - 1); }
-            if (++h[1] >= 200) { h[1] = 0; o[0] = with(o[0], o[0].count - 1); o[2] = o[2].empty() ? item(out, 1) : with(o[2], o[2].count + 1); }
+            if (h[0] <= 0) { double b = burnTicks(o[1].id); if (o[1].empty() || b <= 0) { h[1] = 0; continue; } h[0] = b / quick; o[1] = with(o[1], o[1].count - 1); }
+            if (++h[1] >= cookFor.getOrDefault(o[0].id, 200) / quick) { h[1] = 0; o[0] = with(o[0], o[0].count - 1); o[2] = o[2].empty() ? item(out, 1) : with(o[2], o[2].count + 1); }
         }
     }
     static double burnTicks(String id) { String p = Names.path(id); return p.equals("coal") || p.equals("charcoal") ? 1600 : p.endsWith("_log") || p.endsWith("_planks") ? 300 : p.equals("stick") ? 100 : 0; }
@@ -670,7 +674,7 @@ final class Sim implements WorldEye, Avatar {
                 else if (cells.info(cell).id.equals("minecraft:smithing_table")) { open = new ItemView[] {ItemView.EMPTY, ItemView.EMPTY, ItemView.EMPTY, ItemView.EMPTY}; openMenu("smithing", 4); }
                 else if (cells.info(cell).id.equals("chipped:mason_table")) { chosen = ""; openMenu("chipped", 0); }
                 else if (cell == TABLE) { openMenu("crafting", 10); grid = new ItemView[9]; Arrays.fill(grid, ItemView.EMPTY); }
-                else if (cell == FURNACE) { long fp = P.pack(c.x(), c.y(), c.z()); if (boxes.containsKey(fp) && boxes.get(fp).length != 3) boxes.remove(fp); open = boxes.computeIfAbsent(P.pack(c.x(), c.y(), c.z()), k -> { ItemView[] a = new ItemView[3]; Arrays.fill(a, ItemView.EMPTY); return a; }); openMenu("furnace", 3); }
+                else if (cell == FURNACE || blast != 0 && cell == blast) { long fp = P.pack(c.x(), c.y(), c.z()); if (boxes.containsKey(fp) && boxes.get(fp).length != 3) boxes.remove(fp); open = boxes.computeIfAbsent(P.pack(c.x(), c.y(), c.z()), k -> { ItemView[] a = new ItemView[3]; Arrays.fill(a, ItemView.EMPTY); return a; }); openMenu("furnace", 3); }
                 else if (cell == BED && dayTime() > 12542) sleeping = true;
             } else if (inv[sel].isBlock || inv[sel].id.equals("minecraft:wheat_seeds")) {
                 int[] f = FACE[c.face()];

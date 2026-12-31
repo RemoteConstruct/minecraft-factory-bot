@@ -22,6 +22,10 @@ public interface Cannon {
     Map<String, Integer> cost(String state);
     /** With the table screen open: pick the file and press the confirm button. False when that is not possible. */
     boolean upload(String name);
+    /** The file written on the schematic in this slot of the bag, without .nbt, or null. */
+    default String written(int slot) { return null; }
+    /** Ticks the table needs at most to write this one: Create sends a kilobyte every ten ticks, so a big building takes minutes. */
+    default int writing(String name) { try { return 600 + read(name).length / 1024 * 12; } catch (IOException e) { return 600; } }
     /** With the schematic in hand: move it into place with Create's own tool. 0 = not yet, 1 = confirmed on the item, -1 = failed. */
     int position(String name, int x, int y, int z, int turns);
     /** Null unless the cannon screen is open. */
