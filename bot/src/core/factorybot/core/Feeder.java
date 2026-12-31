@@ -308,6 +308,16 @@ public final class Feeder extends Task {
     /** For how many blocks what lies in the chests is enough. */
     private int runway() { int n = 0; for (int k = 150; k <= 4800; k *= 2) { Map<String, Integer> w = soon(k); if (w == null) return 0; if (w.entrySet().stream().anyMatch(e -> !e.getKey().equals(Build.POWDER) && e.getValue() > lies(e.getKey()))) break; n = k; } return n; }
     private int room() { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.free; } return n; }
+    /** What lies in the chests and is not wanted there: all the cannon never asks for again, and what is beyond the next few thousand blocks. */
+    private Map<String, Integer> extra() {
+        Map<String, Integer> w = soon(3000), all = soon(1000000), m = new HashMap<>(); if (w == null || running && pace == 0) return m;
+        for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) c.items.forEach((k, v) -> m.merge(k, v, Integer::sum)); }
+        m.remove(Build.POWDER); m.replaceAll((k, v) -> v - w.getOrDefault(k, 0)); m.values().removeIf(v -> v <= 0);
+        m.replaceAll((k, v) -> all.containsKey(k) ? v : v + NEVER); return m;
+    }
+    private static final int NEVER = 1000000;
+    private static int stacks(Map<String, Integer> m) { int n = 0; for (int v : m.values()) n += v >= NEVER ? (v - NEVER + 63) / 64 : v / 64; return n; }
+    private Map<String, Integer> extra = Map.of(); private final Set<String> outs_ = new HashSet<>();
     private final Deque<Long> round = new ArrayDeque<>();
     /** One way round the chests, the emptiest first. */
     private void rounds() { round.clear(); touching().stream().sorted(Comparator.comparingInt(p -> { Chests.Rec c = b.chests.get(b.me.dimension(), p); return c == null ? 0 : -c.free; })).forEach(round::add); }
@@ -477,7 +487,7 @@ public final class Feeder extends Task {
                 if (!urgent.isEmpty() && l.getOrDefault(urgent, 0) <= 0) l.merge(urgent, Math.max(16, last == null ? 0 : last.missingCount()), Integer::sum);
                 if (b.bag.free() < 6 && !emptied) { emptied = true; b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "room in the bag"); return R.RUN; }
                 // full of the other things while the cannon asks for this one: some stacks of what there is most of come out, they go back in later
-                if (!urgent.isEmpty() && all < 4 && b.bag.free() > 8) {
+                if (!urgent.isEmpty() && all < 4 && b.bag.free() > 8 && stacks(extra()) < 4) {
                     if (++jams > 60) return fail("the chest beside the cannon is full and I cannot make room in it");
                     before.clear(); for (ItemView i : b.me.bag()) if (!i.empty()) before.merge(i.id, i.count, Integer::sum);
                     int[] take = {Math.min(12, b.bag.free() - 6)}; String want = urgent; phase = 10; Map<String, Integer> soon = ahead();
@@ -492,10 +502,10 @@ public final class Feeder extends Task {
                     }), "for the cannon");
                     return R.RUN;
                 }
-                int with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
+                int spare = all >= 10 || b.bag.free() < 8 ? 0 : Math.min(10, stacks(extra())), with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
                 // what I brought along in the backpack goes in first, before I walk again
                 Map<String, Integer> st = stock(), in = packed(l); boolean near = !in.isEmpty() && (urgent.isEmpty() || in.containsKey(urgent)); stow = !near; loads = 0;
-                trip = load(l, near ? in : st, urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), all == 0 ? 0 : all + 6), k -> lies(k));
+                trip = load(l, near ? in : st, urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), all + spare == 0 ? 0 : all + Math.max(spare, all > 0 ? 6 : 0)), k -> lies(k));
                 if (trip.isEmpty()) { phase = 7; next = !urgent.isEmpty() ? b.tick + 100 : running && started ? b.tick + 200 : 0; return R.RUN; }
                 phase = 5;
                 Map<String, Integer> get = new LinkedHashMap<>();
@@ -513,13 +523,13 @@ public final class Feeder extends Task {
                 for (var e : trip.entrySet()) { int n = Math.min(e.getValue(), b.bag.count(e.getKey())); if (n > 0) { put.put(e.getKey(), n); before.put(e.getKey(), b.bag.count(e.getKey())); } }
                 emptied = false; phase = 6;
                 if (put.isEmpty()) { if (++empty > 3) return fail("I do not get at the things: " + err); phase = 7; next = 0; return R.RUN; }
-                empty = 0; rounds(); phase = 27;
+                empty = 0; rounds(); extra = extra(); outs_.clear(); phase = 27;
             }
             // from chest to chest: a look into it and what fits goes in, all in one
             case 27 -> {
                 Map<String, Integer> put = new LinkedHashMap<>(); before.forEach((k, v) -> { int n = Math.min(b.bag.count(k), trip.getOrDefault(k, 0) - (v - b.bag.count(k))); if (n > 0) put.put(k, n); });
                 if (put.isEmpty() || round.isEmpty()) { phase = 6; return R.RUN; }
-                b.push(new Work.Feed(b, round.poll(), put, null).some(), "for the cannon");
+                b.push(new Work.Feed(b, round.poll(), put, null).some().out(extra, trip.keySet(), (k, v) -> { outs_.add(k); if (fed.containsKey(k)) fed.merge(k, -Math.min(v, fed.get(k)), Integer::sum); }), "for the cannon");
             }
             case 25 -> {
                 phase = 5;
@@ -530,7 +540,7 @@ public final class Feeder extends Task {
                 trip = more;
                 if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(touching()).not(Chests.PACK).keep(trip.keySet()), "for the cannon, the second load");
             }
-            case 6 -> { before.forEach((k, v) -> { int d = v - b.bag.count(k); if (d > 0) fed.merge(k, d, Integer::sum); }); before.clear(); chestAt = b.tick; phase = 7; next = running && started ? Math.max(next, b.tick + 60) : 0; urgent = ""; if (detour) { detour = false; if (!make.isEmpty()) phase = 13; } }
+            case 6 -> { before.forEach((k, v) -> { int d = v - b.bag.count(k); if (d > 0) fed.merge(k, d, Integer::sum); }); before.clear(); if (!outs_.isEmpty()) { b.log("out of the chests, the cannon does not need it now: " + outs_); Chests.Rec pk = b.me.hasPack() ? b.chests.pack() : null; if (pk != null && (pk.free > 0 || pk.deep > 1)) b.push(new Tasks.Deposit(b, "what the cannon does not need", 0, Chests.PACK).these(outs_).within(60), "into the backpack"); outs_.clear(); } chestAt = b.tick; phase = 7; next = running && started ? Math.max(next, b.tick + 60) : 0; urgent = ""; if (detour) { detour = false; if (!make.isEmpty()) phase = 13; } }
             // beside it while it shoots
             case 7 -> {
                 // anyone beside it hears every shot, and hears when they stop

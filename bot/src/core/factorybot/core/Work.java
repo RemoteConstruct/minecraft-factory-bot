@@ -2095,13 +2095,22 @@ public final class Work {
                 if (v == null) { err = "I do not have " + n + " " + e.getKey() + " in my bag"; return over(m); }
                 int spot = -1;
                 for (int k = 0; k < m.own; k++) if (m.slots.get(k).empty() || m.slots.get(k).id.equals(e.getKey()) && m.slots.get(k).count + Math.min(n, v.count) <= m.slots.get(k).max) { spot = k; break; }
-                if (spot < 0 && some) continue;
+                if (spot < 0 && some) { if (makeRoom(m)) return R.RUN; continue; }
                 if (spot < 0) { err = "there is no room in it"; return over(m); }
                 if (v.count <= n) { e.setValue(n - v.count); b.me.click(m.mine[v.slot], 0, Avatar.Click.QUICK); }
                 else { split = new Tasks.Split(m.mine[v.slot], spot, n); e.setValue(0); }
                 return R.RUN;
             }
             return over(m);
+        }
+        private Map<String, Integer> extra = Map.of(); private Set<String> keep = Set.of(); private java.util.function.BiConsumer<String, Integer> gone; private int moved;
+        /** No room: what is not wanted in there comes out, the useless first. The number of each that may go is used up on the way. */
+        Feed out(Map<String, Integer> extra, Set<String> keep, java.util.function.BiConsumer<String, Integer> gone) { this.extra = extra; this.keep = keep; this.gone = gone; return this; }
+        private boolean makeRoom(MenuView m) {
+            if (moved >= 12 || b.bag.free() < 4) return false;
+            int at = -1; for (int k = 0; k < m.own; k++) { ItemView i = m.slots.get(k); int e = i.empty() || keep.contains(i.id) ? 0 : extra.getOrDefault(i.id, 0); if (e >= i.count && (at < 0 || e > extra.get(m.slots.get(at).id))) at = k; }
+            if (at < 0) return false;
+            ItemView i = m.slots.get(at); extra.merge(i.id, -i.count, Integer::sum); gone.accept(i.id, i.count); moved++; b.me.click(at, 0, Avatar.Click.QUICK); return true;
         }
         private boolean cleared, some;
         /** As much as fits in, the rest is for the next chest. */
