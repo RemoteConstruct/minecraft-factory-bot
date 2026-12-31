@@ -84,7 +84,7 @@ final class JobLog {
         e.ticks += took; e.gain += gain;
         String it = sames.remove(t);
         if (it != null && !how.equals("dropped") && t.refused == null && !b.me.dead() && !LITTLE.contains(t.name) && !t.name.equals("plan") && !t.name.equals("collect")) {
-            boolean nothing = how.equals("failed") ? gain <= 0 && !t.note.contains("full") : BIG.contains(t.name) && !t.name.equals("goto") && !t.name.equals("look_around") && gain <= 0 && (t.name.equals("explore") ? stale(o) && !t.note.startsWith("spotted") : took <= 100);
+            boolean nothing = how.equals("failed") ? gain <= 0 && !t.note.contains("full") : BIG.contains(t.name) && !t.name.equals("goto") && !t.name.equals("look_around") && gain <= 0 && !(b.asked() && t.note.startsWith("took ")) && (t.name.equals("explore") ? stale(o) && !t.note.startsWith("spotted") : took <= 100);
             if (!nothing) streaks.remove(it);
             else {
                 Streak s = streaks.computeIfAbsent(it, k -> new Streak());

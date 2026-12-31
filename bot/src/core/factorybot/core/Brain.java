@@ -767,6 +767,7 @@ public final class Brain {
         chests.value = worths::value;
         chests.ordered = () -> !plan.on && (hasTask("build") || hasTask("cannon"));
         chests.asked = this::asked;
+        chests.mineOnly = () -> cfg.myStore && !plan.on;
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
         chests.buried = r -> r.pos != Chests.PACK && (me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r));
         chests.deep = r -> {

@@ -3190,7 +3190,7 @@ public final class Tasks {
         return best;
     }
     /** At least one side of it is free: what lies buried in an old hole is not worth digging for. */
-    private static boolean open(Brain b, long p) {
+    static boolean open(Brain b, long p) {
         for (int f = 1; f < 6; f++) { int[] d = Avatar.FACE[f]; int x = P.x(p) + d[0], y = P.y(p) + d[1], z = P.z(p) + d[2]; if (!b.mem.known(x, y, z) || b.mem.info(x, y, z).height <= 0) return true; }
         return false;
     }
@@ -3255,7 +3255,7 @@ public final class Tasks {
         private final int had;
         private String childNote = "";
         public Craft(Brain b, String item, int n, int depth) { super(b, "craft"); this.item = item; this.n = n; this.depth = depth; had = b.bag.count(item); note = n + " " + item; }
-        public void childDone(Task c, boolean ok) { if (!ok) { childNote = c.note; plan = null; } }
+        public void childDone(Task c, boolean ok) { if (!ok) { childNote = c.note; plan = null; } else if (c instanceof CraftStep q) step += q.also; }
         public R tick(Out out) {
             if (b.bag.count(item) - had >= n) return done("made " + n + " " + item);
             if (b.recipes == null) {
@@ -3276,6 +3276,11 @@ public final class Tasks {
                             if (short_ > 0) bring.put(e.getKey(), short_);
                         }
                         step = 0;
+                        // what lies in a terminal with a grid stays there until I stand before it; only the furnace needs it in the bag
+                        Map<String, Integer> lay = new LinkedHashMap<>(p.used); boolean small = true;
+                        for (Recipes.Make m : p.steps) { if (m.station.equals("SMELT")) lay.keySet().removeAll(m.inputs.keySet()); else small &= m.grid != null && m.grid.small(); }
+                        Map<String, Integer> rest = Terminal.rest(b, lay, small);
+                        if (rest != lay) for (String q : lay.keySet()) if (bring.containsKey(q)) { int d = rest.getOrDefault(q, 0) - bag.getOrDefault(q, 0); if (d > 0) bring.put(q, d); else bring.remove(q); }
                         if (!bring.isEmpty()) { b.push(new Fetch(b, bring).keep(p.used.keySet()), "for crafting " + item); return R.RUN; }
                     }
                 }
@@ -3287,14 +3292,22 @@ public final class Tasks {
             Recipes.Make m = plan.steps.get(step++);
             note = n + " " + item + ", step " + step + "/" + plan.steps.size() + ": " + m.item;
             if (m.station.equals("SMELT")) b.push(new Smelt(b, m.inputs.keySet().iterator().next(), m.item, m.inputs.values().iterator().next(), depth), "for " + item);
-            else b.push(new CraftStep(b, m, depth), "for " + item);
+            else {
+                CraftStep c = new CraftStep(b, m, depth);
+                for (int i = step; i < plan.steps.size() && plan.steps.get(i).station.equals("CRAFT") && plan.steps.get(i).grid != null; i++) c.then.add(plan.steps.get(i));
+                b.push(c, "for " + item);
+            }
             return R.RUN;
         }
     }
 
     static final class CraftStep extends AtBox {
-        private final Recipes.Make m;
-        private final int start, want, depth;
+        Recipes.Make m;
+        int start, want;
+        private final int depth;
+        /** What comes after this one: made in the same visit when I stand at a terminal. And how many of those that were. */
+        final List<Recipes.Make> then = new ArrayList<>(); int also;
+        private Terminal.Grid grid; private boolean looked, noTerminal, fetched;
         private long next, openedAt;
         private int stall, phase;
         private long placed = Long.MIN_VALUE;
@@ -3304,10 +3317,31 @@ public final class Tasks {
             start = b.bag.count(m.item); want = (int) (m.runs * m.makes);
         }
         public void childDone(Task c, boolean ok) { if (!ok && !c.name.equals("mine") && !c.name.equals("goto")) err = c.note; }
-        private int crafted; private boolean dragged, nodrag; private int drags;
+        /** On to the next of the list. False when there is none. */
+        boolean advance() {
+            if (then.isEmpty()) return false;
+            m = then.remove(0); also++; note = m.item; crafted = 0; start = b.bag.count(m.item); want = (int) (m.runs * m.makes);
+            return true;
+        }
+        boolean uses(String id) { if (m.pick.contains(id)) return true; for (Recipes.Make q : then) if (q.pick.contains(id) || q.item.equals(id)) return true; return false; }
+        private Map<String, Integer> needs() {
+            Map<String, Integer> l = new LinkedHashMap<>(); int runs = (int) Math.ceil((want - made()) / (double) m.makes);
+            for (String q : m.pick) if (!q.isEmpty()) l.merge(q, runs, Integer::sum);
+            return l;
+        }
+        int crafted; private boolean dragged, nodrag; private int drags;
         /** Bread is eaten while more of it is baked: what came out counts, not what is left. */
-        private int made() { return Math.max(b.bag.count(m.item) - start, Work.meal(m.item) ? crafted : 0); }
+        int made() { return Math.max(b.bag.count(m.item) - start, Work.meal(m.item) ? crafted : 0); }
+        /** The terminal is of no use: it is left alone for a good while, and I work at a table as ever. */
+        private void byHand(String why) { b.log("not at the terminal: " + why); b.avoid.put(box, b.tick + 6000); noTerminal = true; grid = null; }
         R inside(MenuView v, Out out) {
+            if (grid != null) {
+                brisk = true;
+                if (grid.step(v) == R.RUN) return R.RUN;
+                b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, v);
+                ending = true;
+                return R.DONE;
+            }
             if (b.tick < next) return R.RUN;
             next = b.tick + 2 + b.rnd.nextInt(3);
             boolean table = v.kind.equals("crafting");
@@ -3359,7 +3393,7 @@ public final class Tasks {
             if (!ready) { phase = 0; return R.RUN; }
             ItemView r = v.slots.get(0);
             if (r.empty()) { if (++waits > 12) { err = "the game does not accept recipe " + m.recipe; waits = 0; return R.DONE; } return R.RUN; }
-            if (!r.id.equals(m.item)) { err = "that made " + r.id + " instead of " + m.item; return R.DONE; }
+            if (!r.id.equals(m.item)) { if (b.recipes.pack != null) b.recipes.pack.unfit(m.recipe, m.item, m.pick); err = "that made " + r.id + " instead of " + m.item; return R.DONE; }
             waits = 0;
             { int least = 64; for (int gs = 1; gs <= side * side; gs++) if (!v.slots.get(gs).empty()) least = Math.min(least, v.slots.get(gs).count); crafted += (int) (least * m.makes); }
             b.me.click(0, 0, Avatar.Click.QUICK);
@@ -3370,8 +3404,9 @@ public final class Tasks {
         private int waits, moves, tops, lacks;
         private boolean madeTable, toppedUp, searched;
         private int maxStack(String id) { for (ItemView i : b.me.bag()) if (i.id.equals(id)) return i.max; return 64; }
-        void unreachable(String why) { b.avoid.put(box, b.tick + 1200); err = "table: " + why; }
-        public void pause() { super.pause(); phase = 0; }
+        private boolean ending;
+        void unreachable(String why) { if (grid != null) { byHand(why); return; } b.avoid.put(box, b.tick + 1200); err = "table: " + why; }
+        public void pause() { if (grid != null) { grid.leave(b.me.menu()); grid = null; box = Long.MIN_VALUE; } super.pause(); phase = 0; looked = ending = false; }
         public R tick(Out out) {
             if (made() >= want && b.me.menu() == null) {
                 if (placed != Long.MIN_VALUE && b.home != null && b.nearHome(P.x(placed), P.z(placed))) placed = Long.MIN_VALUE; // at home it stays where it is
@@ -3381,6 +3416,23 @@ public final class Tasks {
                 return done("made " + made() + " " + m.item);
             }
             if (!err.isEmpty()) return fail(err);
+            if (grid != null) {
+                if (!run(out)) return R.RUN;
+                if (ending && grid.broken) byHand(grid.why); else if (ending) err = grid.why;
+                box = Long.MIN_VALUE; grid = null; ending = looked = false;
+                return R.RUN;
+            }
+            if (!looked && !noTerminal && placed == Long.MIN_VALUE && box == Long.MIN_VALUE && b.me.menu() == null) {
+                looked = true;
+                long t = Terminal.pick(b, needs(), m.grid.small());
+                if (t != Long.MIN_VALUE) { b.log("crafting " + m.item + " in the terminal at " + P.str(t)); begin(t); grid = new Terminal.Grid(b, this); return R.RUN; }
+            }
+            // it was left in the terminal to be laid out there, and that came to nothing: into the bag with it after all
+            if (!fetched && box == Long.MIN_VALUE && b.me.menu() == null && Terminal.known(b)) {
+                fetched = true;
+                Map<String, Integer> l = Terminal.lack(b, needs()); l.replaceAll((k, v) -> Math.min(v, b.chests.total(k, b.me.dimension()))); l.values().removeIf(v -> v <= 0);
+                if (!l.isEmpty()) { b.push(new Fetch(b, l).keep(needs().keySet()), "for crafting " + m.item); return R.RUN; }
+            }
             if (m.grid.small()) {
                 MenuView v = b.me.menu();
                 if (v == null) {

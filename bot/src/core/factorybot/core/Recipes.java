@@ -27,8 +27,8 @@ public final class Recipes {
             l.set(i, new Grid(g.recipe(), g.w(), g.h(), s, g.out(), g.count()));
         }
     }
-    private static List<String> uniform(Grid g) { List<String> u = null; for (List<String> o : g.slots()) if (!o.isEmpty()) { if (u == null) u = o; else if (!u.equals(o)) return null; } return u; }
-    private static String mask(Grid g) { StringBuilder s = new StringBuilder().append(g.w()).append('x').append(g.h()); for (List<String> o : g.slots()) s.append(o.isEmpty() ? '.' : '#'); return s.toString(); }
+    static List<String> uniform(Grid g) { List<String> u = null; for (List<String> o : g.slots()) if (!o.isEmpty()) { if (u == null) u = o; else if (!u.equals(o)) return null; } return u; }
+    static String mask(Grid g) { StringBuilder s = new StringBuilder().append(g.w()).append('x').append(g.h()); for (List<String> o : g.slots()) s.append(o.isEmpty() ? '.' : '#'); return s.toString(); }
     /** The game's own recipe book (what JEI shows a player). May be null. */
     public interface Book {
         /** Groups of blocks that a Chipped table turns into one another. */

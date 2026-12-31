@@ -44,12 +44,13 @@ public final class MenuShots implements Paint {
             public String name(String id) { String q = Names.path(id).replace('_', ' '); return Character.toUpperCase(q.charAt(0)) + q.substring(1); } };
         m[0] = new Menu(b, host);
         BufferedImage bg = new BufferedImage(W * S, H * S, 1); Graphics2D g0 = bg.createGraphics(); g0.setPaint(new GradientPaint(0, 0, new Color(0x7FA7D8), 0, H * S, new Color(0x5D7F49))); g0.fillRect(0, 0, W * S, H * S);
-        Object[][] shots = {{"1_home", 0, null}, {"2_build", 1, null}, {"3_building", 1, schematic}, {"4_storage", 2, null}, {"5_jobs", 3, null}, {"6_settings", 4, null}, {"7_places", 4, "Places"}};
+        Object[][] shots = {{"1_home", 0, null}, {"2_build", 1, null}, {"3_building", 1, schematic}, {"8_list", 1, schematic}, {"4_storage", 2, null}, {"5_jobs", 3, null}, {"6_settings", 4, null}, {"7_places", 4, "Places"}};
         for (Object[] s : shots) for (int round = 0; round < 3; round++) {
             BufferedImage i = new BufferedImage(W * S, H * S, 1); Graphics2D g = i.createGraphics(); g.drawImage(bg, 0, 0, null); g.scale(S, S); cur[0] = new MenuShots(g, jars);
             int mx = 0, my = 0;
             if (round == 0) { m[0].tab((Integer) s[1]); }
             m[0].draw(cur[0], W, H, mx, my);
+            if (round == 1 && s[0].equals("8_list")) { m[0].choose(schematic); m[0].draw(cur[0], W, H, 0, 0); for (int cx = 470; cx < 520; cx += 10) if (!m[0].listed()) m[0].click(cx, 57); }
             if (round == 0 && s[0].equals("3_building")) { for (int y = 60; y < 300; y += 72) for (int x = 200; x < 520; x += 110) { m[0].choose(schematic); } }
             if (round == 0 && "Places".equals(s[2])) m[0].click(320, 46);
             if (round == 0 && s[0].equals("4_storage")) m[0].click(212, 80);

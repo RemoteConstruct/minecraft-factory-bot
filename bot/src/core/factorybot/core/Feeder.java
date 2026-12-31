@@ -172,10 +172,13 @@ public final class Feeder extends Task {
     private Set<Long> touching() {
         Set<Long> l = new LinkedHashSet<>();
         for (int[] f : Avatar.FACE) { long p = P.add(cannon, f[0], f[1], f[2]); if (box(cell(p)) && !b.foreign(P.x(p), P.z(p))) l.add(Chests.canonical(b.mem, p)); }
+        // from far off I do not see them any more, they still stand there
+        if (P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) > 24) { if (l.size() < stood.size()) return stood; } else stood = l;
         return l;
     }
     /** How many of a thing lie where the cannon itself gets at them. */
     private int lies(String id) { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.items.getOrDefault(id, 0); } return n; }
+    private Set<Long> stood = Set.of(); private boolean came;
     private final Deque<Long> reread = new ArrayDeque<>(); private int again, wasPlaced = -1;
     private void open(long p) { b.push(new Work.Visit(b, "looking into the chest beside the cannon", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, cell(p).id, m); return R.DONE; }), "for the cannon"); }
     private int[] spot() {
@@ -284,8 +287,15 @@ public final class Feeder extends Task {
                     else {
                         Map<String, Integer> all = b.owned(true), miss = Site.minus(need, all); b.gunMiss = new HashMap<>(miss);
                         String t = print.file() + ": " + (miss.isEmpty() ? "you have everything for it" : "you are short of " + list(miss, 12));
-                        b.event("cannon_needs", t, "missing", miss.toString(), "needs", need.toString()); b.say.accept(t);
-                        if (check) return done(t);
+                        b.event("cannon_needs", t, "missing", miss.toString(), "needs", need.toString());
+                        // one line for each thing, or it is a wall of words nobody reads
+                        if (miss.isEmpty()) b.say.accept(t);
+                        else {
+                            b.say.accept(print.file() + ": " + miss.size() + (miss.size() == 1 ? " thing is short" : " things are short"));
+                            miss.entrySet().stream().sorted((a, c) -> c.getValue() - a.getValue()).limit(12).forEach(e -> b.say.accept("  " + Names.path(e.getKey()).replace('_', ' ') + ": " + Menu.stacks(e.getValue())));
+                            if (miss.size() > 12) b.say.accept("  and " + (miss.size() - 12) + " more kinds. The whole list: menu, Build, What it needs");
+                        }
+                        if (check) return done(miss.isEmpty() ? t : print.file() + " lies right, " + miss.size() + " things are short");
                         // what can be made of the stores I make, he need not order it piece by piece
                         if (b.recipes != null) miss.forEach((k, v) -> { if (!k.equals(Build.POWDER)) make.add(Map.entry(k, v)); });
                         if (!make.isEmpty()) { b.say.accept("I make what I can of it first"); phase = 13; return R.RUN; }
@@ -296,6 +306,8 @@ public final class Feeder extends Task {
             }
             case 3 -> {
                 chest = beside(); if (chest != Long.MIN_VALUE) { phase = 4; return R.RUN; }
+                // back to it first: only there I see whether one stands beside it
+                if (!came && P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) > 16) { came = true; look(false); return R.RUN; }
                 int[] p = spot();
                 if (p == null || ++fails > 3) return fail("I need a chest that touches the cannon" + (err.isEmpty() ? "" : ": " + err));
                 if (b.bag.count(Build.CHEST) == 0) { if (b.owned(true).getOrDefault(Build.CHEST, 0) <= 0) return fail("put a chest against the cannon, I have none"); b.push(new Tasks.Fetch(b, Map.of(Build.CHEST, 1)), "a chest for the cannon"); return R.RUN; }
@@ -365,6 +377,35 @@ public final class Feeder extends Task {
             }
             case 11 -> { if (reread.isEmpty()) { phase = 7; next = 0; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
+            // stuck: the schematic out, a second without it, and in again
+            case 14 -> {
+                if (b.bag.count(Build.SCHEMATIC) > 0 && outs > 0) { phase = 15; next = b.tick + 30 + b.rnd.nextInt(20); back = 0; return R.RUN; }
+                // one more in my bag and I would mix them up, no room and it stays in: then the stop button has to do
+                boolean only = b.bag.count(Build.SCHEMATIC) > 0 || b.bag.free() < 2 || outs++ >= 3; if (only) afresh();
+                boolean[] stop = {true};
+                b.push(new Work.Visit(b, "taking the schematic out for a moment", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5 || b.cannon.status() == null) return R.DONE;
+                    if (stop[0]) { stop[0] = false; b.cannon.press("STOP", true); next = b.tick + 24; return R.RUN; }
+                    // an empty one still lying in the way out keeps it from beginning afresh
+                    if (!only) for (int i = 1; i >= 0; i--) if (!m.slots.get(i).empty()) { b.me.click(i, 0, Avatar.Click.QUICK); return R.RUN; }
+                    return R.DONE;
+                }), "for the cannon");
+            }
+            case 15 -> {
+                if (b.tick < next) { b.rest(out); return R.RUN; }
+                if (b.bag.count(Build.SCHEMATIC) == 0) { afresh(); return R.RUN; }
+                if (++back > 4) return fail("the schematic does not go back into the cannon. It is in my bag" + (err.isEmpty() ? "" : ": " + err));
+                b.push(new Work.Visit(b, "putting the schematic back", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5) return R.DONE;
+                    if (!m.slots.get(0).empty()) return R.DONE;
+                    for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.SCHEMATIC)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); next = b.tick + 24; return R.RUN; }
+                    return R.DONE;
+                }), "for the cannon");
+            }
             case 10 -> {
                 Map<String, Integer> now = new HashMap<>(); for (ItemView i : b.me.bag()) if (!i.empty()) now.merge(i.id, i.count, Integer::sum);
                 now.forEach((k, v) -> { int d = v - before.getOrDefault(k, 0); if (d > 0 && fed.containsKey(k)) fed.merge(k, -Math.min(d, fed.get(k)), Integer::sum); });
@@ -378,6 +419,9 @@ public final class Feeder extends Task {
         }
         return R.RUN;
     }
+    private int outs, back;
+    /** It begins from the start: nothing shot yet, and somebody has to press play. */
+    private void afresh() { phase = 7; next = b.tick + 24; started = false; buttons = 3; wasPlaced = -1; again = 2; }
     private boolean unread() {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
@@ -396,15 +440,14 @@ public final class Feeder extends Task {
                 String id = Cannon.react(s, started) == Cannon.Do.POWDER ? Build.POWDER : s.missing();
                 // it lies in a chest of his and still it stands: am I wrong about the chests? A look into each, and play once more
                 if (lies(id) > 0) {
-                    // Create's own trap: while it waited for a block the place was filled some other way. Now it searches for ever and never forgets what it
-                    // wanted. Only stop clears that, and after it the cannon passes by all that stands already
-                    if (again == 1 && restarts++ < 1) {
-                        again++; phase = 7; started = false; buttons = 0; next = b.tick + 10;
-                        b.say.accept("The cannon is stuck on " + Names.path(id).replace('_', ' ') + " though they are there. I stop it and start it again, it skips what is built already");
-                        b.push(new Work.Visit(b, "stopping the cannon", cannon, 200, (m, o) -> { if (b.cannon.status() == null) return R.RUN; b.cannon.press("STOP", true); return R.DONE; }), "for the cannon"); return R.RUN;
+                    // Create's own trap: it waited for a block, and the place was unloaded, the server started anew, or somebody set that block by hand. Now it
+                    // searches for ever. The schematic out for a second and in again makes it begin afresh, and it passes by all that stands already
+                    if (again == 1 && restarts++ < 3) {
+                        again++; phase = 14; outs = 0;
+                        b.say.accept("The cannon is stuck on " + Names.path(id).replace('_', ' ') + " though they are there. I take the schematic out and put it back, it skips what is built already"); return R.RUN;
                     }
                     if (++again % 4 != 0) { reread.clear(); reread.addAll(touching()); phase = 11; return R.RUN; }
-                    if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ", and they lie in the chest beside it, but it does not see them. What helps: take the schematic and the powder out, break the cannon, put it back on the same spot, put both in again, then /bot cannon");
+                    if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ", and they lie in the chest beside it, but it does not see them. What helps: take the schematic out, wait a moment, put it back, press play");
                     next = b.tick + 1200; return R.RUN;
                 }
                 if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); return R.RUN; }

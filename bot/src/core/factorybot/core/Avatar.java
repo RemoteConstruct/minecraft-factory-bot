@@ -67,6 +67,8 @@ public interface Avatar {
     void click(int slot, int button, Click type);
     /** Drag what is on the cursor over these slots with the left button held: the same number into each, the rest stays on the cursor. False when that does not work here. */
     default boolean spread(java.util.List<Integer> slots) { return false; }
+    /** At an open crafting terminal: the button that puts what lies in its grid back into the store. False where there is none. */
+    default boolean clearGrid() { return false; }
     /** Swap a bag slot with a hotbar slot inside the open inventory, the way number keys do. */
     void swap(int menuSlot, int hotbar);
     /** At an open stonecutter: pick this result from the list. False while it is not offered. */

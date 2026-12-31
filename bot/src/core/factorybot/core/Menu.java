@@ -260,7 +260,9 @@ public final class Menu {
         }
         String n = chosen; Plan3 q = plan(n);
         button("", "< All", x, y - 2, 36, 14, DIM, "Back to all buildings", () -> { chosen = ""; scroll[1] = 0; });
-        text(nice(n), x + 42, y + 1, w - 42, GOLD); y += 16; h -= 16;
+        text(nice(n), x + 42, y + 1, w - 112, GOLD);
+        button("", wide ? "Building" : "What it needs", x + w - 70, y - 2, 70, 14, wide ? DIM : GOLD, wide ? "Back to the buttons" : "The whole list, with what is still missing in stacks", () -> { wide = !wide; scroll[1] = 0; }); y += 16; h -= 16;
+        if (wide) { list(q, x, y, w, h); return; }
         int pw = Math.min(124, w * 2 / 5); picture(n, x, y, pw, 74);
         int rx = x + pw + 6, rw = w - pw - 6;
         if (q.s != null) text(q.s.sx + " x " + q.s.sy + " x " + q.s.sz + ", " + many(q.s.solid()) + " blocks", x, y + 78, pw, DIM);
@@ -277,24 +279,29 @@ public final class Menu {
         button("minecraft:spyglass", "Check", x + bw + 4, y, bw, 20, TEXT, "Is the schematic in the cannon I placed in the right place, and what is missing?", () -> host.order("cannon check" + (ok ? " " + at : "")));
         careful("minecraft:compass", "Fix", x + 2 * (bw + 4), y, bw, 20, "Moves the schematic in the cannon I placed to this corner. The chests stay as they are", ok ? () -> host.order("cannon fix " + at) : () -> say("Type the corner first"));
         careful("minecraft:gunpowder", "Fire", x + 3 * (bw + 4), y, bw, 20, "Keeps the chest at my cannon full and presses play", () -> host.order("cannon"));
-        y += 26; h -= 116;
+        list(q, x, y + 26, w, h - 116);
+    }
+    private boolean wide; public boolean listed() { return wide; }
+    static String stacks(int n) { int s = n / 64, r = n % 64; return s == 0 ? "" + r : s + (s == 1 ? " stack" : " stacks") + (r == 0 ? "" : " + " + r); }
+    /** What it takes, what is short comes first. */
+    private void list(Plan3 q, int x, int y, int w, int h) {
         if (q.s == null) { text(q.bad == null ? "Reading it..." : q.bad, x, y, w, DIM); return; }
         if (q.need == null) { q.need = new TreeMap<>(q.s.materials(b.cannon::cost)); q.need.merge(Build.POWDER, q.s.gunpowder(), Integer::sum); }
         Map<String, Integer> own = own(); List<Map.Entry<String, Integer>> l = new ArrayList<>(q.need.entrySet());
         l.sort(Comparator.<Map.Entry<String, Integer>>comparingInt(e -> own.getOrDefault(e.getKey(), 0) >= e.getValue() ? 1 : 0).thenComparing(e -> -e.getValue()));
         long miss = l.stream().filter(e -> own.getOrDefault(e.getKey(), 0) < e.getValue()).count();
         p.text(miss == 0 ? "You have everything for it" : miss + " of " + l.size() + " materials are short", x, y, miss == 0 ? GOOD : WARN); y += 12; h -= 12;
-        begin(x, y, w, h); int cw = (w - 4) / 2, i = 0, y0 = y - scroll[tab];
+        begin(x, y, w, h); int per = wide ? 1 : 2, cw = wide ? w : (w - 4) / 2, i = 0, y0 = y - scroll[tab];
         for (var e : l) {
-            int a = x + i % 2 * (cw + 4), d = y0 + i / 2 * 22, have = own.getOrDefault(e.getKey(), 0); i++;
+            int a = x + i % per * (cw + 4), d = y0 + i / per * 22, have = own.getOrDefault(e.getKey(), 0); i++;
             if (d > y + h || d + 20 < y) continue;
             boolean full = have >= e.getValue(); frame(a, d, cw, 20, CARD, over(a, d, cw, 20) ? GOLD : LINE); p.item(e.getKey(), a + 2, d + 2, 1);
-            String num = many(have) + "/" + many(e.getValue()); text(host.name(e.getKey()), a + 21, d + 3, cw - 28 - p.width(num), TEXT); p.text(num, a + cw - 4 - p.width(num), d + 3, full ? GOOD : BAD);
+            String num = wide ? full ? "ok" : "need " + stacks(e.getValue() - have) : many(have) + "/" + many(e.getValue()); text(host.name(e.getKey()), a + 21, d + 3, cw - 28 - p.width(num), TEXT); p.text(num, a + cw - 4 - p.width(num), d + 3, full ? GOOD : BAD);
             bar(a + 21, d + 13, cw - 25, have / (double) e.getValue(), full ? GOOD : BAD);
-            if (over(a, d, cw, 20)) tip = host.name(e.getKey()) + ": " + (full ? "enough" : (e.getValue() - have) + " more needed") + ". Click to see it in the storage";
+            if (over(a, d, cw, 20)) tip = host.name(e.getKey()) + ": " + (full ? "enough" : "you have " + have + " of " + e.getValue() + ", " + stacks(e.getValue() - have) + " more needed") + ". Click to see it in the storage";
             zone(a, d, cw, 20, () -> { tab(2); typed.put("search", Names.path(e.getKey()).replace('_', ' ')); item = e.getKey(); scroll[2] = 0; });
         }
-        end(x, y, w, h, (i + 1) / 2 * 22);
+        end(x, y, w, h, (i + per - 1) / per * 22);
     }
     /** Where it goes by default: where I am at work on it, else the castle. */
     private void spot(String n) {
@@ -323,11 +330,14 @@ public final class Menu {
             String s = typed.getOrDefault("amount", "").trim(); int n = s.matches("\\d{1,5}") ? Math.max(1, Integer.parseInt(s)) : 64, take = Math.min(n, 2304), hw = (w - 54) / 2; long src = from;
             button("minecraft:hopper", "Bring " + n, x + 44, y + 44, hw, 16, have > 0 ? TEXT : DIM, src == Long.MIN_VALUE ? "Fetches it into my bag. Chests beside a cannon are left alone: pick one below to take from it" : "Fetches it from the place picked below", have > 0 ? () -> host.order("withdraw " + it + " " + take + (src == Long.MIN_VALUE || src == Chests.PACK ? "" : " " + P.str(src))) : null);
             button("minecraft:crafting_table", "Make " + n, x + 48 + hw, y + 44, hw, 16, TEXT, "Makes this many more, out of what is in the stores and in my bag", () -> host.order("get " + it + " " + (b.owned(true).getOrDefault(it, 0) + n)));
+            Chests.Rec sel = null; for (Chests.Rec q : at) if (q.pos == from && q.pos != Chests.PACK) sel = q;
+            if (sel != null) { Chests.Rec q = sel; button("minecraft:barrier", sel.off ? "Use it" : "Never", x + 2, y + 44, 40, 16, sel.off ? GOOD : BAD, sel.off ? "This place may be used again" : "Never take things from this place, nor put any in", () -> { q.off = !q.off; b.chests.dirty = true; ownAt = -1000; b.save(); say(q.off ? "I leave that one alone from now on" : "I use that one again"); }); }
             for (int i = 0; i < at.size() + (at.isEmpty() ? 0 : 1); i++) {
                 Chests.Rec q = i == 0 ? null : at.get(i - 1); int cw = (w - 15) / 2, a = x + 6 + i % 2 * (cw + 3), d = y + 64 + i / 2 * 16; long pos = q == null ? Long.MIN_VALUE : q.pos; boolean on = pos == from, o = over(a, d, cw, 14);
                 String t = q == null ? "From anywhere" : (q.pos == Chests.PACK ? "Backpack" : Chests.terminal(q) ? "Storage terminal" : q.supply ? "By the cannon" : "Chest " + P.x(q.pos) + " " + P.y(q.pos) + " " + P.z(q.pos)), c = q == null ? "" : many(q.items.get(it));
                 frame(a, d, cw, 14, on ? HOT : SIDE, on || o ? GOLD : LINE); text(t, a + 4, d + 3, cw - 12 - p.width(c), on ? TEXT : DIM); p.text(c, a + cw - 4 - p.width(c), d + 3, q != null && q.supply ? WARN : DIM);
-                if (o) tip = q == null ? "The nearest place, never the chests beside a cannon" : (q.supply ? "Meant for the building. " : "") + "At " + (q.pos == Chests.PACK ? "my back" : P.str(q.pos)) + ", " + q.items.get(it) + " in there"; zone(a, d, cw, 14, () -> from = pos);
+                if (q != null && b.chests.outside(q)) p.rect(a + 2, d + 7, cw - 4, 1, BAD);
+                if (o) tip = q == null ? "The nearest place, never the chests beside a cannon" : (q.off ? "You said never. " : b.chests.outside(q) ? "Not part of your storage, only used when picked. " : "") + (q.supply ? "Meant for the building. " : "") + "At " + (q.pos == Chests.PACK ? "my back" : P.str(q.pos)) + ", " + q.items.get(it) + " in there"; zone(a, d, cw, 14, () -> from = pos);
             }
             y += ch + 5; h -= ch + 5;
         }
@@ -377,7 +387,7 @@ public final class Menu {
     private static final Map<String, Look> LOOKS = new LinkedHashMap<>();
     private static void look(String group, String... q) { for (int i = 0; i < q.length; i += 3) LOOKS.put(q[i], new Look(group, q[i + 1], q[i + 2])); }
     static {
-        look("Easy", "auto_gather_for_builds", "minecraft:iron_pickaxe", "Gather missing building blocks itself", "at_night", "minecraft:clock", "At night", "auto_resume_seconds", "minecraft:repeater", "Go on after I touch the mouse (seconds)", "auto_home", "minecraft:oak_door", "Go home when hungry or full",
+        look("Easy", "only_my_storage", "toms_storage:crafting_terminal", "Use only my storage, no far chests", "auto_gather_for_builds", "minecraft:iron_pickaxe", "Gather missing building blocks itself", "at_night", "minecraft:clock", "At night", "auto_resume_seconds", "minecraft:repeater", "Go on after I touch the mouse (seconds)", "auto_home", "minecraft:oak_door", "Go home when hungry or full",
                 "recover_after_death", "minecraft:recovery_compass", "Get my things back after dying", "auto_respawn", "minecraft:totem_of_undying", "Respawn by itself", "run_unfocused", "minecraft:ender_eye", "Work while the window is behind others", "show_path", "minecraft:glowstone_dust", "Show where it walks", "fullbright", "minecraft:lantern", "Bright caves (own worlds)");
         look("Places", "castle_spot", "minecraft:nether_brick", "Castle corner", "home_spot", "minecraft:red_bed", "Home", "mine_area", "minecraft:diamond_ore", "Mine area", "mine_door", "minecraft:oak_door", "Mine entrance", "keep_away", "minecraft:crossbow", "Keep away from", "old_base", "minecraft:barrel", "Old base to pack up", "home_radius", "minecraft:lead", "Size of home (blocks)", "protect_home", "minecraft:shield", "Never dig at home");
         look("Work", "eat_at", "minecraft:bread", "Eat at this much food", "travel_dig", "minecraft:iron_shovel", "Dig through on the way", "travel_place", "minecraft:cobblestone", "Bridge and climb on the way", "side_ores", "minecraft:raw_gold", "Take other ores along", "shut_mine", "minecraft:cobbled_deepslate", "Close the mine stairs behind me", "night_mine", "minecraft:torch", "Mine from the night shelter",

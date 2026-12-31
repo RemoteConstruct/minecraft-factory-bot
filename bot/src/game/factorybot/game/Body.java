@@ -261,11 +261,20 @@ final class Body implements Avatar {
         if (!containerOpen() || slots.size() < 2) return false;
         AbstractContainerMenu m = pl().containerMenu;
         if (m.getCarried().getCount() < slots.size()) return false;
-        if (shop() != null) return false;
+        Toms q = shop();
+        if (q != null) { if (!q.crafting()) return false; int n = q.size(); slots = slots.stream().map(s -> s - n).toList(); if (slots.stream().anyMatch(s -> s < 1 || s > 9)) return false; }
         // what the game sends when the button is let go after dragging
         mc.gameMode.handleInventoryMouseClick(m.containerId, -999, AbstractContainerMenu.getQuickcraftMask(0, 0), ClickType.QUICK_CRAFT, pl());
         for (int s : slots) mc.gameMode.handleInventoryMouseClick(m.containerId, s, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, pl());
         mc.gameMode.handleInventoryMouseClick(m.containerId, -999, AbstractContainerMenu.getQuickcraftMask(2, 0), ClickType.QUICK_CRAFT, pl());
+        newTick();
+        return true;
+    }
+    /** The small button beside the grid of a crafting terminal. */
+    @Override public boolean clearGrid() {
+        Toms q = shop();
+        if (q == null || !q.crafting()) return false;
+        mc.gameMode.handleInventoryButtonClick(pl().containerMenu.containerId, 0);
         newTick();
         return true;
     }

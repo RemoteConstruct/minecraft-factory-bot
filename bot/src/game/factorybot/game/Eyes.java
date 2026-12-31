@@ -214,7 +214,7 @@ final class Eyes implements WorldEye {
         // the Visual Workbench mod puts a block of its own in the place of every crafting table
         boolean visual = ns.equals("visualworkbench");
         if ((b instanceof CraftingTableBlock || visual) && id.endsWith("crafting_table")) f |= Cells.WORKBENCH;
-        if (id.equals("furnace") && ns.equals("minecraft")) f |= Cells.FURNACE;
+        if (id.equals("furnace") && ns.equals("minecraft") || ns.equals("quark") && (id.equals("deepslate_furnace") || id.equals("blackstone_furnace"))) f |= Cells.FURNACE;
         if (s.canBeReplaced()) f |= Cells.REPLACEABLE;
         if (s.getLightEmission() > 0) f |= Cells.LIGHT;
         if (be || b instanceof DoorBlock || b instanceof TrapDoorBlock || b instanceof FenceGateBlock || b instanceof ButtonBlock || b instanceof LeverBlock || b instanceof BedBlock

@@ -71,6 +71,32 @@ public final class Pack {
         return squares.getOrDefault(item, 999);
     }
     private Map<String, Integer> squares;
+    private boolean fitted;
+    /** Eight of one certain stone make a furnace of their own: such a stone is no good for the plain one. The game's own book knows recipes that the file lacks. */
+    void fit(Collection<Recipes.Grid> book) {
+        if (fitted || book.isEmpty()) return;
+        fitted = true;
+        Map<String, String> own = new HashMap<>();
+        List<Recipes.Grid> all = new ArrayList<>(book); for (Resolver.Way y : ways) if (y.kind == Resolver.Kind.CRAFT && y.grid != null) all.add(y.grid);
+        for (Recipes.Grid g : all) { List<String> u = Recipes.uniform(g); if (u != null && u.size() == 1) own.putIfAbsent(Recipes.mask(g) + u.get(0), g.out()); }
+        for (Resolver.Way y : ways) {
+            if (y.kind != Resolver.Kind.CRAFT || y.grid == null) continue;
+            List<String> u = Recipes.uniform(y.grid); if (u == null || u.size() < 2) continue;
+            String m = Recipes.mask(y.grid); Set<String> not = new HashSet<>(); for (String i : u) if (!own.getOrDefault(m + i, y.out).equals(y.out)) not.add(i);
+            without(y, not);
+        }
+    }
+    /** It came out as something else, made of this: from now on it is made of another one. True when there is another. */
+    synchronized boolean unfit(String recipe, String out, Collection<String> of) {
+        boolean any = false; for (Resolver.Way y : ways) if (y.kind == Resolver.Kind.CRAFT && y.grid != null && y.out.equals(out) && y.grid.recipe().equals(recipe)) any |= without(y, of);
+        return any;
+    }
+    private static boolean without(Resolver.Way y, Collection<String> not) {
+        boolean less = false; List<List<String>> s = new ArrayList<>();
+        for (List<String> o : y.grid.slots()) { List<String> k = o.size() < 2 ? o : o.stream().filter(i -> !not.contains(i)).toList(); if (k.isEmpty()) k = o; less |= k.size() < o.size(); s.add(k); }
+        if (less) { y.grid = new Recipes.Grid(y.grid.recipe(), y.grid.w(), y.grid.h(), s, y.grid.out(), y.grid.count()); y.in = Resolver.group(s); }
+        return less;
+    }
     /** Quark turns eight equal planks into its own coloured chest, and any of those into the plain one. That last recipe is in a nested data pack the file misses. */
     private void quark() {
         List<String> l = new ArrayList<>();

@@ -11,6 +11,8 @@ public final class Chests {
         public int slots, free;
         /** Stands beside a schematicannon: what is in it is for the building, nobody helps himself there unless he is told to. */
         public boolean supply;
+        /** He said: never this one. */
+        public boolean off;
         /** How often I stood there and never got it open, and when that was last (game time): each time I leave it alone for longer. */
         int missed; long missAt;
         boolean shut(long now, boolean home) { return missed > 0 && now - missAt < (home ? 4000 : 4000L * (long) Math.pow(6, Math.min(missed, 4) - 1)); }
@@ -19,6 +21,18 @@ public final class Chests {
         final Map<String, Integer> worn = new TreeMap<>();
     }
     public final Map<String, Rec> all = new LinkedHashMap<>();
+    /** Only his own store counts, not every chest I ever looked into. How far one is from where I stand comes from {@link #way}. */
+    public java.util.function.BooleanSupplier mineOnly = () -> false;
+    private static final int STORE = 48;
+    /** Not one to take from: he said so, or he keeps his things behind a terminal and this one stands somewhere else. */
+    boolean outside(Rec r) {
+        if (r.off) return true;
+        if (r.pos == PACK || r.supply || terminal(r) || !mineOnly.getAsBoolean()) return false;
+        boolean any = false, loot = r.block != null && r.block.startsWith("lootr:");
+        for (Rec t : all.values()) if (terminal(t) && !t.off && t.dim.equals(r.dim) && !closed.test(t)) { any = true; if (!loot && P.dist(t.pos, P.x(r.pos), P.y(r.pos), P.z(r.pos)) <= STORE) return false; }
+        // where I stand he can see what I open; a chest of loot is no store even there
+        return any && (loot || way.applyAsDouble(r) > STORE);
+    }
     public boolean dirty;
     /** Chests that belong to a machine: nothing is stored there. */
     public java.util.function.Predicate<Rec> machine = r -> false;
@@ -78,7 +92,7 @@ public final class Chests {
             ItemView v = m.slots.get(i);
             if (v.empty()) r.free++; else { r.items.merge(v.id, v.count, Integer::sum); if (v.maxDamage > 0 && !v.enchanted && v.left() < v.maxDamage * 0.3) r.worn.merge(v.id, 1, Integer::sum); }
         }
-        Rec o = all.put(key(dim, pos), r); if (o != null) r.supply = o.supply;
+        Rec o = all.put(key(dim, pos), r); if (o != null) { r.supply = o.supply; r.off = o.off; }
         dirty = true;
         return r;
     }
@@ -105,10 +119,10 @@ public final class Chests {
         }
         return false;
     }
-    public int total(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && r.items.containsKey(id) && !closed.test(r) && !buried.test(r) && !cheap(id, r) && !twice(r)) n += r.items.getOrDefault(id, 0); return n; }
+    public int total(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && r.items.containsKey(id) && !outside(r) && !closed.test(r) && !buried.test(r) && !cheap(id, r) && !twice(r)) n += r.items.getOrDefault(id, 0); return n; }
     public Map<String, Integer> totals(String dim) {
         Map<String, Integer> m = new TreeMap<>();
-        for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r) && !twice(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
+        for (Rec r : all.values()) if (r.dim.equals(dim) && !outside(r) && !closed.test(r) && !buried.test(r) && !twice(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
         return m;
     }
     int worn(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && athome.test(r) && !closed.test(r)) n = Math.max(n, r.worn.getOrDefault(id, 0)); return n; }
@@ -117,7 +131,7 @@ public final class Chests {
         Rec b = null;
         double bd = 1e9;
         for (Rec r : all.values()) {
-            if (!r.dim.equals(dim) || !r.items.containsKey(id) || skip.contains(r.pos) || closed.test(r) || buried.test(r) || cheap(id, r)) continue;
+            if (!r.dim.equals(dim) || !r.items.containsKey(id) || skip.contains(r.pos) || outside(r) || closed.test(r) || buried.test(r) || cheap(id, r)) continue;
             double d = r.pos == PACK ? -1 : P.dist(r.pos, x, y + (P.y(r.pos) - y) * -1.2, z);
             if (d < bd) { bd = d; b = r; }
         }
@@ -128,7 +142,7 @@ public final class Chests {
         Rec b = null;
         double bs = 1e9;
         for (Rec c : all.values()) {
-            if (!c.dim.equals(dim) || c.free == 0 || c.block != null && c.block.startsWith("lootr:") || skip.contains(c.pos) || machine.test(c) || closed.test(c)) continue;
+            if (!c.dim.equals(dim) || c.free == 0 || c.block != null && c.block.startsWith("lootr:") || skip.contains(c.pos) || machine.test(c) || outside(c) || closed.test(c)) continue;
             double d = P.dist(c.pos, x, y + (P.y(c.pos) - y) * -1.2, z);
             if (d > r) continue;
             long same = ids.stream().filter(c.items::containsKey).count();
@@ -159,6 +173,7 @@ public final class Chests {
             c.addProperty("x", P.x(r.pos)); c.addProperty("y", P.y(r.pos)); c.addProperty("z", P.z(r.pos));
             c.addProperty("block", r.block); c.addProperty("title", r.title);
             if (r.supply) c.addProperty("supply", true);
+            if (r.off) c.addProperty("off", true);
             if (r.missed > 0) { c.addProperty("missed", r.missed); c.addProperty("miss_at", r.missAt); }
             c.addProperty("slots", r.slots); c.addProperty("free", r.free); c.addProperty("seen", r.when);
             JsonObject it = new JsonObject();
@@ -178,7 +193,7 @@ public final class Chests {
             r.dim = c.get("dimension").getAsString();
             r.block = c.get("block").getAsString(); r.title = c.get("title").getAsString();
             r.slots = c.get("slots").getAsInt(); r.free = c.get("free").getAsInt(); r.when = c.get("seen").getAsString();
-            r.supply = c.has("supply");
+            r.supply = c.has("supply"); r.off = c.has("off");
             if (c.has("missed")) { r.missed = c.get("missed").getAsInt(); r.missAt = c.get("miss_at").getAsLong(); }
             c.getAsJsonObject("items").entrySet().forEach(x -> r.items.put(x.getKey(), x.getValue().getAsInt()));
             all.put(key(r.dim, r.pos), r);

@@ -157,6 +157,7 @@ public final class Resolver {
     private List<Way> ways(Map<String, Integer> own) {
         List<Way> l = new ArrayList<>();
         if (db.pack != null) {
+            if (db.book != null) db.pack.fit(db.book.all());
             for (Way y : db.pack.ways) {
                 if (w.banned.contains(y.key()) && !(dream && y.kind == Kind.STATION)) continue;
                 if (!Pack.here(y.dim, w.dimension)) continue;

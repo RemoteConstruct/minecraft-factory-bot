@@ -88,6 +88,7 @@ public final class Work {
         private String childNote = "", lastSay = "";
         private final Map<String, Integer> bad = new HashMap<>();
         private final Set<String> banned = new HashSet<>();
+        private int wrong;
         /** @param deliver end with the things in the bag, not just in a chest */
         public Get(Brain b, Map<String, Integer> want, boolean deliver) { super(b, "get"); this.want = new TreeMap<>(want); this.deliver = deliver; note = text(want); }
         private int smeltFails;
@@ -155,6 +156,10 @@ public final class Work {
                     }
                     // the machine turns and nothing comes of it: no use in trying that again for the next loaf
                     if (childNote.contains("nothing more came out") && (n >= 2 || b.badWays.containsKey(k))) { banned.add(k); b.badWays.put(k, b.tick + 72000); } else if (childNote.contains("nothing more came out")) b.badWays.put(k, 0L);
+                    // made with the wrong one of several stones: the plan picks another by itself now, the recipe is all right
+                    if (childNote.startsWith("that made ")) { bad.remove(k); if (wrong++ < 5) { now = null; plan = null; return R.RUN; } }
+                    // the knife cut nothing: this recipe is not known here, and the next one who wants it need not find out again
+                    if (childNote.contains("gave nothing")) { banned.add(k); b.badWays.put(k, b.tick + 72000); }
                     if (n >= 2 && !now.way.out.equals("minecraft:cobblestone")) banned.add(k); // try to do it some other way from now on
                     if (++fails > 12) return fail("gave up on " + text(want) + ": " + childNote);
                 }
@@ -238,7 +243,9 @@ public final class Work {
             int room = b.bag.free() - 5, steps = 0;
             for (Resolver.Act a : p.acts) {
                 if (a.raw() || a.pick.isEmpty()) break;
-                for (var e : need(a, a.runs).entrySet()) {
+                // what is laid out in the terminal itself need not be carried round
+                Map<String, Integer> q = need(a, a.runs); if (a.way.kind == Resolver.Kind.CRAFT && a.way.grid != null) q = Terminal.rest(b, q, a.way.grid.small());
+                for (var e : q.entrySet()) {
                     int n = e.getValue();
                     for (Map<String, Integer> from : List.of(bag, made)) { int k = Math.min(n, from.getOrDefault(e.getKey(), 0)); if (k > 0) { from.merge(e.getKey(), -k, Integer::sum); n -= k; } }
                     if (n > 0) l.merge(e.getKey(), n, Integer::sum);
@@ -382,7 +389,7 @@ public final class Work {
                     int k = a.runs;
                     for (int i = 0; i < a.pick.size(); i++) k = Math.min(k, Math.max(1, (int) (256 / y.in.get(i).n())));
                     k = Math.max(1, Math.min(k, (int) (512 / y.makes)));
-                    if (bring(b, need(a, k), why)) return;
+                    if (bring(b, Terminal.rest(b, need(a, k), y.grid.small()), why)) return;
                     Recipes.Make m = new Recipes.Make();
                     m.item = y.out; m.station = "CRAFT"; m.recipe = y.recipe; m.runs = k; m.makes = y.makes; m.grid = y.grid;
                     List<String> pick = new ArrayList<>();

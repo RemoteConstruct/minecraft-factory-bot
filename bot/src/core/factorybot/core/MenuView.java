@@ -18,5 +18,7 @@ public final class MenuView {
     public boolean terminal, loading;
     /** The backpack I carry, not something that stands somewhere. */
     public boolean pack;
+    /** Where the result of the crafting grid of a terminal is, the nine squares come right after it; -1 without one. */
+    public int grid = -1;
     public ItemView carried = ItemView.EMPTY;
 }

@@ -45,6 +45,8 @@ final class Toms {
             int free = te != null ? (Integer) call(te, "getFreeCount") : type.getField("freeCount").getInt(menu);
             for (int k = free < 0 ? FREE : Math.min(free, FREE); k > 0; k--) { l.add(ItemView.EMPTY); r.add(null); }
         } catch (ReflectiveOperationException | RuntimeException e) { FactoryBot.LOG.warn("[bot] the storage terminal cannot be read: {}", e.toString()); }
+        // the crafting one: result, nine squares row by row, then my bag
+        if (crafting() && v.own == 10) v.grid = l.size();
         rows = r; v.slots.addAll(0, l); v.own = l.size(); v.terminal = true; v.kind = "chest";
         for (int i = 0; i < 36; i++) if (v.mine[i] >= 0) v.mine[i] += l.size();
         for (int i = l.size(); i < v.slots.size(); i++) if (!v.slots.get(i).empty()) v.slots.get(i).slot = i;
@@ -52,6 +54,8 @@ final class Toms {
         carried = v.carried.count;
     }
     int size() { return rows.size(); }
+    /** The one with nine squares. They keep what lies in them when the screen is closed, and are filled up from the store after each piece taken out. */
+    boolean crafting() { for (Class<?> c = menu.getClass(); c != null; c = c.getSuperclass()) if (c.getName().endsWith(".CraftingTerminalMenu")) return true; return false; }
     /** A click on one of the stacks or a free slot. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     void click(int slot, int button, Avatar.Click how) {

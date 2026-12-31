@@ -8,7 +8,7 @@ final class Sim implements WorldEye, Avatar {
     final Cells cells = new Cells();
     final Map<String, Integer> ids = new HashMap<>();
     final Map<Long, Integer> blocks = new HashMap<>();
-    int BARREL;
+    int BARREL, CTERM;
     int groundTop = 63; // stone up to here unless told otherwise
     int AIR, STONE, DIRT, GRASS, LOG, LEAVES, IRON, COAL, WATER, LAVA, CHEST, TABLE, FURNACE, SLAB, DOOR, DOOR_OPEN, GLASS, STRIPPED, CASING, ANDESITE, SCTABLE, CANNON, LADDER, SAPLING, PLANKS, COBBLE, TORCH, BED, WHEAT, FARMLAND, OBSIDIAN;
     boolean flat = true;
@@ -70,6 +70,7 @@ final class Sim implements WorldEye, Avatar {
         LAVA = reg("minecraft:lava", Cells.LAVA | Cells.LIGHT | Cells.REPLACEABLE, 0, 100, "", false);
         CHEST = reg("minecraft:chest[facing=north,type=single]", Cells.PARTIAL | Cells.CONTAINER | Cells.INTERACT, 0.875, 2.5, "axe", false);
         BARREL = reg("minecraft:barrel", F | Cells.CONTAINER | Cells.INTERACT, 1, 2.5, "axe", false);
+        CTERM = reg("toms_storage:crafting_terminal[facing=north]", Cells.PARTIAL | Cells.CONTAINER | Cells.INTERACT, 1, 2, "", false);
         TABLE = reg("minecraft:crafting_table", F | Cells.WORKBENCH | Cells.INTERACT, 1, 2.5, "axe", false);
         FURNACE = reg("minecraft:furnace", F | Cells.FURNACE | Cells.INTERACT, 1, 3.5, "pickaxe", true);
         SLAB = reg("minecraft:stone_slab[type=bottom]", Cells.PARTIAL, 0.5, 2, "pickaxe", true);
@@ -303,6 +304,72 @@ final class Sim implements WorldEye, Avatar {
     // --- menus. Player slots come after the container's own slots: bag 9..35 then hotbar, as in the game.
     /** Chests here list their things like a storage terminal: no gaps, two free rows, and one row less as soon as a stack is out. */
     boolean rows;
+    /**
+     * Tom's crafting terminal as its classes do it: a list without gaps and `room` free rows, then the result, the nine squares and my bag. What touches the
+     * store happens on the server and shows `termLag` ticks later; the squares keep what is in them when the screen closes and are filled up out of the store.
+     */
+    final Map<Long, ItemView[]> squares = new HashMap<>(); long term = Long.MIN_VALUE; int termLag = 3, termRoom = 54, termOpens, spilt; boolean termDeaf, termPlain;
+    final ArrayDeque<Object[]> post = new ArrayDeque<>(); private boolean stale; private int netTick = -1, netMade;
+    void later(Runnable r) { post.add(new Object[] {game + termLag, r}); }
+    void postman() { while (!post.isEmpty() && (Long) post.peek()[0] <= game) ((Runnable) post.poll()[1]).run(); }
+    private int listed() { int n = 0; for (ItemView i : open) if (!i.empty()) n++; return n; }
+    private void close(ItemView[] a) { int n = 0; for (int i = 0; i < a.length; i++) if (!a[i].empty()) { ItemView v = a[i]; a[i] = ItemView.EMPTY; a[n] = copy(v, n); n++; } }
+    /** Into the store; what does not fit is given back. */
+    static ItemView push(ItemView[] a, ItemView v, int cap) {
+        for (int i = 0; i < a.length && !v.empty(); i++) if (!a[i].empty() && a[i].id.equals(v.id) && a[i].count < a[i].max && v.max > 1) { int n = Math.min(v.count, a[i].max - a[i].count); a[i] = copy(with(a[i], a[i].count + n), i); v = with(v, v.count - n); }
+        int used = 0; for (ItemView i : a) if (!i.empty()) used++;
+        for (int i = 0; i < a.length && !v.empty() && used < cap; i++) if (a[i].empty()) { a[i] = copy(with(v, v.count), i); v = ItemView.EMPTY; }
+        return v;
+    }
+    private void made() { // craft(): one of each off the squares, an empty one filled from the store
+        for (int i = 0; i < 9; i++) if (!grid[i].empty()) { String id = grid[i].id; grid[i] = with(grid[i], grid[i].count - 1); if (grid[i].empty()) for (int k = open.length - 1; k >= 0; k--) if (open[k].id.equals(id) && !open[k].empty()) { grid[i] = copy(with(open[k], 1), i + 1); open[k] = with(open[k], open[k].count - 1); break; } }
+        close(open);
+    }
+    int termCap = 200;
+    private MenuView terminal() {
+        MenuView m = new MenuView(); int n = listed(), free = Math.max(0, Math.min(termRoom, termCap - n));
+        m.kind = "chest"; m.title = menu.title; m.carried = carried; m.terminal = true; m.own = n + free; if (!termPlain) m.grid = m.own;
+        for (int i = 0; i < n; i++) m.slots.add(copy(open[i], i)); for (int i = 0; i < free; i++) m.slots.add(ItemView.EMPTY);
+        m.slots.add(stale ? ItemView.EMPTY : copy(result(), m.own)); for (int i = 0; i < 9; i++) m.slots.add(copy(grid[i], m.own + 1 + i));
+        for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + 10 + s; m.slots.add(copy(inv[inS], m.own + 10 + s)); }
+        menu.own = m.own; return m;
+    }
+    private void termClick(int slot, int button, Click type) {
+        ItemView[] a = open, g = grid; int own = menu.own; MenuView at = menu; long here = term;
+        if (termDeaf) return;
+        if (slot < 0) { itemsLost += carried.count; carried = ItemView.EMPTY; return; }
+        if (slot < own) { String id = slot < listed() ? a[slot].id : ""; int cnt = slot < listed() ? a[slot].count : 0; boolean had = !carried.empty();
+            later(() -> { if (menu != at) return;
+                if (type == Click.QUICK) { if (had || id.isEmpty()) return; for (int i = 0; i < a.length; i++) if (a[i].id.equals(id) && a[i].count == cnt) { if (add(with(a[i], a[i].count))) a[i] = ItemView.EMPTY; break; } }
+                else if (!carried.empty()) carried = push(a, carried, termCap); // whatever was under the mouse
+                else if (!had) for (int i = 0; i < a.length; i++) if (a[i].id.equals(id) && !a[i].empty()) { int take = Math.min(cnt, a[i].count); carried = with(a[i], take); a[i] = with(a[i], a[i].count - take); break; }
+                close(a); });
+            return; }
+        int s = slot - own;
+        if (s == 0) {
+            if (stale || result().empty()) return;
+            if (type == Click.QUICK) { later(() -> { if (menu != at) return; int n = 0; ItemView f = result(); while (true) { ItemView r = result(); if (r.empty() || !r.id.equals(f.id) || n + r.count > r.max) break; int place = 0; for (int i = 0; i < 36; i++) place += inv[i].empty() ? r.max : inv[i].id.equals(r.id) && r.max > 1 ? r.max - inv[i].count : 0; if (place < r.count) { spilt += r.count - place; if (place == 0) break; } n += r.count; tuck(r); made(); } }); return; }
+            ItemView r = result(); if (!carried.empty() && (!carried.id.equals(r.id) || carried.count + r.count > r.max)) return;
+            carried = with(r, r.count + (carried.empty() ? 0 : carried.count)); stale = true; later(() -> { stale = false; if (menu == at) made(); else { ItemView[] o = open, q = grid; open = a; grid = g; made(); open = o; grid = q; } }); return;
+        }
+        ItemView v = s < 10 ? g[s - 1] : inv[bagAt(s)];
+        if (type == Click.QUICK) { later(() -> { ItemView w = s < 10 ? g[s - 1] : inv[bagAt(s)]; if (w.empty()) return; w = push(a, w, termCap); if (s < 10) g[s - 1] = copy(w, s); else inv[bagAt(s)] = copy(w, bagAt(s)); close(a); }); return; }
+        ItemView c = carried, set = v;
+        if (button == 1) { if (c.empty()) return; if (v.empty()) { set = with(c, 1); carried = with(c, c.count - 1); } else if (v.id.equals(c.id) && v.count < v.max) { set = with(v, v.count + 1); carried = with(c, c.count - 1); } else if (!v.id.equals(c.id)) { set = with(c, c.count); carried = with(v, v.count); swapped++; } }
+        else if (c.empty()) { carried = with(v, v.count); set = ItemView.EMPTY; }
+        else if (v.empty()) { set = with(c, c.count); carried = ItemView.EMPTY; }
+        else if (v.id.equals(c.id) && v.max > 1) { int n = Math.min(c.count, v.max - v.count); set = with(v, v.count + n); carried = with(c, c.count - n); }
+        else { set = with(c, c.count); carried = with(v, v.count); swapped++; }
+        if (s < 10) g[s - 1] = copy(set, s); else inv[bagAt(s)] = copy(set, bagAt(s));
+    }
+    int swapped;
+    private static int bagAt(int s) { return s < 37 ? s - 1 : s - 37; }
+    private void tuck(ItemView r) { int n = r.count; for (int i = 0; i < 36 && n > 0; i++) if (!inv[i].empty() && inv[i].id.equals(r.id) && r.max > 1) { int k = Math.min(n, r.max - inv[i].count); inv[i] = with(inv[i], inv[i].count + k); n -= k; } for (int i = 35; i >= 0 && n > 0; i--) if (inv[i].empty()) { inv[i] = copy(with(r, n), i); n = 0; } }
+    @Override public boolean clearGrid() {
+        if (term == Long.MIN_VALUE || menu == null || termPlain) return false; if (termDeaf) return true;
+        ItemView[] a = open, g = grid; later(() -> { for (int i = 0; i < 9; i++) { ItemView w = push(a, g[i], termCap); g[i] = ItemView.EMPTY; if (!w.empty()) { if (!add(w)) spilt += w.count; } } close(a); });
+        return true;
+    }
     private void rows() {
         if (!rows || menu == null || !menu.kind.equals("chest") || open == null) return;
         int n = 0; for (int i = 0; i < open.length; i++) if (!open[i].empty()) { ItemView v = open[i]; open[i] = ItemView.EMPTY; open[n] = copy(v, n); n++; }
@@ -310,6 +377,7 @@ final class Sim implements WorldEye, Avatar {
     }
     public MenuView menu() {
         if (menu == null) return null;
+        if (term != Long.MIN_VALUE) return terminal();
         rows(); MenuView m = new MenuView();
         m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest");
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
@@ -322,11 +390,15 @@ final class Sim implements WorldEye, Avatar {
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
     public void closeMenu() {
         if (menu == null) return;
+        if (term != Long.MIN_VALUE) { while (!post.isEmpty()) ((Runnable) post.poll()[1]).run(); grid = null; term = Long.MIN_VALUE; }
         if (grid != null) for (ItemView g : grid) if (!g.empty() && !add(g)) itemsLost += g.count;
         if (!carried.empty() && !add(carried)) itemsLost += carried.count;
         carried = ItemView.EMPTY; menu = null; grid = null; open = null;
     }
+    /** A recipe the bot's file does not know: eight blackstone make a furnace of their own. */
+    boolean odd;
     ItemView result() {
+        if (odd && grid != null && grid.length == 9) { int n = 0; for (int i = 0; i < 9; i++) if (i != 4 && grid[i].id.equals("minecraft:blackstone") && !grid[i].empty()) n++; if (n == 8 && grid[4].empty()) return item("quark:blackstone_furnace", 1); }
         int side = grid.length == 4 ? 2 : 3;
         { ItemView a = null, c = null; int n = 0; for (ItemView g : grid) if (!g.empty()) { n++; if (a == null) a = g; else c = g; } if (n == 2 && a.maxDamage > 0 && a.id.equals(c.id)) { ItemView r = item(a.id, 1); r.damage = Math.max(0, r.maxDamage - (a.left() + c.left() + r.maxDamage / 20)); return r; } }
         for (Recipes.Grid g : recipes) {
@@ -353,6 +425,7 @@ final class Sim implements WorldEye, Avatar {
     }
     @Override public boolean spread(List<Integer> slots) {
         if (menu == null || grid == null || carried.empty() || carried.count < slots.size()) return false;
+        if (term != Long.MIN_VALUE) { int o = menu.own; slots = slots.stream().map(q -> q - o).toList(); }
         int each = carried.count / slots.size(), left = carried.count;
         for (int s : slots) { ItemView g = grid[s - 1]; if (!g.empty() && !g.id.equals(carried.id)) continue; int n = Math.min(each, carried.max - g.count); grid[s - 1] = copy(with(carried, g.count + n), s); left -= n; }
         carried = with(carried, left); benchResult();
@@ -360,6 +433,7 @@ final class Sim implements WorldEye, Avatar {
     }
     public void click(int slot, int button, Click type) {
         if (menu != null && menu.kind.equals("chipped")) { chipSlot = slot >= 0 ? sinv(slot) : -1; return; }
+        if (menu != null && term != Long.MIN_VALUE) { termClick(slot, button, type); return; }
         benchResult();
         if (menu != null && type == Click.QUICK && (menu.kind.equals("stonecutter") && slot == 1 || menu.kind.equals("smithing") && slot == 3)) {
             while (!open[slot].empty() && add(with(open[slot], open[slot].count))) { for (int i = 0; i < slot; i++) open[i] = with(open[i], open[i].count - 1); benchResult(); }
@@ -418,6 +492,7 @@ final class Sim implements WorldEye, Avatar {
     int composter(int lv) { return ids.computeIfAbsent("minecraft:composter[level=" + lv + "]", k -> cells.register(new Cells.Info(k, Cells.PARTIAL | Cells.INTERACT, 1, 0.6f, "axe", false))); }
     boolean finish(int max) { for (int i = 0; i < max && !dead; i++) { step(); if (brain.run == Brain.Run.STOPPED || !brain.hasWork()) return true; } return false; }
     void step() {
+        postman();
         if (get(P.floor(x), P.floor(y + 0.1), P.floor(z)) == PORTAL) { if (inPortal >= 0 && ++inPortal > 80) { cross(dim.equals("minecraft:overworld") ? "minecraft:the_nether" : "minecraft:overworld"); inPortal = -1; } } else inPortal = 0;
         long t0 = System.nanoTime(), pool0 = poolNanos;
         brain.perceive(90, 70, 160);
@@ -588,6 +663,7 @@ final class Sim implements WorldEye, Avatar {
                 if (cell == DOOR || cell == DOOR_OPEN) { int n = cell == DOOR ? DOOR_OPEN : DOOR; for (int d = -1; d <= 1; d++) if (get(c.x(), c.y() + d, c.z()) == cell) set(c.x(), c.y() + d, c.z(), n); }
                 else if (cell == CHEST && cells.info(get(c.x(), c.y() + 1, c.z())).is(Cells.OPAQUE)) { /* a stone on the lid: it does not open */ }
                 else if ((cell == CHEST || cell == BARREL || cells.info(cell).id.startsWith("lootr:"))) { long bp = P.pack(c.x(), c.y(), c.z()); opens.merge(bp, 1, Integer::sum); if (boxes.containsKey(bp) && boxes.get(bp).length != 27) boxes.remove(bp); open = boxes.computeIfAbsent(P.pack(c.x(), c.y(), c.z()), k -> { ItemView[] a = new ItemView[27]; Arrays.fill(a, ItemView.EMPTY); return a; }); openMenu("chest", 27); }
+                else if (cell == CTERM) { long bp = P.pack(c.x(), c.y(), c.z()); opens.merge(bp, 1, Integer::sum); termOpens++; openMenu("chest", 0); term = bp; stale = false; open = boxes.computeIfAbsent(bp, k -> new ItemView[400]); for (int i = 0; i < open.length; i++) if (open[i] == null) open[i] = ItemView.EMPTY; close(open); grid = squares.computeIfAbsent(bp, k -> { ItemView[] a = new ItemView[9]; Arrays.fill(a, ItemView.EMPTY); return a; }); }
                 else if (cell == SCTABLE) { open = fake.slots(P.pack(c.x(), c.y(), c.z())); openMenu("table", 2); }
                 else if (cell == CANNON) { open = fake.slots(P.pack(c.x(), c.y(), c.z())); openMenu("cannon", 5); }
                 else if (cells.info(cell).id.equals("minecraft:stonecutter")) { open = new ItemView[] {ItemView.EMPTY, ItemView.EMPTY}; chosen = ""; openMenu("stonecutter", 2); }
