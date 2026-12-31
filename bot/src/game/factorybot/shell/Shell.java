@@ -26,17 +26,18 @@ public final class Shell {
     private static final Logger LOG = LogUtils.getLogger();
     public final KeyMapping killKey = new KeyMapping("Stop the bot", GLFW.GLFW_KEY_K, "Factory Bot");
     public final KeyMapping resumeKey = new KeyMapping("Resume the bot", GLFW.GLFW_KEY_J, "Factory Bot");
+    public final KeyMapping menuKey = new KeyMapping("Open the bot menu", GLFW.GLFW_KEY_RIGHT_SHIFT, "Factory Bot");
     private Live live;
     private Path wanted;
 
     public Shell(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(killKey); e.register(resumeKey); });
+        modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(killKey); e.register(resumeKey); e.register(menuKey); });
         IEventBus bus = NeoForge.EVENT_BUS;
         live = new factorybot.game.FactoryBot(this);
         bus.addListener(EventPriority.HIGHEST, (ClientTickEvent.Pre e) -> { if (wanted != null) { Path f = wanted; wanted = null; swap(f); } });
         bus.addListener((GameShuttingDownEvent e) -> { if (live != null) live.close(); live = null; });
         bus.addListener((RegisterClientCommandsEvent e) -> e.getDispatcher().register(Commands.literal("bot")
-                .executes(c -> { if (live != null) live.command("status"); return 1; })
+                .executes(c -> { if (live != null) live.command("menu"); return 1; })
                 .then(Commands.argument("order", StringArgumentType.greedyString())
                         .suggests((c, b) -> live == null ? b.buildFuture() : live.suggest(b))
                         .executes(c -> { if (live != null) live.command(StringArgumentType.getString(c, "order")); return 1; }))));

@@ -71,7 +71,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private <T extends net.neoforged.bus.api.Event> void on(EventPriority p, Class<T> k, java.util.function.Consumer<T> c) { hooks.add(c); NeoForge.EVENT_BUS.addListener(p, false, k, c); }
     private boolean closed;
     @Override public void command(String line) { guard("command", () -> chat(line)); }
-    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("help", "copy", "rebuild", "record start", "record stop", "speed", "panel", "bright", "phantoms", "path", "debug", "reload", "answer", "ask", "link")); }
+    @Override public CompletableFuture<Suggestions> suggest(SuggestionsBuilder b) { return suggest(b, List.of("menu", "help", "copy", "update", "rebuild", "record start", "record stop", "speed", "panel", "bright", "phantoms", "path", "debug", "reload", "answer", "ask", "link")); }
     @Override public void close() {
         if (closed) return;
         closed = true;
@@ -83,6 +83,7 @@ public final class FactoryBot implements factorybot.shell.Live {
 
     public FactoryBot(factorybot.shell.Shell shell) {
         this.shell = shell; killKey = shell.killKey; resumeKey = shell.resumeKey;
+        try { menuKey = shell.menuKey; } catch (NoSuchFieldError e) { menuKey = null; } // a shell from before the menu
         control.swap = () -> { Path j = Path.of(cfg.linkDir).toAbsolutePath().getParent().resolve("bot-mod").resolve("factorybot-0.4.58.jar"); shell.replace(j); return "taking the build from bot-mod"; };
         control.record = this::record;
         on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> guard("tick", this::pre));
@@ -226,6 +227,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         brain.multiplayer = !mc.hasSingleplayerServer(); brain.hardcore = eyes.hardcore();
         String w = worldName(), key = w + "|" + eyes.dimension();
         if (!key.equals(worldKey)) { body.release(); brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
+        if (menuWanted && mc.screen == null) { menuWanted = false; openMenu(); }
         loadBook();
         watchModules();
         carryOn();
@@ -327,6 +329,21 @@ public final class FactoryBot implements factorybot.shell.Live {
         head.sync(body.yaw(), body.pitch());
     }
 
+    // ---------------------------------------------------------------- the menu
+
+    private net.minecraft.client.KeyMapping menuKey; private Menu menu; private boolean menuWanted;
+    private void openMenu() {
+        if (menu == null) menu = new Menu(brain, new Menu.Host() {
+            /** The bot stands still while a window is open: with a job given, it shuts. */
+            public void order(String l) { chat(l); ignoreInputUntil = System.currentTimeMillis() + 600; if (brain.run == Brain.Run.RUNNING && brain.hasWork() && !l.startsWith("answer") && mc.screen instanceof BotScreen) mc.setScreen(null); }
+            public void save() { try { java.nio.file.Files.writeString(cfgFile, cfg.write()); } catch (java.io.IOException e) { LOG.warn("factorybot.cfg", e); menu.say("I could not write the settings file: " + e.getMessage()); } }
+            public void close() { ignoreInputUntil = System.currentTimeMillis() + 600; mc.setScreen(null); }
+            public int color(String id) { var r = net.minecraft.resources.ResourceLocation.tryParse(id); return r == null ? 0x808080 : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(r).defaultMapColor().col; }
+            public String name(String id) { var s = BotScreen.stack(id); return s.isEmpty() ? Names.path(id).replace('_', ' ') : s.getHoverName().getString(); }
+        });
+        mc.setScreen(new BotScreen(menu, k -> menuKey != null && menuKey.matches(k, 0)));
+    }
+
     // ---------------------------------------------------------------- the player's own hands
 
     private void watchMouse() {
@@ -345,6 +362,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     }
     private void keyPressed(int key, int scan) {
         if (brain == null) return;
+        if (menuKey != null && mc.screen == null && blocked == null && menuKey.matches(key, scan)) { menuWanted = true; return; }
         boolean typing = mc.screen != null && !(mc.screen instanceof AbstractContainerScreen<?>);
         if (!typing && killKey.matches(key, scan)) {
             if (brain.run != Brain.Run.STOPPED) { brain.stop("stop key"); letGo(); say("Stopped."); }
@@ -357,6 +375,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     }
     private void playerInput(String what) {
         lastInput = System.currentTimeMillis();
+        if (mc != null && mc.screen instanceof BotScreen) return;
         if (brain == null || brain.run != Brain.Run.RUNNING || lastInput < ignoreInputUntil) return;
         brain.pause("you used the " + what);
         letGo();
@@ -434,7 +453,7 @@ public final class FactoryBot implements factorybot.shell.Live {
 
     // ---------------------------------------------------------------- chat, overlay
 
-    private void say(String s) { if (mc != null && mc.player != null) mc.player.displayClientMessage(Component.literal("[Bot] " + s), false); }
+    private void say(String s) { if (menu != null) menu.say(s); if (mc != null && mc.player != null) mc.player.displayClientMessage(Component.literal("[Bot] " + s), false); }
 
     /** Built directly instead of through the builder, because the builder would sort our ranking away. */
     private CompletableFuture<Suggestions> suggest(SuggestionsBuilder b, List<String> extra) {
@@ -567,6 +586,8 @@ public final class FactoryBot implements factorybot.shell.Live {
         String[] p = line.trim().split("\\s+", 2);
         switch (p[0].toLowerCase(Locale.ROOT)) {
             case "help" -> { say("Jobs: " + String.join(", ", Orders.names()) + ". Also: path, debug, reload, link, answer <choice>. Example: /bot gather logs 16"); return; }
+            case "menu" -> { if (blocked != null) say("Not in a world."); else menuWanted = true; return; }
+            case "update" -> { if (mc.screen instanceof BotScreen) mc.setScreen(null); say("Taking the newest build. This takes a moment."); String s = control.swap.get(); LOG.info("[bot] {}", s); return; }
             case "record" -> { say(record(p.length > 1 ? p[1].trim().toLowerCase(Locale.ROOT) : "")); return; }
             case "copy" -> { say(copy()); return; }
             case "rebuild" -> { say(rebuild(p.length > 1 ? p[1].trim() : "")); return; }

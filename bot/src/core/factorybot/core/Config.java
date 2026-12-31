@@ -22,8 +22,8 @@ public final class Config {
     public boolean serverSleep;
     public String night = "work", oreSearch = "ask";
 
-    private record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
-    private List<Key> keys() {
+    record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
+    List<Key> keys() {
         List<Key> k = new ArrayList<>();
         k.add(new Key("link_dir", "Folder used to talk to Claude (state.json, commands.jsonl and so on).", () -> linkDir, v -> linkDir = v));
         k.add(new Key("link_commands", "Take orders from commands.jsonl in that folder. false = report only.", () -> "" + linkCommands, v -> linkCommands = bool(v)));
