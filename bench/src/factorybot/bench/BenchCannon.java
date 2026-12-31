@@ -16,6 +16,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.schematics.packet.SchematicSyncPacket;
@@ -109,10 +110,10 @@ public final class BenchCannon implements Cannon {
     }
     @Override public Print print() {
         SchematicannonBlockEntity c = open();
-        ItemStack s = c == null ? ItemStack.EMPTY : mc.player.containerMenu.slots.get(0).getItem();
+        ItemStack s = c == null ? ItemStack.EMPTY : me.player().containerMenu.slots.get(0).getItem();
         String f = s.get(AllDataComponents.SCHEMATIC_FILE); BlockPos a = s.get(AllDataComponents.SCHEMATIC_ANCHOR);
         if (f == null) return null;
-        boolean flat = s.getOrDefault(AllDataComponents.SCHEMATIC_MIRROR, net.minecraft.world.level.block.Mirror.NONE) == net.minecraft.world.level.block.Mirror.NONE;
+        boolean flat = s.getOrDefault(AllDataComponents.SCHEMATIC_MIRROR, Mirror.NONE) == Mirror.NONE;
         return new Print(f.endsWith(".nbt") ? f.substring(0, f.length() - 4) : f, a == null ? new int[3] : new int[] {a.getX(), a.getY(), a.getZ()}, s.getOrDefault(AllDataComponents.SCHEMATIC_ROTATION, Rotation.NONE).ordinal(), a != null && flat && Boolean.TRUE.equals(s.get(AllDataComponents.SCHEMATIC_DEPLOYED)));
     }
     @Override public void press(String option, boolean on) { if (open() != null) new ConfigureSchematicannonPacket(ConfigureSchematicannonPacket.Option.valueOf(option), on).handle(me.player()); }

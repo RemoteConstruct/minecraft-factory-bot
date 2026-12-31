@@ -586,7 +586,7 @@ public final class Build extends Task {
     private R finish() {
         // whatever still stands is remembered for next time
         if (b.mem.info(P.x(job.cannon), P.y(job.cannon), P.z(job.cannon)).id.equals(CANNON)) b.oldGear = job.toJson(); else b.oldGear = null;
-        String t = job.file + " is built (" + job.placed + " blocks). Leftovers are in the chest at " + P.str(job.chest);
+        String t = job.file + " is built (" + schem.solid() + " blocks). Leftovers are in the chest at " + P.str(job.chest);
         b.event("build_done", t);
         b.job = null;
         b.save();

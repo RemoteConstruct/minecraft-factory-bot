@@ -205,6 +205,70 @@ public final class Bench {
             }
         } catch (Exception e) { LOG.error("[shop]", e); }
     }
+    /** A real schematic from a real cannon that has nothing but Tom's inventory interface beside it. */
+    private net.minecraft.core.BlockPos gun; private int lastPlaced = -1;
+    private void printTest() {
+        try {
+            int y = 200; String f = System.getProperty("print"); var L = me.level(); int oz = 10;
+            if (ticks == 100) {
+                for (int x = -2; x <= 14; x++) for (int z = -8; z <= 6; z++) put(x, y, z, "minecraft:stone");
+                for (int x = -1; x <= 7; x++) for (int z = -1; z <= 5; z++) L.setChunkForced(x, z, true);
+                me.player().teleportTo(3.5, y + 1, 3.5); me.player().setInvulnerable(true);
+                Map<String, Integer> m = new TreeMap<>(Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))).materials(brain.cannon::cost)); m.put("minecraft:gunpowder", 40);
+                LOG.info("[print] Create says it takes {}", m);
+                int n = 0; List<net.minecraft.world.item.ItemStack> all = new ArrayList<>();
+                for (var e : m.entrySet()) for (int k = e.getValue(); k > 0; k -= 64) all.add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.getKey())), Math.min(64, k)));
+                for (int b = 0; b * 27 < all.size(); b++) { var bp = new net.minecraft.core.BlockPos(b, y + 1, -4); put(b, y + 1, -4, "minecraft:barrel[facing=up]"); var c = (net.minecraft.world.Container) L.getBlockEntity(bp); for (int i = 0; i < 27 && b * 27 + i < all.size(); i++) c.setItem(i, all.get(b * 27 + i)); n++; }
+                LOG.info("[print] {} stacks in {} barrels", all.size(), n);
+                put(0, y + 1, -3, "toms_storage:inventory_connector"); for (int x = 1; x <= 9; x++) put(x, y + 1, -3, "toms_storage:inventory_cable"); put(9, y + 1, -2, "toms_storage:inventory_interface"); put(9, y + 1, -1, "create:schematicannon"); gun = new net.minecraft.core.BlockPos(9, y + 1, -1);
+                for (int x = 1; x <= 9; x++) { var bp = new net.minecraft.core.BlockPos(x, y + 1, -3); L.setBlock(bp, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(L.getBlockState(bp), L, bp), 3); }
+            }
+            if (ticks == 160) {
+                Path up = com.simibubi.create.foundation.utility.CreatePaths.UPLOADED_SCHEMATICS_DIR.resolve("Bench"); Files.createDirectories(up); Files.copy(Path.of("/tmp/parts/" + f + ".nbt"), up.resolve(f + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+                var it = com.simibubi.create.content.schematics.SchematicItem.create(L, f + ".nbt", "Bench");
+                it.set(com.simibubi.create.AllDataComponents.SCHEMATIC_ANCHOR, new net.minecraft.core.BlockPos(0, y, oz)); it.set(com.simibubi.create.AllDataComponents.SCHEMATIC_DEPLOYED, true);
+                var c = (com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity) L.getBlockEntity(gun); c.inventory.setStackInSlot(0, it); c.replaceMode = 2;
+                c.state = com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity.State.RUNNING; c.statusMsg = "running"; if (f.contains("_2_")) for (int x = 0; x < 96; x++) for (int z = 0; z < 64; z++) put(x, y - 1, oz + z, "minecraft:stone"); LOG.info("[print] started");
+            }
+            if (ticks > 160 && ticks % 200 == 0) {
+                var c = (com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity) L.getBlockEntity(gun);
+                if (c.state == com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity.State.PAUSED && c.missingItem == null && !"noGunpowder".equals(c.statusMsg) || ticks == 400 && c.blocksPlaced == 0) c.state = com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity.State.RUNNING;
+                if (ticks % 4000 == 0 || ticks < 1000 || c.statusMsg.equals("finished")) LOG.info("[print] {} ticks: {} {} placed {}/{} fuel {} missing {} next to it {}", ticks, c.state, c.statusMsg, c.blocksPlaced, c.blocksToPlace, c.remainingFuel, c.missingItem, c.attachedInventories.size());
+                if (c.statusMsg.equals("finished") || ticks > 160000) {
+                    Schem s = Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))); int ok = 0; Map<String, Integer> bad = new TreeMap<>();
+                    for (int[] b : s.blocks) { String want = s.palette.get(b[3]); var st = L.getBlockState(new net.minecraft.core.BlockPos(b[0], y + b[1], oz + b[2])); String is = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString(); if (want.startsWith(is)) ok++; else bad.merge(want + " is " + is, 1, Integer::sum); }
+                    LOG.info("[print] RESULT {} right, wrong {}", ok, bad); LOG.info("[shop] OVER"); gun = null;
+                }
+            }
+        } catch (Exception e) { LOG.error("[print]", e); }
+    }
+    /** "/bot build" with everything in the stores behind a terminal: does the whole job run? */
+    private int castleStep;
+    private void castleTest() {
+        try {
+            int y = 200; String f = System.getProperty("castle"); var L = me.level();
+            if (ticks == 100) {
+                for (int x = -40; x <= 100; x++) for (int z = -8; z <= 80; z++) for (int q = -3; q <= 0; q++) put(x, y + q, z, "minecraft:stone");
+                for (int x = -4; x <= 7; x++) for (int z = -2; z <= 6; z++) L.setChunkForced(x, z, true);
+                me.player().teleportTo(-24.5, y + 1, 6.5); me.level().setDayTime(1000); L.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, L.getServer());
+                Files.createDirectories(com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR); Files.copy(Path.of("/tmp/parts/" + f + ".nbt"), com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR.resolve(f + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+                Map<String, Integer> m = new TreeMap<>(Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))).materials(brain.cannon::cost)); m.put("minecraft:gunpowder", 40); m.put("minecraft:chest", 3); m.put("minecraft:iron_ingot", 30);
+                m.put("create:schematicannon", 1); m.put("create:schematic_table", 1); m.put("create:empty_schematic", 1); if (Boolean.getBoolean("short")) m.merge("minecraft:polished_basalt", -500, Integer::sum);
+                List<net.minecraft.world.item.ItemStack> all = new ArrayList<>();
+                for (var e : m.entrySet()) for (int k = e.getValue(); k > 0; k -= 64) all.add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.getKey())), Math.min(64, k)));
+                for (int b = 0; b * 27 < all.size(); b++) { put(-30 + b, y + 2, -4, "minecraft:barrel[facing=up]"); var c = (net.minecraft.world.Container) L.getBlockEntity(new net.minecraft.core.BlockPos(-30 + b, y + 2, -4)); for (int i = 0; i < 27 && b * 27 + i < all.size(); i++) c.setItem(i, all.get(b * 27 + i)); }
+                put(-30, y + 2, -3, "toms_storage:inventory_connector"); put(-30, y + 2, -2, "toms_storage:storage_terminal[facing=north]"); put(-30, y + 1, -3, "minecraft:stone");
+                for (String i : "diamond_pickaxe 1,diamond_sword 1,cooked_beef 32,dirt 20".split(",")) { String[] w = i.split(" "); me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(w[0])), Integer.parseInt(w[1]))); }
+            }
+            if (ticks == 180) { cfg.autoGather = false; LOG.info("[castle] {}", brain.order(Orders.fromChat("scan 48"))); castleStep = 1; }
+            if (ticks > 200 && castleStep == 1 && !brain.hasWork()) { castleStep = 2; LOG.info("[castle] {}", brain.order(Orders.fromChat("build " + f + " 0 " + y + " 10"))); }
+            else if (castleStep == 2 && ticks % 40 == 0 && (!brain.hasWork() || ticks > 160000)) {
+                castleStep = 3; Schem s = Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))); int ok = 0; Map<String, Integer> bad = new TreeMap<>();
+                for (int[] b : s.blocks) { String want = s.palette.get(b[3]); String is = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(L.getBlockState(new net.minecraft.core.BlockPos(b[0], y + b[1], 10 + b[2])).getBlock()).toString(); if (want.startsWith(is)) ok++; else bad.merge(want + " is " + is, 1, Integer::sum); }
+                LOG.info("[castle] RESULT after {} ticks: {} right, wrong {}", ticks, ok, bad); LOG.info("[shop] OVER");
+            }
+        } catch (Exception e) { LOG.error("[castle]", e); }
+    }
     private void tick() {
         if (arena != null) { arenaTick(); return; }
         long t0 = System.nanoTime();
@@ -225,9 +289,11 @@ public final class Bench {
         brain.perceive(102, 70, 128);
         brain.listen(null);
         if (ticks == 60) Stage.before(me, LOG);
-        if (ticks == 100 && !Boolean.getBoolean("shop") && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
+        if (ticks == 100 && System.getProperty("print") == null && System.getProperty("castle") == null && !Boolean.getBoolean("shop") && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
         if (Boolean.getBoolean("own")) ownTest();
         if (Boolean.getBoolean("shop")) shopTest();
+        if (System.getProperty("castle") != null) castleTest();
+        if (System.getProperty("print") != null && (gun != null || ticks <= 100)) printTest();
         if (Boolean.getBoolean("front")) frontTest();
         if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
         copyTest();

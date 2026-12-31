@@ -34,7 +34,10 @@ public final class Chests {
     private static final java.util.regex.Pattern PLAIN = java.util.regex.Pattern.compile(".*(raw_|_nugget|_ingot|cooked_|bread|baked_).*");
     /** Not worth the walk: two fish a hundred blocks away are no fish at all. */
     java.util.function.ToDoubleBiFunction<String, Integer> value = (id, n) -> 99;
+    /** The player wants something built: what lies in his stores is fetched, however far that is. */
+    java.util.function.BooleanSupplier ordered = () -> false;
     boolean notWorth(String id, Rec r) {
+        if (ordered.getAsBoolean()) return false;
         double d = way.applyAsDouble(r);
         if (d < 48) return false;
         int n = r.items.getOrDefault(id, 0);

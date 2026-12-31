@@ -763,6 +763,7 @@ public final class Brain {
         chests.closed = r -> r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.value = worths::value;
+        chests.ordered = () -> !plan.on && (hasTask("build") || hasTask("cannon"));
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
         chests.buried = r -> me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r);
         chests.deep = r -> {
@@ -1133,7 +1134,7 @@ public final class Brain {
     /** The pause screen is up, so an order from the link may take over; and whether one did. */
     public boolean away, woken;
     /** Something the player asked for himself: no game on the way, no ore, no loot, and no mine at night. */
-    boolean errand() { return stocking && hasTask("plan") || hasTask("scan_chests") || hasTask("cannon"); }
+    boolean errand() { return stocking && hasTask("plan") || hasTask("scan_chests") || hasTask("cannon") || !plan.on && hasTask("build"); }
     /** The plan has just begun and I still look what is there already. */
     boolean stocking;
     /** No climbing down into caves before this tick. */

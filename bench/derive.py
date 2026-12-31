@@ -39,7 +39,7 @@ final class Body implements Avatar {
     private Me.Fake pl() { return me.player(); }
 '''+senses+items+tools+harv+menu+open('hands.txt').read()+'}\n')
 c=open(S+'CreateCannon.java').read()
-i=c.index('    /** Schematics delivered next to'); j=c.index('    private static Object field('); st=c[c.index('    @Override public Status status()'):c.index('    @Override public void press(')]
+i=c.index('    /** Schematics delivered next to'); j=c.index('    private static Object field('); st=c[c.index('    @Override public Status status()'):c.index('    @Override public void press(')].replace('mc.player.containerMenu','me.player().containerMenu')
 top='\n'.join(l for l in c.split('\n') if l.startswith('import') and not any(x in l for x in ('.client','Client','gui','Screen','CatnipServices','AABB','Vec3i','reflect')))
 body=c[i:j].replace('if (mc.hasSingleplayerServer()) return null;','if (me != null) return null;')
 open(D+'BenchCannon.java','w').write(('package factorybot.bench;\n\n'+top+'''
