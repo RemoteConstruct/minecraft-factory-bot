@@ -278,6 +278,8 @@ public final class Feeder extends Task {
                 if (b.foreign(P.x(cannon), P.z(cannon))) return fail("that cannon is on land of " + b.whose(P.x(cannon), P.z(cannon)));
                 // moving the schematic takes nothing out of a chest, and what I have read once I remember: only new ones are opened
                 phase = 1;
+                // he may have filled my backpack by hand since I last looked in there
+                if (!fix && b.me.hasPack()) b.push(new Tasks.LookInPack(b).within(20), "what is in my backpack");
                 if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
             }
             case 1 -> { if (looks++ > 200) return fail("I cannot open the cannon: " + err); last = null; phase = 2; look(false); }
@@ -310,6 +312,22 @@ public final class Feeder extends Task {
                     int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
                     if (Math.hypot(c[0] + loaded.sx / 2.0 - b.me.x(), c[2] + loaded.sz / 2.0 - b.me.z()) < 100) { String t = print.file() + " is finished: the cannon itself finds nothing left to put there"; b.event("cannon_done", t); return done(t); }
                 }
+                // the cannon has counted the whole site itself: what I have never seen, or not for long, is taken as laid from the bottom up until the sums agree. No walk through the building for that
+                if (!looked && need != null && print.placed() && last.total() > 0) {
+                    looked = true; int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); List<int[]> gone = new ArrayList<>();
+                    for (int[] q : loaded.blocks) {
+                        if (Schem.air(loaded.palette.get(q[3]))) continue; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns());
+                        if (b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(loaded.palette.get(q[3])))) continue;
+                        long age = b.mem.ageSeconds(w[0], w[1], w[2], b.me.gameTime()); gone.add(new int[] {age >= 0 && age <= 60 ? 1 : 0, w[1], w[0], w[2]});
+                    }
+                    int extra = gone.size() - (last.total() - last.placed());
+                    if (extra > 0) {
+                        gone.sort(Comparator.<int[]>comparingInt(q -> q[0]).thenComparingInt(q -> q[1]));
+                        Set<Long> h = new HashSet<>(); for (int[] q : gone.subList(0, Math.min(extra, gone.size()))) h.add(P.pack(q[2], q[1], q[3]));
+                        b.hidden = h; need = null; return R.RUN;
+                    }
+                    if (!b.hidden.isEmpty()) { b.hidden = Set.of(); need = null; return R.RUN; }
+                }
                 // what he asks for is what is left: first a look at what stands, or all I have not seen yet counts as missing
                 if (check && !looked && need != null && print.placed()) {
                     looked = true; int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int stand = 0, all = 0;
@@ -335,7 +353,7 @@ public final class Feeder extends Task {
                         }
                         if (check) return done(miss.isEmpty() ? t : print.file() + " lies right, " + miss.size() + " things are short");
                         // what can be made of the stores I make, he need not order it piece by piece
-                        if (b.recipes != null) miss.forEach((k, v) -> { if (!k.equals(Build.POWDER)) make.add(Map.entry(k, v)); });
+                        if (b.recipes != null) miss.forEach((k, v) -> { if (!k.equals(Build.POWDER)) make.add(Map.entry(k, Math.min(v, 512))); }); // a start of each: the cannon begins, and the rest is made while it asks for it
                         if (!make.isEmpty()) { b.say.accept("I make what I can of it first"); phase = 13; return R.RUN; }
                     }
                     if (check) return done(bad);
@@ -424,7 +442,7 @@ public final class Feeder extends Task {
                 if (!making.isEmpty()) { if (!ok) cant.add(making.replace('_', ' ') + " (" + err + ")"); making = ""; }
                 var e = make.poll();
                 if (e == null) {
-                    if (!cant.isEmpty()) { String t = "I could not make " + String.join(", ", cant); b.event("cannon_cannot", t); b.say.accept(t); }
+                    if (!cant.isEmpty()) { String t = "I could not make " + String.join(", ", cant); cant.clear(); b.event("cannon_cannot", t); b.say.accept(t); }
                     phase = beside() == Long.MIN_VALUE ? 3 : 4; return R.RUN;
                 }
                 making = Names.path(e.getKey()); ok = true; err = "";
@@ -515,6 +533,7 @@ public final class Feeder extends Task {
         }
         return R.RUN;
     }
+    private final Map<String, Long> madeAt = new HashMap<>();
     private int outs, back, broke, stuckAt = -1; private boolean cured;
     /** It begins from the start: nothing shot yet, and somebody has to press play. */
     private void afresh() { phase = 7; next = b.tick + 24; started = false; buttons = 3; wasPlaced = -1; again = 2; cured = true; }
@@ -551,7 +570,15 @@ public final class Feeder extends Task {
                     if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ", and they lie in the chest beside it, but it does not see them. What helps: take the schematic out, wait a moment, put it back, press play");
                     next = b.tick + 1200; return R.RUN;
                 }
-                if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); return R.RUN; }
+                if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); madeAt.remove(id); return R.RUN; }
+                // none of it lies about, but what it is made of may: a bagful, and of what else has run out a little
+                if (b.recipes != null && !id.equals(Build.POWDER) && b.tick >= madeAt.getOrDefault(id, 0L)) {
+                    Map<String, Integer> l = left(), st = stock(); make.clear(); cant.clear();
+                    make.add(Map.entry(id, Math.max(1, Math.min(l.getOrDefault(id, Math.max(16, s.missingCount())), 64 * Math.max(1, Math.min(27, b.bag.free() - 5))))));
+                    l.entrySet().stream().filter(e -> !e.getKey().equals(id) && !e.getKey().equals(Build.POWDER) && st.getOrDefault(e.getKey(), 0) <= 0 && b.tick >= madeAt.getOrDefault(e.getKey(), 0L)).sorted((x, y) -> y.getValue() - x.getValue()).limit(3).forEach(e -> make.add(Map.entry(e.getKey(), Math.min(e.getValue(), 256))));
+                    for (var e : make) madeAt.put(e.getKey(), b.tick + 6000);
+                    urgent = id; phase = 13; return R.RUN;
+                }
                 if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every five minutes. /bot cannon looks at once"; b.event("cannon_waiting", t); b.say.accept(t); }
                 // somebody may have put some there in the meantime
                 next = b.tick + 6000; b.push(new Tasks.ScanChests(b, 48).within(300), "is there any now?");

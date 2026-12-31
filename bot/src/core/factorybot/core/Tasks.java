@@ -3361,7 +3361,7 @@ public final class Tasks {
                 for (int s = 1; s <= side * side; s++) if (!v.slots.get(s).empty()) { b.me.click(s, 0, Avatar.Click.QUICK); return R.RUN; }
                 return R.DONE;
             }
-            int batch = Math.min(16, (int) Math.ceil((want - made()) / m.makes));
+            int batch = Math.min(64, (int) Math.ceil((want - made()) / m.makes));
             for (String p : m.pick) if (!p.isEmpty()) batch = Math.min(batch, Math.max(1, maxStack(p)));
             // all of one thing: a stack dragged across the squares, not piece by piece
             if (phase == 0) {

@@ -186,7 +186,7 @@ final class Terminal {
             return take(v, runs, got);
         }
         /** One each when it comes out of the store: the terminal fills up the squares by itself for as long as there is more. Out of the bag as many as are needed. */
-        private int goal(String id, int runs, int max) { return Math.max(1, Math.min(Math.min(runs, 16), max)); }
+        private int goal(String id, int runs, int max) { return Math.max(1, Math.min(Math.min(runs, 64), max)); }
         private Task.R lay(MenuView v, int runs) {
             ItemView x = v.carried; List<Integer> at = new ArrayList<>(); boolean none = true; int low = -1;
             int goal = held == From.STORE ? 1 : goal(x.id, runs, x.max);
@@ -229,6 +229,9 @@ final class Terminal {
             boolean empty = false; for (int s = 0; s < 36; s++) empty |= v.mine[s] >= 0 && bag(v, s).empty();
             // a whole stack at once when that many are wanted. It goes on for as long as there is material, so never for less, and never without a place for all of it
             if (x.empty() && lot > per && !Work.meal(c.m.item) && c.want - got >= lot && empty) { c.crafted += lot; click(v, v.grid, 0, Avatar.Click.QUICK, false); return Task.R.RUN; }
+            // less than a stack, and the store has no more to fill the squares up with: what lies in them is all it can make, and that is wanted
+            int least = 64; boolean more = false; for (int i = 0; i < 9; i++) if (!want(i).isEmpty()) { least = Math.min(least, cell(v, i).count); more |= inStore(v, want(i)) >= 0; }
+            if (x.empty() && !more && least > 1 && least * per <= Math.min(lot, c.want - got) && !Work.meal(c.m.item) && empty) { c.crafted += least * per; click(v, v.grid, 0, Avatar.Click.QUICK, false); return Task.R.RUN; }
             held = From.MADE; c.crafted += per; click(v, v.grid, 0, Avatar.Click.PICKUP, false);
             return Task.R.RUN;
         }
