@@ -18,7 +18,9 @@ final class Terminal {
         return r == null || !b.chests.closed.test(r) && !b.chests.machine.test(r);
     }
     /** Have I ever looked into one here? Without that nothing changes in how I craft. */
-    static boolean known(Brain b) { for (Chests.Rec r : b.chests.all.values()) if (is(r.block) && r.dim.equals(b.me.dimension())) return true; return false; }
+    static boolean known(Brain b) { if (pack(b)) return true; for (Chests.Rec r : b.chests.all.values()) if (is(r.block) && r.dim.equals(b.me.dimension())) return true; return false; }
+    /** My backpack has a crafting table in it, and that one works. */
+    static boolean pack(Brain b) { Chests.Rec p = b.me.hasPack() ? b.chests.pack() : null; return p != null && p.crafter && b.gridFails < 3; }
     /** What of this is not in my bag. */
     static Map<String, Integer> lack(Brain b, Map<String, Integer> need) {
         Map<String, Integer> l = new LinkedHashMap<>();
@@ -32,6 +34,11 @@ final class Terminal {
     static long pick(Brain b, Map<String, Integer> need, boolean small) {
         long best = Long.MIN_VALUE; double bs = 1e9, table = -1;
         Map<String, Integer> lack = null;
+        // the table I carry: when all of it lies in there or in my bag, or when there is no other within a few steps
+        if (pack(b)) {
+            Map<String, Integer> l = lack(b, need); Map<String, Integer> in = b.chests.pack().items;
+            if (l.entrySet().stream().allMatch(e -> in.getOrDefault(e.getKey(), 0) >= e.getValue()) && (!l.isEmpty() || !small && Tasks.station(b, Cells.WORKBENCH, 5) == Long.MIN_VALUE)) return Chests.PACK;
+        }
         for (var e : b.mem.notable.long2IntEntrySet()) {
             long p = e.getLongKey(); Cells.Info i = b.mem.cells.info(e.getIntValue());
             if (!i.is(Cells.CONTAINER) || !is(i.id) || !usable(b, p)) continue;
@@ -53,7 +60,7 @@ final class Terminal {
     }
     /** What has to be in the bag before I go to work: all of it, less what is drawn from the terminal while I stand there. */
     static Map<String, Integer> rest(Brain b, Map<String, Integer> need, boolean small) {
-        long p = pick(b, need, small); Chests.Rec r = p == Long.MIN_VALUE ? null : b.chests.get(b.me.dimension(), p);
+        long p = pick(b, need, small); Chests.Rec r = p == Long.MIN_VALUE ? null : p == Chests.PACK ? b.chests.pack() : b.chests.get(b.me.dimension(), p);
         if (r == null) return need;
         Map<String, Integer> l = new LinkedHashMap<>(need);
         lack(b, need).forEach((k, d) -> { int t = Math.min(d, r.items.getOrDefault(k, 0)); if (t > 0) l.merge(k, -t, Integer::sum); });
@@ -98,7 +105,7 @@ final class Terminal {
             return r;
         }
         private static int inStore(MenuView v, String id) { int r = -1; for (int i = 0; i < v.own; i++) { ItemView q = v.slots.get(i); if (fits(q, id) && (r < 0 || q.count > v.slots.get(r).count)) r = i; } return r; }
-        private static int freeStore(MenuView v) { for (int i = 0; i < v.own; i++) if (v.slots.get(i).empty()) return i; return -1; }
+        private static int freeStore(MenuView v) { if (v.pack && !v.carried.empty()) for (int i = 0; i < v.own; i++) if (joins(v.slots.get(i), v.carried) && v.slots.get(i).count + v.carried.count <= v.carried.max * v.deep) return i; for (int i = 0; i < v.own; i++) if (v.slots.get(i).empty()) return i; return -1; }
         /** The same thing, stack on stack: never one thing on top of another, that would swap the two. */
         private static boolean joins(ItemView at, ItemView x) { return !at.empty() && at.max > 1 && at.id.equals(x.id) && at.name.equals(x.name) && at.enchanted == x.enchanted; }
         private int spot(MenuView v, ItemView x) {
@@ -113,7 +120,7 @@ final class Terminal {
         private void stow(MenuView v) {
             for (int k = 0; k < 2; k++) {
                 if (k == 0 == (held != From.STORE)) { int s = spot(v, v.carried); if (s >= 0) { click(v, v.mine[s], 0, Avatar.Click.PICKUP, false); return; } }
-                else if (v.own > 0 && pushes < 3) { pushes++; int f = freeStore(v); click(v, Math.max(0, f), 0, Avatar.Click.PICKUP, false); return; }
+                else if (v.own > 0 && pushes < 3) { pushes++; int f = freeStore(v); if (v.pack && f < 0) continue; click(v, Math.max(0, f), 0, Avatar.Click.PICKUP, false); return; }
             }
             for (int i = 0; i < 9; i++) if (cell(v, i).empty()) { click(v, v.grid + 1 + i, 0, Avatar.Click.PICKUP, false); return; }
             next = b.tick + 20; if (pushes++ > 8) { broken = true; if (why.isEmpty()) why = "nowhere to put the " + v.carried.id; }
@@ -221,7 +228,7 @@ final class Terminal {
             ItemView x = v.carried; int per = Math.max(1, r.count), lot = Math.max(per, r.max / per * per), free = room(v, r);
             if (!x.empty() && (x.count + per > x.max || free < x.count + per)) { stow(v); return Task.R.RUN; }
             if (free < per) {
-                int s = room++ < 6 ? spare(v) : -1;
+                int s = !v.pack && room++ < 6 ? spare(v) : -1;
                 if (s < 0 || freeStore(v) < 0) { why = "bag is full"; return Task.R.RUN; }
                 b.log("no room in the bag for it: the " + v.slots.get(v.mine[s]).id + " goes into the store");
                 click(v, v.mine[s], 0, Avatar.Click.QUICK, false); return Task.R.RUN;
@@ -230,7 +237,7 @@ final class Terminal {
             // a whole stack at once when that many are wanted. It goes on for as long as there is material, so never for less, and never without a place for all of it
             if (x.empty() && lot > per && !Work.meal(c.m.item) && c.want - got >= lot && empty) { c.crafted += lot; click(v, v.grid, 0, Avatar.Click.QUICK, false); return Task.R.RUN; }
             // less than a stack, and the store has no more to fill the squares up with: what lies in them is all it can make, and that is wanted
-            int least = 64; boolean more = false; for (int i = 0; i < 9; i++) if (!want(i).isEmpty()) { least = Math.min(least, cell(v, i).count); more |= inStore(v, want(i)) >= 0; }
+            int least = 64; boolean more = false; for (int i = 0; i < 9; i++) if (!want(i).isEmpty()) { least = Math.min(least, cell(v, i).count); more |= inStore(v, want(i)) >= 0 || v.pack && inBag(v, want(i)) >= 0; }
             if (x.empty() && !more && least > 1 && least * per <= Math.min(lot, c.want - got) && !Work.meal(c.m.item) && empty) { c.crafted += least * per; click(v, v.grid, 0, Avatar.Click.QUICK, false); return Task.R.RUN; }
             held = From.MADE; c.crafted += per; click(v, v.grid, 0, Avatar.Click.PICKUP, false);
             return Task.R.RUN;

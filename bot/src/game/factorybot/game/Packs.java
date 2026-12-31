@@ -36,6 +36,34 @@ final class Packs {
         for (var e : ((java.util.Map<?, ?>) menu.getClass().getMethod("getUpgradeContainers").invoke(menu)).entrySet()) if (e.getValue().getClass().getSimpleName().equals("StonecutterUpgradeContainer")) return new Object[] {e.getValue(), e.getKey()};
         return null;
     }
+    /** Added to the number of a slot behind a tab, so that it is never taken for one of the list. */
+    static final int FAR = 100000;
+    private static boolean ungrid;
+    private static Object[] table(Object menu) throws ReflectiveOperationException {
+        for (var e : ((java.util.Map<?, ?>) menu.getClass().getMethod("getUpgradeContainers").invoke(menu)).entrySet()) if (e.getValue().getClass().getSimpleName().equals("CraftingUpgradeContainer")) return new Object[] {e.getValue(), e.getKey()};
+        return null;
+    }
+    /** The crafting table built into the open backpack: its result and nine squares are put at the end of the list. */
+    static void grid(Object menu, factorybot.core.MenuView v, java.util.function.BiFunction<ItemStack, Integer, factorybot.core.ItemView> view) {
+        if (ungrid) return;
+        try {
+            Object[] c = table(menu); if (c == null) return;
+            var l = (java.util.List<?>) c[0].getClass().getMethod("getSlots").invoke(c[0]); if (l.size() < 10) return;
+            int[] at = new int[10]; int first = v.slots.size();
+            for (int i = 0; i < 10; i++) { var s = (net.minecraft.world.inventory.Slot) l.get(i == 0 ? 9 : i - 1); at[i] = s.index; v.slots.add(view.apply(s.getItem(), first + i)); }
+            v.grid = first; v.at = at;
+        } catch (ReflectiveOperationException | RuntimeException e) { ungrid = true; FactoryBot.LOG.warn("[bot] I cannot work the crafting table in the backpack", e); }
+    }
+    /** Its tab open, the squares fill themselves up again, and what is made comes to me: the two small buttons beside the grid. */
+    static boolean gridTab(Object menu) {
+        try {
+            Object[] c = table(menu); if (c == null) return false;
+            tab(menu, c); Class<?> k = c[0].getClass();
+            if (!(Boolean) k.getMethod("shouldRefillCraftingGrid").invoke(c[0])) k.getMethod("setRefillCraftingGrid", boolean.class).invoke(c[0], true);
+            if ((Boolean) k.getMethod("shouldShiftClickIntoStorage").invoke(c[0])) k.getMethod("setShiftClickIntoStorage", boolean.class).invoke(c[0], false);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) { ungrid = true; FactoryBot.LOG.warn("[bot] I cannot work the crafting table in the backpack", e); return false; }
+    }
     private static boolean uncut;
     static void cutter(Object menu, factorybot.core.MenuView v, java.util.function.BiFunction<ItemStack, Integer, factorybot.core.ItemView> view) {
         if (uncut) return;
@@ -43,7 +71,7 @@ final class Packs {
             Object[] c = cutter(menu); if (c == null) return;
             Object r = c[0].getClass().getMethod("getRecipeContainer").invoke(c[0]);
             var in = (net.minecraft.world.inventory.Slot) r.getClass().getMethod("getInputSlot").invoke(r); var out = (net.minecraft.world.inventory.Slot) r.getClass().getMethod("getOutputSlot").invoke(r);
-            v.cutIn = in.index; v.cutOut = out.index; v.cutItem = view.apply(in.getItem(), -1); v.cutResult = view.apply(out.getItem(), -1);
+            v.cutIn = FAR + in.index; v.cutOut = FAR + out.index; v.cutItem = view.apply(in.getItem(), -1); v.cutResult = view.apply(out.getItem(), -1);
         } catch (ReflectiveOperationException | RuntimeException e) { uncut = true; FactoryBot.LOG.warn("[bot] I cannot work the stonecutter in the backpack", e); }
     }
     /** Its tab open, as with a click on it, and the button of this result pressed. */

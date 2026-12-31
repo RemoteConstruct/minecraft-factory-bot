@@ -382,7 +382,24 @@ final class Sim implements WorldEye, Avatar {
         m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack) m.deep = deep; if (m.pack && cutter) { m.cutIn = 900; m.cutOut = 901; m.cutItem = cutItem; m.cutResult = cutResult(); }
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
+        if (m.pack && crafter) { m.grid = m.slots.size(); m.at = new int[10]; ItemView[] g = grid; grid = nine; m.slots.add(copy(result(), m.grid)); grid = g; for (int i = 0; i < 9; i++) m.slots.add(copy(nine[i], m.grid + 1 + i)); }
         return m;
+    }
+    /** The crafting table in the backpack; its squares fill up out of the backpack and then out of my bag. */
+    boolean crafter; final ItemView[] nine = new ItemView[9]; { Arrays.fill(nine, ItemView.EMPTY); }
+    private ItemView nineOut() { ItemView[] g = grid; grid = nine; ItemView r = result(); grid = g; return r; }
+    private void nineUsed() { for (int i = 0; i < 9; i++) if (!nine[i].empty()) { String id = nine[i].id; nine[i] = with(nine[i], nine[i].count - 1); if (nine[i].empty()) for (ItemView[] a : new ItemView[][] {worn, inv}) { if (!nine[i].empty()) break; for (int k = 0; k < Math.min(a.length, a == inv ? 36 : 999); k++) if (!a[k].empty() && a[k].id.equals(id)) { nine[i] = with(a[k], 1); a[k] = with(a[k], a[k].count - 1); break; } } } }
+    private void nineClick(int s, int button, Click type) {
+        if (s == 0) {
+            ItemView r = nineOut(); if (r.empty()) return;
+            if (type == Click.QUICK) { int n = 0; String id = r.id; while (!r.empty() && r.id.equals(id) && n + r.count <= r.max && add(r)) { n += r.count; nineUsed(); r = nineOut(); } return; }
+            if (!carried.empty() && (!carried.id.equals(r.id) || carried.count + r.count > r.max)) return;
+            carried = with(r, r.count + (carried.empty() ? 0 : carried.count)); nineUsed(); return;
+        }
+        ItemView v = nine[s - 1], c = carried;
+        if (type == Click.QUICK) { if (!v.empty() && toPack(v)) nine[s - 1] = ItemView.EMPTY; return; }
+        if (button == 1) { if (c.empty()) return; if (v.empty()) nine[s - 1] = with(c, 1); else if (v.id.equals(c.id) && v.count < v.max) nine[s - 1] = with(v, v.count + 1); else return; carried = with(c, c.count - 1); return; }
+        if (c.empty()) { carried = v; nine[s - 1] = ItemView.EMPTY; } else if (v.empty()) { nine[s - 1] = c; carried = ItemView.EMPTY; } else if (v.id.equals(c.id)) { int n = Math.min(c.count, v.max - v.count); nine[s - 1] = with(v, v.count + n); carried = with(c, c.count - n); } else { nine[s - 1] = c; carried = v; swapped++; }
     }
     ItemView raw(int i) { return grid != null ? i == 0 ? result() : i <= grid.length ? grid[i - 1] : ItemView.EMPTY : open[i]; }
     int sinv(int slot) { int s = slot - menu.own; return s < 27 ? s + 9 : s - 27; }
@@ -456,6 +473,7 @@ final class Sim implements WorldEye, Avatar {
     }
     private void click0(int slot, int button, Click type) {
         if (inPack && cutter && menu != null && (slot == 900 || slot == 901)) { cutClick(slot, type); return; }
+        if (inPack && crafter && menu != null && open == worn && slot >= menu.own + 36) { nineClick(slot - menu.own - 36, button, type); return; }
         if (menu == null) throw new IllegalStateException("click with no menu");
         if (slot == -999) { itemsLost += carried.count; carried = ItemView.EMPTY; return; }
         ItemView v = slot >= menu.own ? inv[sinv(slot)] : raw(slot);

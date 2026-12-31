@@ -268,6 +268,35 @@ public final class Feeder extends Task {
             return R.DONE;
         }), "for the cannon");
     }
+    private List<int[]> queue; private long queued = -100000; private int[] corner;
+    /** What the next n blocks take. The cannon lays layer on layer from the bottom, so I know what it asks for first. Null when I do not. */
+    private Map<String, Integer> soon(int n) {
+        Schem s = loaded; if (s == null || print == null || !print.placed()) return null;
+        if (queue == null || b.tick - queued > 400) {
+            int[] c = corner = Schem.corner(s.sx, s.sz, print.anchor(), print.turns()); queued = b.tick; queue = new ArrayList<>();
+            for (int[] q : s.blocks) { String st = s.palette.get(q[3]); if (Schem.air(st)) continue; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); if (!b.hidden.contains(P.pack(w[0], w[1], w[2])) && !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(st))) queue.add(new int[] {w[0], w[1], w[2], q[3]}); }
+            queue.sort(Comparator.<int[]>comparingInt(q -> q[1]).thenComparingInt(q -> q[2]).thenComparingInt(q -> q[0]));
+            // laid since I last saw the place: the count of the cannon knows better
+            if (last != null && last.placed() > 0 && last.total() > last.placed()) { int over = queue.size() - (last.total() - last.placed()); if (over > 0) queue = new ArrayList<>(queue.subList(over, queue.size())); }
+        }
+        int[] k = new int[s.palette.size()]; for (int i = 0; i < Math.min(n, queue.size()); i++) k[queue.get(i)[3]]++;
+        Map<String, Integer> m = new HashMap<>();
+        for (int i = 0; i < k.length; i++) if (k[i] > 0) { Map<String, Integer> c = b.cannon.cost(s.palette.get(i)); if (c == null) c = Schem.plainCost(s.palette.get(i)); int q = k[i]; c.forEach((id, v) -> m.merge(id, v * q, Integer::sum)); }
+        return m;
+    }
+    /** A load by what comes next: enough for the next few hundred blocks of everything, then for more of them, until my hands are full. With an even share of each the walls ran dry while the chests filled up with cobblestone. */
+    private Map<String, Integer> load(Map<String, Integer> l, Map<String, Integer> have, String urgent, int slots, java.util.function.ToIntFunction<String> there) {
+        Map<String, Integer> best = Map.of();
+        for (int n = 500; n <= 32000; n *= 2) {
+            Map<String, Integer> w = soon(n); if (w == null) break;
+            Map<String, Integer> cut = new HashMap<>(); l.forEach((k, v) -> { int d = Math.min(v, w.getOrDefault(k, 0) - there.applyAsInt(k)); if (k.equals(urgent) || k.equals(Build.POWDER)) d = v; if (d > 0) cut.put(k, Math.min(v, (d + 63) / 64 * 64)); });
+            best = Site.trip(cut, have, urgent, slots);
+            if (best.values().stream().mapToInt(v -> (v + 63) / 64).sum() >= slots) return best;
+        }
+        return Site.trip(l, have, urgent, slots);
+    }
+    /** How much is in the way: the kind of which the chest holds most beyond what the next blocks take. */
+    private Map<String, Integer> ahead() { Map<String, Integer> w = soon(1500); return w == null ? Map.of() : w; }
     /** How much of it stands, in one short sentence. */
     private String standing() {
         if (loaded == null || !print.placed()) return "";
@@ -414,7 +443,7 @@ public final class Feeder extends Task {
                 if (!counted) { counted = true; if (need != null) need.forEach((k, v) -> { int n = Math.min(lies(k), v); if (n > 0) fed.merge(k, n, Integer::sum); }); }
                 Map<String, Integer> l = left();
                 // what I hold for it goes in before anything else: with a full bag I walked home for one lantern and put all I had made back into the store
-                Map<String, Integer> mine = new LinkedHashMap<>(); int sum = 0; for (String k : l.keySet()) { int n = Math.min(b.bag.count(k), l.get(k)); if (n > 0) { mine.put(k, n); sum += n; } }
+                Map<String, Integer> mine = new LinkedHashMap<>(); int sum = 0; Map<String, Integer> close = c.free < 12 ? soon(4000) : null; for (String k : l.keySet()) { int n = Math.min(b.bag.count(k), l.get(k)); if (close != null && !k.equals(urgent) && !k.equals(Build.POWDER)) n = Math.min(n, close.getOrDefault(k, 0) - lies(k)); if (n > 0) { mine.put(k, n); sum += n; } }
                 if (!mine.isEmpty() && c.free > 2 && sum != heldBefore && P.dist(chest, b.me.x(), b.me.y(), b.me.z()) < 24) { heldBefore = sum; int room = c.free; for (Iterator<Map.Entry<String, Integer>> it = mine.entrySet().iterator(); it.hasNext();) { room -= (it.next().getValue() + 63) / 64; if (room < 0) it.remove(); } if (!mine.isEmpty()) { trip = mine; stow = false; phase = 5; return R.RUN; } }
                 heldBefore = -1;
                 if (!urgent.isEmpty() && l.getOrDefault(urgent, 0) <= 0) l.merge(urgent, Math.max(16, last == null ? 0 : last.missingCount()), Integer::sum);
@@ -423,11 +452,12 @@ public final class Feeder extends Task {
                 if (!urgent.isEmpty() && c.free < 4 && b.bag.free() > 8) {
                     if (++jams > 60) return fail("the chest beside the cannon is full and I cannot make room in it");
                     before.clear(); for (ItemView i : b.me.bag()) if (!i.empty()) before.merge(i.id, i.count, Integer::sum);
-                    int[] take = {Math.min(12, b.bag.free() - 6)}; String want = urgent; phase = 10;
+                    int[] take = {Math.min(12, b.bag.free() - 6)}; String want = urgent; phase = 10; Map<String, Integer> soon = ahead();
                     b.push(new Work.Visit(b, "making room for " + Names.path(want).replace('_', ' '), chest, 400, (m, o) -> {
                         if (b.tick < next) return R.RUN;
                         next = b.tick + 3 + b.rnd.nextInt(4);
                         Map<String, Integer> n = new HashMap<>(); int at = -1; for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (!v.empty() && !v.id.equals(want) && !v.id.equals(Build.POWDER)) n.merge(v.id, v.count, Integer::sum); }
+                        n.replaceAll((k, v) -> v > soon.getOrDefault(k, 0) ? 100000 + v - soon.getOrDefault(k, 0) : v);
                         for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (n.containsKey(v.id) && !v.empty() && (at < 0 || n.get(v.id) > n.get(m.slots.get(at).id))) at = i; }
                         if (at < 0 || take[0]-- <= 0) { b.chests.record(b.me.dimension(), chest, cell(chest).id, m); return R.DONE; }
                         b.me.click(at, 0, Avatar.Click.QUICK); return R.RUN;
@@ -437,7 +467,7 @@ public final class Feeder extends Task {
                 int with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
                 // what I brought along in the backpack goes in first, before I walk again
                 Map<String, Integer> st = stock(), in = packed(l); boolean near = !in.isEmpty() && (urgent.isEmpty() || in.containsKey(urgent)); stow = !near; loads = 0;
-                trip = Site.trip(l, near ? in : st, urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), c.free));
+                trip = load(l, near ? in : st, urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), c.free), k -> lies(k));
                 if (trip.isEmpty()) { phase = 7; next = urgent.isEmpty() ? 0 : b.tick + 100; return R.RUN; }
                 phase = 5;
                 Map<String, Integer> get = new LinkedHashMap<>();
@@ -461,7 +491,7 @@ public final class Feeder extends Task {
                 phase = 5;
                 // with a stack upgrade in it the backpack takes many bagfuls: as long as it has room and there is something to bring
                 stow = ++loads < (b.chests.pack() != null && b.chests.pack().deep > 1 ? 16 : 8); Chests.Rec c = b.chests.get(b.me.dimension(), chest);
-                Map<String, Integer> more = Site.trip(rest(), away(), "", Math.min(b.bag.free() - 2, c == null ? 0 : c.free)), get = new LinkedHashMap<>(more);
+                Map<String, Integer> more = load(rest(), away(), "", Math.min(b.bag.free() - 2, c == null ? 0 : c.free), k -> lies(k) + b.bag.count(k) + (b.chests.pack() == null ? 0 : b.chests.pack().items.getOrDefault(k, 0))), get = new LinkedHashMap<>(more);
                 for (String k : trip.keySet()) { int n = b.bag.count(k); if (n > 0) more.merge(k, n, Integer::sum); }
                 trip = more;
                 if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(touching()).not(Chests.PACK).keep(trip.keySet()), "for the cannon, the second load");

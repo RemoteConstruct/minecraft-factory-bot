@@ -212,7 +212,7 @@ final class Body implements Avatar {
         }
         v.own = own;
         v.carried = view(m.getCarried(), -1);
-        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); if (v.pack) Packs.cutter(m, v, Body::view); for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
+        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); if (v.pack) { Packs.cutter(m, v, Body::view); Packs.grid(m, v, Body::view); } for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
         toms = Toms.of(m, toms);
         if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
@@ -253,8 +253,10 @@ final class Body implements Avatar {
         Toms q = shop();
         if (q != null && slot >= 0) { if (slot < q.size()) { q.click(slot, button, type); newTick(); return; } slot -= q.size(); }
         MenuView w = slot >= m.slots.size() ? menu() : null; boolean cutter = w != null && w.pack && w.cutIn >= 0 && (slot == w.cutIn || slot == w.cutOut);
-        if (cutter) Packs.tab(m);
-        if (slot != -999 && !cutter && (slot < 0 || slot >= m.slots.size())) return;
+        if (cutter) { Packs.tab(m); slot -= Packs.FAR; }
+        boolean square = w != null && !cutter && w.at != null && slot >= w.grid && slot < w.grid + 10;
+        if (square) { if (!Packs.gridTab(m)) return; slot = w.at[slot - w.grid]; }
+        if (slot != -999 && !cutter && !square && (slot < 0 || slot >= m.slots.size())) return;
         ClickType t = type == Click.QUICK ? ClickType.QUICK_MOVE : type == Click.THROW ? ClickType.THROW : ClickType.PICKUP;
         mc.gameMode.handleInventoryMouseClick(m.containerId, slot, button, t, pl());
         newTick();
@@ -265,6 +267,7 @@ final class Body implements Avatar {
         if (m.getCarried().getCount() < slots.size()) return false;
         Toms q = shop();
         if (q != null) { if (!q.crafting()) return false; int n = q.size(); slots = slots.stream().map(s -> s - n).toList(); if (slots.stream().anyMatch(s -> s < 1 || s > 9)) return false; }
+        else if (slots.stream().anyMatch(s -> s >= m.slots.size())) return false;
         // what the game sends when the button is let go after dragging
         mc.gameMode.handleInventoryMouseClick(m.containerId, -999, AbstractContainerMenu.getQuickcraftMask(0, 0), ClickType.QUICK_CRAFT, pl());
         for (int s : slots) mc.gameMode.handleInventoryMouseClick(m.containerId, s, AbstractContainerMenu.getQuickcraftMask(1, 0), ClickType.QUICK_CRAFT, pl());

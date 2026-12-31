@@ -25,5 +25,7 @@ public final class MenuView {
     public ItemView cutItem = ItemView.EMPTY, cutResult = ItemView.EMPTY;
     /** Where the result of the crafting grid of a terminal is, the nine squares come right after it; -1 without one. */
     public int grid = -1;
+    /** Where these ten really are, when they are not in the list of the game: the backpack has them behind its tabs. */
+    public int[] at;
     public ItemView carried = ItemView.EMPTY;
 }

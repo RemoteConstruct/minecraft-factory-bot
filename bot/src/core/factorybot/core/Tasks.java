@@ -3351,12 +3351,12 @@ public final class Tasks {
         /** Bread is eaten while more of it is baked: what came out counts, not what is left. */
         int made() { return Math.max(b.bag.count(m.item) - start, Work.meal(m.item) ? crafted : 0); }
         /** The terminal is of no use: it is left alone for a good while, and I work at a table as ever. */
-        private void byHand(String why) { b.log("not at the terminal: " + why); b.avoid.put(box, b.tick + 6000); noTerminal = true; grid = null; }
+        private void byHand(String why) { b.log("not at the terminal: " + why); if (box == Chests.PACK) b.gridFails++; else b.avoid.put(box, b.tick + 6000); noTerminal = true; grid = null; }
         R inside(MenuView v, Out out) {
             if (grid != null) {
                 brisk = true;
                 if (grid.step(v) == R.RUN) return R.RUN;
-                b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, v);
+                b.chests.record(b.me.dimension(), box, box == Chests.PACK ? Chests.WORN : b.mem.info(P.x(box), P.y(box), P.z(box)).id, v); if (box == Chests.PACK && grid.why.isEmpty()) b.gridFails = 0;
                 ending = true;
                 return R.DONE;
             }
@@ -3444,7 +3444,7 @@ public final class Tasks {
             if (!looked && !noTerminal && placed == Long.MIN_VALUE && box == Long.MIN_VALUE && b.me.menu() == null) {
                 looked = true;
                 long t = Terminal.pick(b, needs(), m.grid.small());
-                if (t != Long.MIN_VALUE) { b.log("crafting " + m.item + " in the terminal at " + P.str(t)); begin(t); grid = new Terminal.Grid(b, this); return R.RUN; }
+                if (t != Long.MIN_VALUE) { b.log("crafting " + m.item + (t == Chests.PACK ? " in my backpack" : " in the terminal at " + P.str(t))); begin(t); grid = new Terminal.Grid(b, this); return R.RUN; }
             }
             // it was left in the terminal to be laid out there, and that came to nothing: into the bag with it after all
             if (!fetched && box == Long.MIN_VALUE && b.me.menu() == null && Terminal.known(b)) {

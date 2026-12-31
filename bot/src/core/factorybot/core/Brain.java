@@ -502,7 +502,7 @@ public final class Brain {
     }
     /** Chests I could not get to just now: what is in them does not count until then. */
     final Map<Long, Long> chestOff = new HashMap<>();
-    int unworn; long packAt, /** When I last looked into my backpack. */ packSeen = -100000; /** Tries at the cutter in the backpack that brought nothing, one after the other. */ int cutFails;
+    int unworn; long packAt, /** When I last looked into my backpack. */ packSeen = -100000; /** Tries at the cutter in the backpack that brought nothing, one after the other. */ int cutFails; /** The same for the crafting table in it. */ int gridFails;
     /** I was there and did not get it open. The next time it is left alone for longer, or I walk there for nothing every few minutes. */
     void missed(long box) {
         chestOff.put(box, tick + 4000);

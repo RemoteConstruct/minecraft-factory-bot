@@ -6,7 +6,7 @@ import java.util.*;
 /** What was in each container the last time the bot opened it. */
 public final class Chests {
     public static final class Rec {
-        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1; /** With a stonecutter in it. */ public boolean cutter;
+        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1; /** With a stonecutter in it. */ public boolean cutter; /** With a crafting table in it. */ public boolean crafter;
         public long pos;
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
@@ -90,7 +90,7 @@ public final class Chests {
     Runnable sawPack = () -> { };
     public Rec record(String dim, long pos, String block, MenuView m) {
         Rec r = new Rec();
-        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1; r.cutter = m.pack && m.cutIn >= 0;
+        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1; r.cutter = m.pack && m.cutIn >= 0; r.crafter = m.pack && m.grid >= 0;
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
