@@ -418,10 +418,13 @@ public final class FactoryBot implements factorybot.shell.Live {
         n = n.replaceAll("[^A-Za-z0-9 _.-]", "_").trim();
         return n.isEmpty() || n.startsWith(".") ? "world_" + n : n;
     }
-    private long lidAt = Long.MIN_VALUE; private MenuView lid;
+    private int opened = -1; private long lidAt = Long.MIN_VALUE; private MenuView lid;
     /** What the player looks into while playing is known afterwards, as if I had opened it. */
     private void lids() {
-        if (brain.run == Brain.Run.RUNNING) { lid = null; return; }
+        // a screen the bot opened is not what I look at now
+        if (brain.run == Brain.Run.RUNNING) { lid = null; opened = mc.player == null ? -1 : mc.player.containerMenu.containerId; return; }
+        if (mc.player != null && opened > 0 && mc.player.containerMenu.containerId == opened) return;
+        opened = -1;
         MenuView m = body.menu();
         var t = m == null ? null : body.terminal();
         if (t != null) { if (!t.isEmpty()) stock = t; if (m.loading) return; }

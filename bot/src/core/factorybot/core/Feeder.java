@@ -128,6 +128,8 @@ public final class Feeder extends Task {
             Cannon.Status s = b.cannon.status();
             if (s == null) return R.DONE;
             print = b.cannon.print();
+            // the buttons as they have to be, before the first shot: put solid blocks in place of solid ones, wait for what is missing, skip nothing
+            if (play && !was && s.placed() == 0 && buttons < 3) { b.cannon.press(new String[] {"REPLACE_SOLID", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[buttons], buttons == 0); if (++buttons == 3) b.say.accept("Cannon settings are right: it replaces the ground, and waits when a block is missing"); t[0] = b.tick + 6 + b.rnd.nextInt(5); return R.RUN; }
             // the first press only makes it read the file: it stands still once more after that, with nothing wrong
             if (play && print != null && n[0] < 6 && Cannon.react(s, was) == Cannon.Do.PLAY && !(was && s.message().equals("stopped") && s.placed() == 0)) { n[0]++; b.cannon.press("PLAY", true); t[0] = b.tick + 14; return R.RUN; }
             started |= n[0] > 0 || s.placed() > 0;
@@ -218,9 +220,24 @@ public final class Feeder extends Task {
                 Map<String, Integer> l = left();
                 if (!urgent.isEmpty() && l.getOrDefault(urgent, 0) <= 0) l.merge(urgent, Math.max(16, last == null ? 0 : last.missingCount()), Integer::sum);
                 if (b.bag.free() < 6 && !emptied) { emptied = true; b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "room in the bag"); return R.RUN; }
+                // full of the other things while the cannon asks for this one: some stacks of what there is most of come out, they go back in later
+                if (!urgent.isEmpty() && c.free < 4 && b.bag.free() > 8) {
+                    if (++jams > 60) return fail("the chest beside the cannon is full and I cannot make room in it");
+                    before.clear(); for (ItemView i : b.me.bag()) if (!i.empty()) before.merge(i.id, i.count, Integer::sum);
+                    int[] take = {Math.min(12, b.bag.free() - 6)}; String want = urgent; phase = 10;
+                    b.push(new Work.Visit(b, "making room for " + Names.path(want).replace('_', ' '), chest, 400, (m, o) -> {
+                        if (b.tick < next) return R.RUN;
+                        next = b.tick + 3 + b.rnd.nextInt(4);
+                        Map<String, Integer> n = new HashMap<>(); int at = -1; for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (!v.empty() && !v.id.equals(want) && !v.id.equals(Build.POWDER)) n.merge(v.id, v.count, Integer::sum); }
+                        for (int i = 0; i < m.own; i++) { ItemView v = m.slots.get(i); if (n.containsKey(v.id) && !v.empty() && (at < 0 || n.get(v.id) > n.get(m.slots.get(at).id))) at = i; }
+                        if (at < 0 || take[0]-- <= 0) { b.chests.record(b.me.dimension(), chest, cell(chest).id, m); return R.DONE; }
+                        b.me.click(at, 0, Avatar.Click.QUICK); return R.RUN;
+                    }), "for the cannon");
+                    return R.RUN;
+                }
                 int with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
                 trip = Site.trip(l, stock(), urgent, Math.min(Math.max(0, b.bag.free() - 2 + with), c.free));
-                if (trip.isEmpty()) { phase = 7; next = 0; return R.RUN; }
+                if (trip.isEmpty()) { phase = 7; next = urgent.isEmpty() ? 0 : b.tick + 100; return R.RUN; }
                 phase = 5;
                 Map<String, Integer> get = new LinkedHashMap<>();
                 trip.forEach((k, v) -> { int d = v - b.bag.count(k); if (d > 0) get.put(k, d); });
@@ -240,6 +257,11 @@ public final class Feeder extends Task {
                 next = b.tick + 300; last = null; phase = 8; look(true);
             }
             case 9 -> { return move(out); }
+            case 10 -> {
+                Map<String, Integer> now = new HashMap<>(); for (ItemView i : b.me.bag()) if (!i.empty()) now.merge(i.id, i.count, Integer::sum);
+                now.forEach((k, v) -> { int d = v - before.getOrDefault(k, 0); if (d > 0 && fed.containsKey(k)) fed.merge(k, -Math.min(d, fed.get(k)), Integer::sum); });
+                before.clear(); chestAt = b.tick; phase = 4; next = 0;
+            }
             case 8 -> {
                 phase = 7;
                 if (last == null) { if (++fails > 5) return fail("I cannot open the cannon: " + err); next = b.tick + 100; return R.RUN; }
@@ -252,7 +274,7 @@ public final class Feeder extends Task {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
-    private boolean counted, emptied; private int empty;
+    private boolean counted, emptied; private int empty, jams, buttons;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }
