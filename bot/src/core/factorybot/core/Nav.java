@@ -209,6 +209,7 @@ public final class Nav {
         for (int i = 1; i < t.length; i++) by.put(cs.info(i), t[i]);
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
+        b.rift.keepOff(o.badSpots);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
         // down here what I have not seen is rock, not air: else every way looks short and open, and falls through with the first block I take out
         if (s.dig && !s.underground && !s.flee && !a.openSky() && !a.inWater()) { o.unknownIsRock = true; o.unknownCost = 1; o.rockTicks = rock(a) + (a.hasSky() ? 14 : 34); }

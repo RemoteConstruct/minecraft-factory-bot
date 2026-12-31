@@ -209,6 +209,9 @@ public final class AllTests {
             FakeCannon f = s.fake; f.cur = "hut"; f.anchor = Schem.anchor(6, 8, 16, 64, -3, 0); f.ox = 16; f.oy = 64; f.oz = -3; f.deployed = true; f.slots(P.pack(8, 64, 4))[0] = Sim.item("create:schematic", 1); f.slots(P.pack(8, 64, 4))[4] = Sim.item("minecraft:gunpowder", 5); go(s, cfg(), "scan 20"); { Sim w = wild(); s.brain.recipes = w.wild; s.recipes = w.recipes; } s.finish(900); s.brain.order(chat("cannon")); s.finish(k == 0 ? 9000 : 3000);
             check(k == 0 ? f.msg.equals("finished") : did("cannon_cannot"), all.stream().filter(q -> q.contains("not make") || q.contains("cannon_cannot") || q.contains("get")).toList() + " " + k + " " + f.state + " " + f.msg + " " + f.placed + "/" + f.total + " " + f.missing + where(s)); } });
         TESTS.put("get: some lie here, the rest is made of what is only here too", () -> { Sim s = wild(); s.time = 1000; s.give("minecraft:cracked_polished_blackstone_bricks", 10); s.give("minecraft:polished_blackstone_bricks", 30); s.give("minecraft:coal", 8); s.give("minecraft:furnace", 1); go(s, cfg(), "get minecraft:cracked_polished_blackstone_bricks 17"); s.brain.recipes = s.wild; s.run(200); check(all.stream().anyMatch(q -> q.contains("smelt 17")), "no smelting" + where(s)); });
+        TESTS.put("deposit: his portal gun stays on him", () -> { for (int k = 0; k < 5; k++) { Sim s = shop(6, 3, "minecraft:cobblestone", 64); Config c = cfg(); if (k == 4) c.keepOnMe = List.of(); s.give("minecraft:dirt", 64); s.give("minecraft:raw_copper", 40); if (k == 2) while (true) { int f = 0; for (int i = 0; i < 36; i++) if (s.inv[i].empty()) f++; if (f == 0) break; s.give("minecraft:rotten_flesh", 64); }
+            String gun = "portalgun:portal_gun"; go(s, c, "scan 32"); s.brain.recipes = rec(s); s.finish(2500); s.run(5); s.brain.order(chat(k == 1 ? "deposit all" : k == 3 ? "deposit portalgun:portal_gun" : "deposit junk")); s.finish(4000); s.run(10);
+            boolean out = k >= 3; check(s.count(gun) == (out ? 0 : 1), k + " guns on me " + s.count(gun) + where(s)); check(stored(s, 6, 64, 3, gun) == (out ? 1 : 0), k + " in the store"); if (k < 3) check(s.count("minecraft:dirt") <= 64 && stored(s, 6, 64, 3, "minecraft:raw_copper") == 40, k + " the rest stayed" + where(s)); } });
         TESTS.put("chests: only his own store, and never the one he said no to", () -> { for (int k = 0; k < 5; k++) { Sim s = builder(200, 0); go(s, cfg(), "stop"); String dim = s.dimension(); Chests c = s.brain.chests; s.brain.cfg.myStore = k != 1;
             Object[][] l = {{"toms_storage:crafting_terminal", 10, 6}, {"minecraft:chest", 30, 7}, {"minecraft:chest", 90, 500}, {"lootr:lootr_chest", 12, 90}};
             for (Object[] o : l) { if (k == 2 && o[2].equals(6)) continue; Chests.Rec r = new Chests.Rec(); r.dim = dim; r.block = (String) o[0]; r.pos = P.pack((Integer) o[1], 64, 200); r.slots = 27; r.free = 20; r.items.put("minecraft:diamond", (Integer) o[2]); r.off = k == 3 && o[2].equals(7); r.supply = k == 4 && o[2].equals(500); c.all.put(dim + "|" + o[1], r); }
@@ -791,6 +794,64 @@ public final class AllTests {
             if (k < 3) for (int i = 0; i < 130 + 40 * k; i++) { int x = 44 + r.nextInt(95), z = -40 + r.nextInt(80); s.box(x, 55, z, x, 68, z, log); } else { s.box(70, 55, -14 - k, 76, 66, 14 + k, s.STONE); s.box(58, 55, -14 - k, 70, 66, -12 - k, s.STONE); s.box(58, 55, 12 + k, 70, 66, 14 + k, s.STONE); }
             s.box(24, 64, -12, 34, 72, 12, s.AIR); s.x = 28; s.y = 64; s.z = 0.5; s.give("minecraft:oak_boat", 1); s.give("minecraft:bread", 8); s.yaw = -90; go(s, cfg(), "idle 1"); s.brain.recipes = s.wild; s.run(40); s.brain.order(chat("goto 158 0")); int still = 0, most = 0; double lx = 0, lz = 0; for (int i = 0; i < 4000 && s.brain.hasWork(); i++) { s.step(); if (s.ride != null) { if (i % 20 == 0) { if (Math.hypot(s.x - lx, s.z - lz) < 0.5) still += 20; else still = 0; most = Math.max(most, still); lx = s.x; lz = s.z; } } else still = 0; }
             boolean there = s.x > 150; if (there && s.sailed > 80 && most <= 40 && s.ticks < 1000) ok++; sb.append((there ? "there" : "at " + (int) s.x) + " in " + s.ticks + ", sailed " + (int) s.sailed + ", stood " + most + "; "); } info = sb.toString(); check(ok >= 5, info); });
+        // the big rings of Oldworld Gateways
+        TESTS.put("gateway: walks round the front of an open one", () -> {
+            StringBuilder sb = new StringBuilder(); int ok = 0;
+            for (int k = Integer.getInteger("K0", 0); k < 4; k++) {
+                Sim s = sim(); s.x = 0.5; s.z = 0.5; Sim.Gateway a = s.gateway(18 + k * 2, 68, k < 2 ? 5 : 2, false, 1), b = s.gateway(400, 68, 400, false, 1); s.link(a, b);
+                s.yaw = -90; go(s, cfg(), "goto 40 64 " + (k % 2 == 0 ? 0 : 4)); boolean there = s.finish(1800);
+                if (there && s.rides == 0 && s.x > 36) ok++; sb.append(s.rides + " rides, x " + (int) s.x + " in " + s.ticks + "; ");
+            } info = sb.toString(); check(ok == 4, info);
+        });
+        TESTS.put("gateway: pulled in by chance, goes on from there and knows the way", () -> {
+            Sim s = sim(); Sim.Gateway a = s.gateway(0, 68, 8, false, 1), b = s.gateway(200, 68, 60, true, -1); s.link(a, b); s.z = 5.7; s.yaw = 0;
+            go(s, cfg(), "goto 0 64 -30"); boolean there = s.finish(4000);
+            info = s.rides + " rides, " + where(s); check(there && s.rides >= 1 && !s.dead && Math.hypot(s.x, s.z + 30) < 4, info);
+            check(did("pulled into the gateway") && did("belong together"), "did not notice: " + all);
+            check(s.rides == 2, "did not take it back: " + info);
+        });
+        TESTS.put("gateway: the way between two houses once he went through", () -> {
+            StringBuilder sb = new StringBuilder(); int ok = 0;
+            // the opening level with the ground, one above it, and the same with stairs to it
+            for (int k = 0; k < 3; k++) for (int q = 0; q < 2; q++) {
+                int up = k == 0 ? 68 : 69; Sim s = sim(); s.x = -7.5; s.z = -9.5; Sim.Gateway a = s.gateway(0, up, 8, q == 1, 1), b = s.gateway(230, up, 40, q == 0, -1); s.link(a, b);
+                if (k == 2) { if (q == 1) s.box(-6, 64, 7, -1, 64, 9, s.STONE); else s.box(-1, 64, 2, 1, 64, 7, s.STONE); }
+                s.yaw = q == 1 ? -60 : -30; s.start(cfg()); s.brain.logger = l -> { all.add(l); if (System.getenv("DBG") != null) System.out.println(l); }; all.clear(); s.run(30);
+                // he plays himself and goes through: I only watch
+                s.x = q == 1 ? -1.5 : 0.5; s.z = q == 1 ? 8.5 : 6.5; s.y = up - 4; s.vy = 0.42; for (int i = 0; i < 60 && s.rides == 0; i++) s.run(1);
+                for (int i = 0; i < 12; i++) { s.yaw = (float) Math.toDegrees(Math.atan2(-(230 - s.x), 40 - s.z)); s.pitch = -10; s.head.sync(s.yaw, s.pitch); s.run(10); }
+                int one = s.rides; s.brain.order(chat("goto -10 64 -12")); boolean back = s.finish(2500); int two = s.rides, t = s.ticks;
+                s.brain.order(chat("goto 225 64 12")); boolean again = s.finish(2500);
+                boolean good = one == 1 && back && again && two == 2 && s.rides == 3 && Math.hypot(s.x - 225, s.z - 12) < 4; if (good) ok++;
+                sb.append(k + "/" + q + " " + one + two + s.rides + " in " + (s.ticks - t) + (good ? "" : " BAD " + where(s)) + "; ");
+            } info = sb.toString(); check(ok == 6, info);
+        });
+        TESTS.put("gateway: rebuilt to open the other way", () -> {
+            Sim s = sim(); Sim.Gateway a = s.gateway(0, 68, 0, false, 1), b = s.gateway(200, 68, 0, false, 1); s.link(a, b); s.x = -8; s.z = -14.5; s.yaw = -30; s.start(cfg()); s.brain.logger = l -> { all.add(l); if (System.getenv("DBG") != null) System.out.println(l); }; all.clear(); s.run(40);
+            s.x = 0.5; s.z = -2.5; for (int i = 0; i < 60 && s.rides == 0; i++) s.run(1); s.run(40); s.yaw = 0; s.pitch = -5; s.head.sync(0, -5); s.run(60);
+            check(did("belong together"), "no link: " + all);
+            // he takes a few blocks out over there and puts them back, and now the tunnel goes the other way
+            s.open(b, false); for (int u = -1; u <= 1; u++) s.set(200 + u, 73, 0, s.AIR); s.run(60); for (int u = -1; u <= 1; u++) s.set(200 + u, 73, 0, s.OBSIDIAN); s.set(200, 73, 0, s.get(200, 63, 0)); b.tunnel = -1; s.open(b, true); s.run(80);
+            Rift.Ring r = null; for (Rift.Ring q : s.brain.rift.rings) if (q.x == 200) r = q; check(r != null && r.tunnel == -1, "still thinks it is open the old way");
+            int n = s.rides; s.brain.order(chat("goto 0 64 -20")); boolean there = s.finish(2500); info = (s.rides - n) + " rides in " + s.ticks; check(there && s.rides == n + 1 && Math.hypot(s.x, s.z + 20) < 4, info + where(s));
+        });
+        TESTS.put("gateway: shut, so on foot", () -> {
+            Sim s = sim(); Sim.Gateway a = s.gateway(0, 68, 20, false, 1), b = s.gateway(200, 68, 40, true, -1); s.link(a, b); s.yaw = 0; s.pitch = -5; s.start(cfg()); s.run(40);
+            Rift.Ring r = s.brain.rift.rings.isEmpty() ? null : s.brain.rift.rings.get(0); check(r != null && r.tunnel == 1, "not seen: " + s.brain.rift.rings.size());
+            s.x = 0.5; s.z = 18.5; for (int i = 0; i < 60 && s.rides == 0; i++) s.run(1); check(s.rides == 1, "did not go through");
+            s.run(100); s.x = 0.5; s.z = -20.5; s.y = 64; s.coolGate = 0; s.run(5); s.yaw = 180; s.head.sync(180, 0); s.open(a, false); s.open(b, false); check(r.tunnel == 1, "knows it without looking");
+            all.clear(); s.brain.logger = l -> { all.add(l); if (System.getenv("DBG") != null) System.out.println(l); };
+            s.brain.order(chat("goto 200 64 10")); boolean there = s.finish(4000);
+            info = s.rides + " rides, looked at it " + did("is shut") + ", " + where(s); check(there && s.rides == 1 && s.x > 190, info);
+        });
+        TESTS.put("gateway: a way nobody went is no way", () -> {
+            Sim s = sim(); s.link(s.gateway(0, 68, 20, false, 1), s.gateway(200, 68, 20, false, 1)); s.yaw = 0; go(s, cfg(), "goto 190 64 0"); boolean there = s.finish(4000); info = s.rides + " rides"; check(there && s.rides == 0, info + where(s));
+        });
+        TESTS.put("gateway: kept over a restart, never dug at", () -> {
+            Sim s = sim(); s.link(s.gateway(0, 68, 12, false, 1), s.gateway(200, 68, 20, false, 1)); s.yaw = 0; s.give("minecraft:iron_pickaxe", 1); s.start(cfg()); s.run(40); check(s.brain.rift.rings.size() == 1, "rings " + s.brain.rift.rings.size());
+            Rift.Ring r = s.brain.rift.rings.get(0); check(r.x == 0 && r.y == 68 && r.z == 12 && !r.alongX && r.tunnel == 1, "wrong " + r.x + " " + r.y + " " + r.z);
+            check(s.brain.care().at(1, 63, 12, s.in(1, 63, 12)) >= Care.NEVER, "the ring is not kept"); check(s.brain.care().inTheWay(0, 64, 10) > 0, "would build in front of it"); check(s.brain.care().inTheWay(0, 64, 5) == 0, "too wide");
+        });
         TESTS.put("boat: over a wide water", () -> { StringBuilder sb = new StringBuilder(); int ok = 0; for (int k = 0; k < 5; k++) { Sim s = wild(); s.time = 1000; int far = 140 + 20 * k; s.box(35, 55, -90, far, 63, 90, s.WATER); if (k == 3) s.box(80, 55, -6, 84, 66, 6, s.STONE); s.x = 28; s.z = 0.5; s.y = 71; s.box(24, 64, -12, 34, 72, 12, s.AIR); s.y = 64; if (k % 2 == 0) s.give("minecraft:oak_boat", 1); else s.give("minecraft:oak_planks", 12); s.give("minecraft:crafting_table", 1); s.give("minecraft:bread", 8); s.yaw = -90; go(s, cfg(), "idle 1"); s.brain.recipes = s.wild; s.run(40); s.brain.order(chat("goto " + (far + 8) + " " + (k * 6 - 12))); s.finish(4000); int boats = s.count("minecraft:oak_boat"); boolean there = s.x > far; if (there && s.sailed > 60 && boats == 1) ok++; sb.append((there ? "there" : "at " + (int) s.x) + " in " + s.ticks + ", sailed " + (int) s.sailed + ", boats kept " + boats + "; "); } info = sb.toString(); check(ok >= 4, info); });
         TESTS.put("lava: through the portal next door, not to the bottom of the world", () -> { Sim s = wild(); s.time = 2000; s.armor = 15; s.food = 20; s.dark = false; int por = s.reg("minecraft:nether_portal", Cells.PORTAL, 0, -1, "", false); s.box(8, 64, 0, 8, 66, 1, por); s.box(8, 63, -1, 8, 63, 2, s.STONE); s.give("minecraft:bucket", 1); s.give("minecraft:iron_pickaxe", 1); s.give("minecraft:cobblestone", 40); s.brain = null; s.start(cfg()); s.brain.recipes = s.wild; all.clear(); last.clear(); s.brain.logger = l -> { all.add(l); last.add(l); if (System.getenv("DBG") != null) System.out.println(l); if (last.size() > 8) last.poll(); }; s.run(30); s.brain.setHome(); s.brain.portals.put("minecraft:the_nether", P.pack(8, 64, 0)); s.brain.order(chat("get lava_bucket 1")); int in = 0; boolean was = false; for (int t = 0; t < 9000 && s.brain.hasTask("get"); t += 10) { s.run(10); boolean at = Math.abs(s.x - 8.5) < 0.8 && s.z > -0.3 && s.z < 2.3; in = at && s.brain.hasTask("travel") ? in + 10 : 0; if (in >= 80) { in = 0; if (s.dim.endsWith("nether")) s.dim = "minecraft:overworld"; else { s.dim = "minecraft:the_nether"; was = true; s.box(20, 62, -4, 26, 63, 4, s.LAVA); } } } check(was, "never went through " + where(s)); check(s.count("minecraft:lava_bucket") == 1 && s.dim.endsWith("overworld"), s.dim + " " + where(s)); info = s.ticks + " ticks"; });
         TESTS.put("lava: a tunnel through rock full of hidden pockets", () -> { int dead = 0, there = 0; double hp = 0; StringBuilder sb = new StringBuilder(); int runs = Integer.getInteger("LAVAS", 12); for (int k = 0; k < runs; k++) { Sim s = sim(); s.hotFlows = 10; s.dark = true; s.dim = "minecraft:the_nether"; s.armor = 15; int rack = s.reg("minecraft:netherrack", Cells.FULL | Cells.OPAQUE, 1, 0.4, "pickaxe", true); s.box(-12, 40, -30, 80, 90, 30, rack); s.box(-1, 64, -1, 1, 66, 1, s.AIR); Random r = new Random(k); for (int i = 0; i < 900; i++) { int x = 4 + r.nextInt(70), y = 56 + r.nextInt(18), z = r.nextInt(50) - 25; s.box(x, y, z, x + r.nextInt(2), y + r.nextInt(2), z + r.nextInt(2), s.LAVA); } s.box(-3, 62, -3, 3, 62, 3, rack); s.box(-2, 63, -2, 2, 63, 2, rack);

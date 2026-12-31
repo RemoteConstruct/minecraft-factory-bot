@@ -511,7 +511,7 @@ final class Sim implements WorldEye, Avatar {
         if (menu != null) out.clear();
         hands();
         if (!slip.isEmpty() || !sand.isEmpty()) slide();
-        move();
+        move(); gateways();
         mobs();
         if (fake != null) fake.step();
         if (game % 4 == 0) guard();
@@ -762,6 +762,43 @@ final class Sim implements WorldEye, Avatar {
         for (int bx = P.floor(px - 0.3); bx <= P.floor(px + 0.2999999); bx++) for (int bz = P.floor(pz - 0.3); bz <= P.floor(pz + 0.2999999); bz++)
             for (int by = P.floor(py) - 1; by <= P.floor(py + 1.7999); by++) { double t = top(bx, by, bz); if (t > 0 && by < py + 1.8 - 1e-7 && by + t > py + 1e-7) return false; }
         return true;
+    }
+    /** One ring of Oldworld Gateways as its classes do it: the pull, the glass tunnel, and where it throws one out. */
+    static final class Gateway { int x, y, z, tunnel; boolean alongX, open; Gateway other; double was; }
+    final List<Gateway> rings = new ArrayList<>(); int coolGate, rides; private int lampId, riftId;
+    /** @param y the middle of it, five above its lowest block */
+    Gateway gateway(int x, int y, int z, boolean alongX, int tunnel) {
+        if (lampId == 0) { lampId = reg("minecraft:redstone_lamp[lit=false]", Cells.FULL | Cells.OPAQUE, 1, 0.3, "", false); riftId = reg("oldworld_gateways:blue_rift_glass[flow_phase=0]", Cells.FULL, 1, -1, "", false); }
+        Gateway g = new Gateway(); g.x = x; g.y = y; g.z = z; g.alongX = alongX; g.tunnel = tunnel; rings.add(g);
+        String[] rows = {"....###....", "..##...##..", ".#.......#.", ".#.......#.", "#.........#", "#.........#", "#.........#", ".#.......#.", ".#.......#.", "..##...##..", "....###...."};
+        for (int v = -5; v <= 5; v++) for (int u = -5; u <= 5; u++) if (rows[v + 5].charAt(u + 5) == '#') put(g, u, v, 0, u == 0 || v == 0 ? lampId : OBSIDIAN);
+        return g;
+    }
+    private void put(Gateway g, int u, int v, int d, int b) { set(g.x + (g.alongX ? d * g.tunnel : u), g.y + v, g.z + (g.alongX ? u : d * g.tunnel), b); }
+    void open(Gateway g, boolean on) {
+        g.open = on;
+        for (int d = 1; d <= 9; d++) { double r = Math.max(2, 4.45 - 0.27 * d); int drop = (int) Math.round(0.24 * d);
+            for (int u = -5; u <= 5; u++) for (int v = -5; v <= 5; v++) {
+                double y = v + drop, q = Math.hypot(u, y < 0 ? y * r / (5 - drop) : y);
+                boolean shell = v == -5 && q <= r + 0.52 || d == 9 && q <= r + 0.1 || d == 7 && v == 1 && Math.abs(u) <= 1 || Math.abs(q - r) <= 0.52;
+                if (shell) put(g, u, v, d, on ? riftId : AIR); else if (q <= r + 0.65) put(g, u, v, d, AIR);
+            } }
+    }
+    void link(Gateway a, Gateway b) { a.other = b; b.other = a; open(a, true); open(b, true); }
+    void gateways() {
+        if (coolGate > 0) { coolGate--; for (Gateway g : rings) g.was = -99; return; }
+        for (Gateway g : rings) if (g.open) {
+            double d = (g.alongX ? x - g.x - 0.5 : z - g.z - 0.5) * g.tunnel, u = g.alongX ? z - g.z - 0.5 : x - g.x - 0.5, mid = y + 0.9 - g.y - 0.5;
+            double a = Math.max(0, Math.abs(u) - 0.3), c = Math.max(0, Math.abs(mid) - 0.9); boolean fits = a * a + c * c <= 4.45 * 4.45;
+            if (d < -3 || d > 9.75 || !fits) continue;
+            if (d >= 2.5) {
+                Gateway o = g.other; int f = -o.tunnel; x = o.x + 0.5 + (o.alongX ? f * 1.95 : 0); z = o.z + 0.5 + (o.alongX ? 0 : f * 1.95); y = o.y + 0.5 - 3.4;
+                vx = o.alongX ? f * 1.55 : 0; vz = o.alongX ? 0 : f * 1.55; vy = 0.16; yaw = o.alongX ? f > 0 ? -90 : 90 : f > 0 ? 0 : 180; head.sync(yaw, pitch); fall = 0; ground = false; coolGate = 60; rides++; return;
+            }
+            // nobody walks out of that: it is set anew every tick
+            if (g.alongX) { vx = Math.abs(vx) * 0.94 > 0.62 ? vx * 0.94 : 0.62 * g.tunnel; vz = vz * 0.94 - u * 0.1; } else { vz = Math.abs(vz) * 0.94 > 0.62 ? vz * 0.94 : 0.62 * g.tunnel; vx = vx * 0.94 - u * 0.1; }
+            vy *= 0.94; fall = 0;
+        }
     }
     void move() {
         if (sleeping) return;

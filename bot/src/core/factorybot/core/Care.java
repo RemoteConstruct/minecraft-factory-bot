@@ -48,6 +48,11 @@ public final class Care {
             int[] q = b.stations.box(s);
             c.boxes.add(new Box(q[0], q[1], q[2], q[3], q[4], q[5], MACHINE, s.id));
         }
+        // a broken ring is a hole in the world, and in front of an open one nobody works
+        for (Rift.Ring r : b.rift.rings) if (r.dim.equals(dim)) {
+            int[] p = r.cell(-5, -5, r.tunnel == 0 ? 0 : -(int) Rift.PULL), q = r.cell(5, 5, r.tunnel == 0 ? 0 : Rift.DEEP + 1);
+            c.boxes.add(new Box(Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2]), Math.max(p[0], q[0]), q[1], Math.max(p[2], q[2]), MACHINE, "a gateway"));
+        }
         for (Pit p : b.pits) if (p.dim.equals(dim)) c.boxes.add(new Box(Math.min(p.x, p.x + p.hx * p.hall), p.y - 1, Math.min(p.z, p.z + p.hz * p.hall), Math.max(p.x, p.x + p.hx * p.hall), p.y - 1, Math.max(p.z, p.z + p.hz * p.hall), STAIRS, "the hall of my mine"));
         if (b.home != null && b.home.dim().equals(dim) && b.cfg.protectHome) {
             int x = P.x(b.home.pos()), y = P.y(b.home.pos()), z = P.z(b.home.pos()), r = Math.min(b.cfg.homeRadius, 14);

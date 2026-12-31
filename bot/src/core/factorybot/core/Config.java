@@ -20,6 +20,8 @@ public final class Config {
     /** With a bed at home: start afresh when starving with nothing to eat anywhere. */ public boolean deathReset = true;
     /** Places chosen by the player, see {@link Places}. */ public int[] homeSpot, oldBase, mineArea, mineDoor, castleSpot; public List<int[]> keepAway = List.of();
     public boolean serverSleep;
+    /** Parts of names of things that never leave the bag by themselves. */ public List<String> keepOnMe = List.of("portal_gun");
+    boolean stays(ItemView i) { if (!i.empty()) for (String w : keepOnMe) if (i.id.contains(w)) return true; return false; }
     public String night = "work", oreSearch = "ask";
 
     record Key(String name, String help, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {}
@@ -47,6 +49,7 @@ public final class Config {
         k.add(new Key("fell_whole_tree", "Always finish a tree that was started, even past the number asked for.", () -> "" + fellWholeTree, v -> fellWholeTree = bool(v)));
         k.add(new Key("max_tree_logs", "Trees with more logs than this are not finished.", () -> "" + maxTreeLogs, v -> maxTreeLogs = num(v, 4, 400)));
         k.add(new Key("replant_trees", "Put a sapling back where the tree stood when there is one in the bag.", () -> "" + replantTrees, v -> replantTrees = bool(v)));
+        k.add(new Key("keep_on_me", "Things that stay on you: never put into a chest or thrown away unless you name them. Names or parts of names with commas between.", () -> String.join(", ", keepOnMe), v -> { List<String> q = new ArrayList<>(); for (String w : v.toLowerCase(Locale.ROOT).split(",")) if (!w.isBlank()) q.add(w.trim().replace(' ', '_')); keepOnMe = q; }));
         k.add(new Key("only_my_storage", "On your orders, take things only from your storage terminal and the chests within 48 blocks of it (and those beside the cannon). false = from any chest it has ever looked into.", () -> "" + myStore, v -> myStore = bool(v)));
         k.add(new Key("auto_gather_for_builds", "Get missing building materials by itself instead of stopping.", () -> "" + autoGather, v -> autoGather = bool(v)));
         k.add(new Key("barrel_room", "Build a room of barrels at home and keep everything in there.", () -> "" + barrelRoom, v -> barrelRoom = bool(v)));

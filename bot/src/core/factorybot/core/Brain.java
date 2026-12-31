@@ -207,6 +207,8 @@ public final class Brain {
     public final Plan plan = new Plan();
     /** Where the portal stands in each dimension. */
     public final Map<String, Long> portals = new HashMap<>();
+    /** Big rings that take me from one place to another. */
+    public final Rift rift = new Rift(this);
     /** Set when the claim mod is there. */
     public Claims claims;
     void diary(String s) { link.diary(s); }
@@ -784,7 +786,7 @@ public final class Brain {
         vision.sightings.clear();
         skyPos = Long.MIN_VALUE; crumbs.clear(); plugs.clear(); dryWater.clear(); lowGround.clear(); pits.clear(); burrow.clear(); hot = null; mine = null; mineDim = ""; scanTick = Long.MIN_VALUE; trail.clear(); picks.clear();
         been.clear(); avoid.clear(); freshSeen.clear(); foreign.clear(); leaks.clear(); walling.clear(); brink.clear(); opened.clear(); gasps.clear(); stoodAt = Long.MIN_VALUE; herds.clear(); caves.clear(); peering = false; mouths = null; mouthX = 1e9; looked = -99999;
-        barred.clear();
+        barred.clear(); rift.anew();
         nav.stop();
         survival.reset();
         if (newWorld) {
@@ -798,7 +800,7 @@ public final class Brain {
             farm = Long.MIN_VALUE; farmed = 0; farmDim = ""; bedAt = Long.MIN_VALUE; freshStart = -99999;
             stations.built.clear();
             oldGear = null;
-            plan.reset(); portals.clear();
+            plan.reset(); portals.clear(); rift.rings.clear();
             chests.all.clear();
             if (dir != null) {
                 try {
@@ -817,6 +819,7 @@ public final class Brain {
                         if (o.has("plan")) try { plan.fromJson(o.getAsJsonObject("plan")); } catch (RuntimeException e) { log("saved plan was not readable: " + e); }
                         if (o.has("route") && route.isEmpty()) { JsonObject q = o.getAsJsonObject("route"); routeDim = q.get("dimension").getAsString(); for (JsonElement r : q.getAsJsonArray("at")) route.add(r.getAsLong()); }
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
+                        if (o.has("gateways")) rift.read(o.getAsJsonArray("gateways"));
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
                         if (o.has("burrow")) burrow.read(o.getAsJsonArray("burrow"));
                         if (o.has("pits")) for (JsonElement e : o.getAsJsonArray("pits")) pits.add(Pit.from(e.getAsJsonObject()));
@@ -870,6 +873,7 @@ public final class Brain {
         o.add("plan", plan.toJson());
         if (route.size() > 5 && route.size() < 800) { JsonObject q = new JsonObject(); q.addProperty("dimension", routeDim); JsonArray r = new JsonArray(); route.forEach(r::add); q.add("at", r); o.add("route", q); }
         if (!portals.isEmpty()) { JsonObject q = new JsonObject(); portals.forEach(q::addProperty); o.add("portals", q); }
+        if (!rift.rings.isEmpty()) o.add("gateways", rift.json());
         if (oldGear != null) o.add("old_gear", oldGear);
         if (burrow.size() > 0) o.add("burrow", burrow.json());
         if (!pits.isEmpty()) { JsonArray q = new JsonArray(); for (Pit p : pits) q.add(p.json()); o.add("pits", q); }
@@ -989,6 +993,7 @@ public final class Brain {
 
     /** Call when the player has died while the bot was in charge or paused. */
     public void died(String cause) {
+        rift.anew();
         if (run == Run.DEAD) return;
         boolean ours = run == Run.RUNNING && (hasWork() || plan.on);
         fetching = ours && !hasTask("recover_items");
@@ -1069,6 +1074,7 @@ public final class Brain {
     private boolean waits() { return siege >= 2 || Math.hypot(me.x() - P.x(deathPos) - 0.5, me.z() - P.z(deathPos) - 0.5) < 48 && deathDim.equals(dim) && (tough(killer) || siege == 1 && shooter(killer)); }
     /** Call once the player is alive again. */
     public void respawned() {
+        rift.anew();
         if (run != Run.DEAD) return;
         run = Run.STOPPED;
         if (plan.on) { run = Run.RUNNING; diary("Back alive."); }
@@ -1309,6 +1315,7 @@ public final class Brain {
         tick++;
         // the player went there himself in between: whatever lay there he has seen, and taken or left
         if (tick % 20 == 0 && run != Run.RUNNING && run != Run.DEAD && !me.dead() && graves.removeIf(g -> !g.moved && g.dim.equals(dim) && P.dist(g.at, me.x(), me.y(), me.z()) < 6)) { log("the player was at the place where I died himself: nothing to fetch there any more"); save(); }
+        rift.tick();
         if (me.onGround()) { stoodAt = P.pack(P.floor(me.x()), me.footY(), P.floor(me.z())); }
         long real = System.nanoTime();
         if (lastReal != 0 && real - lastReal > 1_500_000_000L) log("the game stood still for " + (real - lastReal) / 100_000_000L / 10.0 + " s at " + place());

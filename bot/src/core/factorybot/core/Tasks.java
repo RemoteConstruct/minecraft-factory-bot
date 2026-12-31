@@ -13,6 +13,7 @@ public final class Tasks {
             double[] t = g instanceof Goal.Column c ? new double[] {c.gx() + 0.5, c.gz() + 0.5} : g instanceof Goal.Near n ? new double[] {n.gx() + 0.5, n.gz() + 0.5} : null;
             if (t != null && Sail.worth(b, t[0], t[1])) { b.nav.stop(); b.push(new Sail(b, t[0], t[1], null).within(420), "that is a long way over water"); return Nav.State.MOVING; }
         }
+        if (!s.flee && !s.underground && !s.brief) { Rift.Ring r = b.rift.shortcut(g); if (r != null) { b.nav.stop(); b.push(new Rift.Through(b, r).within(420), "the gateway is much shorter"); return Nav.State.MOVING; } }
         b.nav.go(g, s);
         return b.nav.tick(out);
     }
@@ -2071,7 +2072,7 @@ public final class Tasks {
             List<Integer> l = rubble(b);
             if (under <= 0 || !b.worths.known()) return l;
             List<Integer> k = new ArrayList<>();
-            for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !l.contains(s) && !b.wanted(i.id) && b.worths.price(i) < under) k.add(s); }
+            for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !b.cfg.stays(i) && !l.contains(s) && !b.wanted(i.id) && b.worths.price(i) < under) k.add(s); }
             k.sort(Comparator.comparingDouble(s -> b.worths.price(b.me.bag().get(s))));
             for (int s : k) if (b.bag.free() + l.size() < 10) l.add(s);
             return l;
@@ -2174,6 +2175,7 @@ public final class Tasks {
                 k.sort(Comparator.comparingDouble(s -> b.worths.price(b.me.bag().get(s))));
                 for (int s : k) if (b.bag.free() + l.size() < 5) l.add(s);
             }
+            l.removeIf(k -> b.cfg.stays(b.me.bag().get(k)));
             return l;
         }
         public R tick(Out out) {
@@ -2293,8 +2295,8 @@ public final class Tasks {
                 for (int i = 0; i < m.own; i++) if (!m.slots.get(i).empty() && (top < 0 || b.worths.price(m.slots.get(i)) > b.worths.price(m.slots.get(top)))) top = i;
                 if (top >= 0 && ++empties <= 160) {
                     if (b.bag.free() > 0) { b.me.click(top, 0, Avatar.Click.QUICK); taken++; return R.RUN; }
-                    for (int s = 0; s < 36; s++) if (low < 0 || b.worths.price(b.me.bag().get(s)) < b.worths.price(b.me.bag().get(low))) low = s;
-                    if (b.worths.price(b.me.bag().get(low)) + 2 < b.worths.price(m.slots.get(top))) { left.add(b.me.bag().get(low).id); b.me.click(m.mine[low], 1, Avatar.Click.THROW); return R.RUN; }
+                    for (int s = 0; s < 36; s++) if (!b.cfg.stays(b.me.bag().get(s))) if (low < 0 || b.worths.price(b.me.bag().get(s)) < b.worths.price(b.me.bag().get(low))) low = s;
+                    if (low >= 0 && b.worths.price(b.me.bag().get(low)) + 2 < b.worths.price(m.slots.get(top))) { left.add(b.me.bag().get(low).id); b.me.click(m.mine[low], 1, Avatar.Click.THROW); return R.RUN; }
                 }
                 b.me.closeMenu();
                 b.push(new Collect(b, i -> !left.contains(i), 10, 12), "loose things");
@@ -2828,7 +2830,7 @@ public final class Tasks {
         private Split split;
         public Deposit(Brain b, String what, int n, Long pos) { super(b, "deposit"); this.what = what; left = n; all = n <= 0; fixed = pos; note = what; }
         private boolean match(ItemView i) {
-            if (i.empty()) return false;
+            if (i.empty() || b.cfg.stays(i) && !i.id.equals(what)) return false;
             if (what.equals("all")) return true;
             if (what.equals("spare")) return hold.contains(i.slot);
             if (!what.equals("junk")) return i.id.equals(what);
@@ -2879,6 +2881,7 @@ public final class Tasks {
             // best first: strong tools, then those with the most left in them, then big stacks
             l.sort(Comparator.comparingDouble(i -> i.maxDamage > 0 ? -Math.min(i.left(), 400) - i.attack * 60 - (i.id.contains("diamond") || i.id.contains("netherite") ? 1000 : 0) : i.nutrition > 0 ? -i.nutrition * (double) i.count : -i.count - (i.id.equals("minecraft:cobblestone") ? 100 : 0)));
             for (ItemView i : l) {
+                if (b.cfg.stays(i)) { hold.add(i.slot); continue; }
                 if (spareArmour(b, i)) continue;
                 String k = i.kind.equals("torch") ? "torch" : !i.kind.isEmpty() ? i.kind : i.maxDamage > 0 ? i.id : i.nutrition > 0 && !i.riskyFood ? "food" : i.id.equals("minecraft:stick") ? "stick" : i.id.equals("minecraft:crafting_table") ? "table" : i.id.equals("minecraft:water_bucket") ? "bucket" : i.id.endsWith("blaze_burner") ? "burner" : i.building ? "build" : "";
                 int most = switch (k) { case "" -> 0; case "pickaxe" -> 3; case "food", "torch" -> 2; default -> 1; };
@@ -2967,7 +2970,7 @@ public final class Tasks {
         /** The stack in the bag that is worth least, and less than what I came for; or -1. */
         private int low() {
             int low = -1; double lp = b.worths.value(id, Math.min(left, 64));
-            for (int s = 0; s < 36; s++) { ItemView v = b.me.bag().get(s); if (v.empty() || v.id.equals(id) || v.maxDamage > 0 || v.nutrition > 0 || b.wanted(v.id)) continue; double p = b.worths.price(v); if (p < lp) { lp = p; low = s; } }
+            for (int s = 0; s < 36; s++) { ItemView v = b.me.bag().get(s); if (v.empty() || b.cfg.stays(v) || v.id.equals(id) || v.maxDamage > 0 || v.nutrition > 0 || b.wanted(v.id)) continue; double p = b.worths.price(v); if (p < lp) { lp = p; low = s; } }
             return low;
         }
         /** Leave this container alone. */
