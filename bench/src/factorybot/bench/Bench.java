@@ -164,6 +164,33 @@ public final class Bench {
             if (ticks % 200 == 0 && ticks > 220) { String l = brain.status() + " | " + brain.stations.toJson(); if (!l.equals(was)) LOG.info("[bench] own: {}", was = l); }
         } catch (Exception e) { LOG.error("[bench] own", e); }
     }
+    private int packStep; private String packTold = "";
+    /** A backpack with a stack upgrade in the back slot: read, take, put, and stow by itself with a full bag. */
+    private void packTest() {
+        try {
+            int y = 200; var I = net.minecraft.core.registries.BuiltInRegistries.ITEM; var P0 = me.player();
+            java.util.function.BiFunction<String, Integer, net.minecraft.world.item.ItemStack> st = (id, n) -> new net.minecraft.world.item.ItemStack(I.get(net.minecraft.resources.ResourceLocation.parse(id)), n);
+            if (ticks == 100) {
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) put(x, y, z, "minecraft:stone");
+                P0.teleportTo(0.5, y + 1, 0.5); me.level().setDayTime(1000); me.level().getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, me.level().getServer());
+                var bp = st.apply("sophisticatedbackpacks:iron_backpack", 1);
+                var w = net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper.fromStack(bp);
+                w.getContentsUuid(); w.getInventoryHandler();
+                if (w.getUpgradeHandler().getSlots() > 0) w.getUpgradeHandler().setStackInSlot(0, st.apply("sophisticatedbackpacks:stack_upgrade_tier_1", 1));
+                w.getInventoryHandler().setStackInSlot(0, st.apply("minecraft:iron_ingot", 120)); w.getInventoryHandler().setStackInSlot(1, st.apply("minecraft:andesite", 40));
+                String how = System.getProperty("pack");
+                if (how.equals("chest")) P0.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, bp); else if (how.equals("bag")) P0.getInventory().setItem(20, bp); else top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(P0).get().setEquippedCurio("back", 0, bp);
+                P0.getInventory().add(st.apply("minecraft:cobblestone", 50)); P0.getInventory().add(st.apply("minecraft:gold_ingot", 9));
+                LOG.info("[shop] backpack worn as {}: seen {}, slots {}, upgrades {}", how, body.hasPack(), w.getInventoryHandler().getSlots(), w.getUpgradeHandler().getSlots());
+            }
+            String[] orders = {"scan 8", "withdraw iron_ingot 100", "withdraw andesite 10", "deposit gold_ingot 5"};
+            if (ticks < 180 || brain.hasWork() || ticks % 5 != 0) return;
+            if (packStep > 0 && packTold.isEmpty()) { packTold = "x"; StringBuilder b = new StringBuilder(); for (String i : List.of("iron_ingot", "andesite", "gold_ingot", "cobblestone")) { int n = 0; for (var q : P0.getInventory().items) if (I.getKey(q.getItem()).getPath().equals(i)) n += q.getCount(); b.append(i).append(" bag ").append(n).append(" known in pack ").append(brain.chests.pack() == null ? -1 : brain.chests.pack().items.getOrDefault("minecraft:" + i, 0)).append("; "); } LOG.info("[shop] after {}: {}", packStep <= orders.length ? orders[packStep - 1] : "full bag", b); }
+            if (packStep < orders.length) { packTold = ""; LOG.info("[shop] {} -> {}", orders[packStep], brain.order(Orders.fromChat(orders[packStep]))); packStep++; }
+            else if (packStep == orders.length) { packStep++; for (int i = 0; i < 36; i++) if (P0.getInventory().getItem(i).isEmpty()) P0.getInventory().setItem(i, st.apply(i % 2 == 0 ? "minecraft:lapis_lazuli" : "minecraft:redstone", 64)); brain.order(Orders.fromChat("idle 20")); packTold = ""; }
+            else if (packStep == orders.length + 1) { packStep++; int e = 0; for (var q : P0.getInventory().items) if (q.isEmpty()) e++; LOG.info("[shop] empty slots after the full bag: {}, pack {}", e, brain.chests.pack() == null ? "?" : brain.chests.pack().items); LOG.info("[shop] OVER"); }
+        } catch (Exception e) { LOG.error("[shop]", e); }
+    }
     /** A vault and two chests behind Tom's storage terminal: read it, take from it, put into it. */
     private int shopStep; private String shopDid = "";
     private long inVault(String id) { var h = me.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, new net.minecraft.core.BlockPos(0, 202, -4), null); long n = 0; if (h != null) for (int i = 0; i < h.getSlots(); i++) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(h.getStackInSlot(i).getItem()).toString().equals(id)) n += h.getStackInSlot(i).getCount(); return n; }
@@ -242,6 +269,28 @@ public final class Bench {
             }
         } catch (Exception e) { LOG.error("[print]", e); }
     }
+    private int fixStep;
+    /** His cannon, his chest, his schematic in it, but in the wrong place: does the bot see it and put it right? */
+    private void fixTest() {
+        try {
+            int y = 200; String f = "evil_castle_1_floor"; var L = me.level(); var cp = new net.minecraft.core.BlockPos(-10, y + 1, 30);
+            if (ticks == 100) {
+                for (int x = -24; x <= 10; x++) for (int z = 16; z <= 44; z++) put(x, y, z, "minecraft:stone");
+                me.player().teleportTo(-14.5, y + 1, 28.5); me.level().setDayTime(1000); L.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, L.getServer());
+                Files.createDirectories(com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR); Files.copy(Path.of("/tmp/parts/" + f + ".nbt"), com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR.resolve(f + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+                Path up = com.simibubi.create.foundation.utility.CreatePaths.UPLOADED_SCHEMATICS_DIR.resolve("Bench"); Files.createDirectories(up); Files.copy(Path.of("/tmp/parts/" + f + ".nbt"), up.resolve(f + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
+                put(-10, y + 1, 30, "create:schematicannon"); put(-10, y + 1, 29, "minecraft:chest"); ((net.minecraft.world.Container) L.getBlockEntity(cp.north())).setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+                var it = com.simibubi.create.content.schematics.SchematicItem.create(L, f + ".nbt", "Bench");
+                it.set(com.simibubi.create.AllDataComponents.SCHEMATIC_ANCHOR, new net.minecraft.core.BlockPos(3, y + 2, 7)); it.set(com.simibubi.create.AllDataComponents.SCHEMATIC_DEPLOYED, true); it.set(com.simibubi.create.AllDataComponents.SCHEMATIC_ROTATION, net.minecraft.world.level.block.Rotation.CLOCKWISE_90);
+                ((com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity) L.getBlockEntity(cp)).inventory.setStackInSlot(0, it);
+            }
+            String[] o = {"build " + f + " 0 " + y + " 10", "cannon check", "cannon fix", "cannon check"};
+            if (ticks < 180 || ticks % 5 != 0 || brain.hasWork()) { if (fixStep == 1 && ticks > 200 && ticks % 40 == 0) brain.order(Orders.fromChat("stop")); return; }
+            cfg.autoGather = false;
+            if (fixStep < o.length) { LOG.info("[shop] {} -> {}", o[fixStep], brain.order(Orders.fromChat(o[fixStep]))); fixStep++; }
+            else if (fixStep == o.length) { fixStep++; var c = (com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity) L.getBlockEntity(cp); var it = c.inventory.getStackInSlot(0); LOG.info("[shop] in the cannon {} at {} turned {}, state {}, chest {}", it, it.get(com.simibubi.create.AllDataComponents.SCHEMATIC_ANCHOR), it.get(com.simibubi.create.AllDataComponents.SCHEMATIC_ROTATION), c.state, ((net.minecraft.world.Container) L.getBlockEntity(cp.north())).getItem(0)); LOG.info("[shop] OVER"); }
+        } catch (Exception e) { LOG.error("[shop]", e); }
+    }
     /** "/bot build" with everything in the stores behind a terminal: does the whole job run? */
     private int castleStep;
     private void castleTest() {
@@ -253,6 +302,7 @@ public final class Bench {
                 me.player().teleportTo(-24.5, y + 1, 6.5); me.level().setDayTime(1000); L.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, L.getServer());
                 Files.createDirectories(com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR); Files.copy(Path.of("/tmp/parts/" + f + ".nbt"), com.simibubi.create.foundation.utility.CreatePaths.SCHEMATICS_DIR.resolve(f + ".nbt"), StandardCopyOption.REPLACE_EXISTING);
                 Map<String, Integer> m = new TreeMap<>(Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))).materials(brain.cannon::cost)); m.put("minecraft:gunpowder", 40); m.put("minecraft:chest", 3); m.put("minecraft:iron_ingot", 30);
+                if (Boolean.getBoolean("raw")) { m.remove("minecraft:polished_basalt"); m.remove("minecraft:polished_deepslate"); m.put("minecraft:basalt", 2584); m.put("minecraft:cobbled_deepslate", 4096); m.merge("minecraft:cobblestone", 1400, Integer::sum); m.put("minecraft:spruce_log", 60); }
                 m.put("create:schematicannon", 1); m.put("create:schematic_table", 1); m.put("create:empty_schematic", 1); if (Boolean.getBoolean("short")) m.merge("minecraft:polished_basalt", -500, Integer::sum);
                 List<net.minecraft.world.item.ItemStack> all = new ArrayList<>();
                 for (var e : m.entrySet()) for (int k = e.getValue(); k > 0; k -= 64) all.add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.getKey())), Math.min(64, k)));
@@ -261,7 +311,12 @@ public final class Bench {
                 for (String i : "diamond_pickaxe 1,diamond_sword 1,cooked_beef 32,dirt 20".split(",")) { String[] w = i.split(" "); me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(w[0])), Integer.parseInt(w[1]))); }
             }
             if (ticks == 180) { cfg.autoGather = false; LOG.info("[castle] {}", brain.order(Orders.fromChat("scan 48"))); castleStep = 1; }
-            if (ticks > 200 && castleStep == 1 && !brain.hasWork()) { castleStep = 2; LOG.info("[castle] {}", brain.order(Orders.fromChat("build " + f + " 0 " + y + " 10"))); }
+            if (Boolean.getBoolean("raw") && ticks > 200 && castleStep >= 1 && castleStep < 10 && !brain.hasWork()) {
+                LOG.info("[castle] raw step {} at {} ticks: polished basalt {} deepslate {}", castleStep, ticks, brain.owned(true).getOrDefault("minecraft:polished_basalt", 0), brain.owned(true).getOrDefault("minecraft:polished_deepslate", 0));
+                if (castleStep == 1) { castleStep = 5; LOG.info("[castle] {}", brain.order(Orders.fromChat("get polished_basalt 2372"))); }
+                else if (castleStep == 5) { castleStep = 6; LOG.info("[castle] {}", brain.order(Orders.fromChat("get polished_deepslate 2012"))); }
+                else { castleStep = 11; LOG.info("[shop] OVER"); }
+            } else if (ticks > 200 && castleStep == 1 && !brain.hasWork()) { castleStep = 2; LOG.info("[castle] {}", brain.order(Orders.fromChat("build " + f + " 0 " + y + " 10"))); }
             else if (castleStep == 2 && ticks % 40 == 0 && (!brain.hasWork() || ticks > 160000)) {
                 castleStep = 3; Schem s = Schem.read(Files.readAllBytes(Path.of("/tmp/parts/" + f + ".nbt"))); int ok = 0; Map<String, Integer> bad = new TreeMap<>();
                 for (int[] b : s.blocks) { String want = s.palette.get(b[3]); String is = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(L.getBlockState(new net.minecraft.core.BlockPos(b[0], y + b[1], 10 + b[2])).getBlock()).toString(); if (want.startsWith(is)) ok++; else bad.merge(want + " is " + is, 1, Integer::sum); }
@@ -289,9 +344,11 @@ public final class Bench {
         brain.perceive(102, 70, 128);
         brain.listen(null);
         if (ticks == 60) Stage.before(me, LOG);
-        if (ticks == 100 && System.getProperty("print") == null && System.getProperty("castle") == null && !Boolean.getBoolean("shop") && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
+        if (ticks == 100 && System.getProperty("print") == null && System.getProperty("castle") == null && !Boolean.getBoolean("shop") && System.getProperty("pack") == null && !Boolean.getBoolean("fix") && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
         if (Boolean.getBoolean("own")) ownTest();
         if (Boolean.getBoolean("shop")) shopTest();
+        if (System.getProperty("pack") != null) packTest();
+        if (Boolean.getBoolean("fix")) fixTest();
         if (System.getProperty("castle") != null) castleTest();
         if (System.getProperty("print") != null && (gun != null || ticks <= 100)) printTest();
         if (Boolean.getBoolean("front")) frontTest();

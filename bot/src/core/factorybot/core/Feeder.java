@@ -21,6 +21,69 @@ public final class Feeder extends Task {
     private String urgent = "", err = ""; private boolean ok = true, started, summed;
 
     Feeder(Brain b, boolean check) { super(b, "cannon"); this.check = check; note = check ? "what the cannon needs" : "keeping the cannon filled"; }
+    /** Where it ought to go: as told, or where the building job for the same file says. Fix: move it there myself. */
+    private boolean fix, placedRight; private int[] want; private int fixing, turns;
+    Feeder at_(boolean fix, int[] spot) { this.fix = fix; want = spot; if (fix) note = "putting the schematic in the right place"; return this; }
+    /** Empty when it lies right or nobody said where it should lie, else what is wrong with it. */
+    private String misplaced() {
+        if (want == null && b.job != null && b.job.dim.equals(b.me.dimension()) && b.job.file.equalsIgnoreCase(print.file())) { want = new int[] {b.job.x, b.job.y, b.job.z}; turns = b.job.turns; }
+        if (!print.placed()) return "it was never put in a place, or it is mirrored";
+        if (want == null) return "";
+        int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
+        StringJoiner j = new StringJoiner(", ");
+        int dx = c[0] - want[0], dy = c[1] - want[1], dz = c[2] - want[2];
+        if (dx != 0) j.add(Math.abs(dx) + (dx > 0 ? " too far east" : " too far west"));
+        if (dy != 0) j.add(Math.abs(dy) + (dy > 0 ? " too high" : " too low"));
+        if (dz != 0) j.add(Math.abs(dz) + (dz > 0 ? " too far south" : " too far north"));
+        if (print.turns() != turns) j.add("turned by " + Math.floorMod(print.turns() - turns, 4) * 90 + " degrees");
+        return j.length() == 0 ? "" : "its corner is at " + c[0] + " " + c[1] + " " + c[2] + " and should be at " + want[0] + " " + want[1] + " " + want[2] + ": " + j;
+    }
+    /** Out of the cannon, into my hand, moved with Create's own tool, and back in. Null when done. */
+    private R move(Out out) {
+        if (b.tick > moveBy) return fail("I could not move the schematic" + (err.isEmpty() ? "" : ": " + err) + (b.bag.count(Build.SCHEMATIC) > 0 ? ". It is in my bag" : ""));
+        switch (fixing) {
+            case 1 -> {
+                if (b.bag.count(Build.SCHEMATIC) > 0) return fail("I carry a schematic already. Put it away first, or I mix the two up");
+                if (b.bag.free() == 0) return fail("my bag is full, I need one free slot for the schematic");
+                fixing = 2; boolean[] stop = {last != null && last.state().equals("RUNNING")};
+                b.push(new Work.Visit(b, "taking the schematic out", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5) return R.DONE;
+                    if (stop[0]) { stop[0] = false; b.cannon.press("STOP", true); return R.RUN; }
+                    if (m.slots.get(0).empty()) return R.DONE;
+                    b.me.click(0, 0, Avatar.Click.QUICK); return R.RUN;
+                }), "for the cannon");
+            }
+            case 2 -> {
+                if (b.bag.count(Build.SCHEMATIC) == 0) { fixing = 1; return ++fails > 3 ? fail("the schematic does not come out of the cannon") : R.RUN; }
+                fails = 0;
+                if (!b.bag.hold(i -> i.id.equals(Build.SCHEMATIC), i -> 0)) return R.RUN;
+                b.rest(out);
+                if (next < b.tick - 100) { next = b.tick + 15; return R.RUN; }
+                if (b.tick < next) return R.RUN;
+                int r = b.cannon.position(print.file(), want[0], want[1], want[2], turns);
+                if (r < 0) return fail("Create did not let me move the schematic. It is in my bag");
+                if (r > 0) fixing = 3;
+            }
+            case 3 -> {
+                fixing = 4;
+                b.push(new Work.Visit(b, "putting the schematic back", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5 || !m.slots.get(0).empty()) return R.DONE;
+                    for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.SCHEMATIC)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; }
+                    return R.DONE;
+                }), "for the cannon");
+            }
+            default -> {
+                if (b.bag.count(Build.SCHEMATIC) > 0) { fixing = 3; return ++fails > 3 ? fail("the schematic does not go back in. It is in my bag") : R.RUN; }
+                fails = 0; fixing = 0; moved = true; need = null; print = null; phase = 1; // and look at it once more
+            }
+        }
+        return R.RUN;
+    }
+    private boolean moved; private long moveBy;
     public void childDone(Task c, boolean good) { ok = good; err = good ? "" : c.note; }
 
     private Cells.Info cell(long p) { return b.mem.info(P.x(p), P.y(p), P.z(p)); }
@@ -106,7 +169,20 @@ public final class Feeder extends Task {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (print == null) return fail("there is no schematic in the cannon. Put it in, then try again");
                 if (!count()) return R.RUN;
-                fails = 0; chest = beside();
+                fails = 0;
+                if (need != null && !placedRight) {
+                    String bad = misplaced();
+                    if (!bad.isEmpty()) {
+                        if (fix && !moved && want != null) { b.say.accept("The schematic is in the wrong place: " + bad + ". Moving it"); fixing = 1; next = 0; moveBy = b.tick + 2400; phase = 9; return R.RUN; }
+                        String t = "the schematic " + print.file() + " in the cannon is in the wrong place: " + bad + (last.placed() > 0 ? ". It has shot " + last.placed() + " blocks already" : "") + (moved ? ". Moving it did not help: put a fresh one in" : want == null ? ". Say where: /bot cannon fix x y z" : ". I press nothing. /bot cannon fix moves it, your chests stay as they are");
+                        b.event("cannon_misplaced", t); return fail(t);
+                    }
+                    placedRight = true;
+                    int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
+                    b.say.accept("The schematic " + print.file() + " lies at " + c[0] + " " + c[1] + " " + c[2] + " to " + (c[0] + (turns % 2 == 0 ? loaded.sx : loaded.sz) - 1) + " " + (c[1] + loaded.sy - 1) + " " + (c[2] + (turns % 2 == 0 ? loaded.sz : loaded.sx) - 1) + (want == null ? "" : ", that is right"));
+                    if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
+                }
+                chest = beside();
                 if (!summed) {
                     summed = true;
                     if (need == null) b.say.accept(bad + ", so I can only bring what the cannon asks for, one thing at a time");
@@ -161,6 +237,7 @@ public final class Feeder extends Task {
                 if (b.tick < next) { b.rest(out); return R.RUN; }
                 next = b.tick + 300; last = null; phase = 8; look(true);
             }
+            case 9 -> { return move(out); }
             case 8 -> {
                 phase = 7;
                 if (last == null) { if (++fails > 5) return fail("I cannot open the cannon: " + err); next = b.tick + 100; return R.RUN; }

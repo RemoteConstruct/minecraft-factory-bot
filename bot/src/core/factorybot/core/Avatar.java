@@ -60,6 +60,10 @@ public interface Avatar {
     MenuView menu();
     void openInventory();
     void closeMenu();
+    /** A backpack on my back or in the bag, that opens with a key wherever I stand. */
+    default boolean hasPack() { return false; }
+    /** Press that key. */
+    default void openPack() { }
     void click(int slot, int button, Click type);
     /** Drag what is on the cursor over these slots with the left button held: the same number into each, the rest stays on the cursor. False when that does not work here. */
     default boolean spread(java.util.List<Integer> slots) { return false; }

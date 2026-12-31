@@ -2623,7 +2623,7 @@ public final class Tasks {
          */
         final boolean along(MenuView m) {
             Chests.Rec r = b.chests.all.values().stream().filter(c -> c.pos == box && c.dim.equals(b.me.dimension())).findFirst().orElse(null);
-            if (more_ >= 30 || b.home == null || !b.home.dim().equals(b.me.dimension()) || b.bag.free() < 6 || Math.hypot(P.x(box) - P.x(b.home.pos()), P.z(box) - P.z(b.home.pos())) < 40 && Math.abs(P.y(box) - P.y(b.home.pos())) < 16) return false;
+            if (box == Chests.PACK || more_ >= 30 || b.home == null || !b.home.dim().equals(b.me.dimension()) || b.bag.free() < 6 || Math.hypot(P.x(box) - P.x(b.home.pos()), P.z(box) - P.z(b.home.pos())) < 40 && Math.abs(P.y(box) - P.y(b.home.pos())) < 16) return false;
             if (r != null && (b.chests.machine.test(r) || b.chests.closed.test(r) || r.block != null && r.block.startsWith("lootr:"))) return false;
             if (b.doing(OUT)) return false;
             int at = -1; double bp = 0;
@@ -2655,11 +2655,13 @@ public final class Tasks {
         abstract void unreachable(String why);
         public void pause() { if (b.me.menu() != null) b.me.closeMenu(); opened = false; there = false; b.nav.stop(); }
         private final Set<Long> granted = new HashSet<>();
-        protected void begin(long p) { double way = P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = 0; opened = false; calm = false; loads = 0; there = false; b.nav.stop(); at(p); }
+        protected void begin(long p) { double way = p == Chests.PACK ? 0 : P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = 0; opened = false; calm = false; loads = 0; there = false; b.nav.stop(); if (p != Chests.PACK) at(p); }
         /** True when finished with this box. */
         protected boolean run(Out out) {
             int x = P.x(box), y = P.y(box), z = P.z(box);
             MenuView m = b.me.menu();
+            // something else is open: the key works only without it
+            if (m != null && box == Chests.PACK && !m.pack) { if (b.tick >= wait) { b.me.closeMenu(); wait = b.tick + 6; } return false; }
             if (m != null) {
                 if (!opened) { opened = true; wait = b.tick + 7 + b.rnd.nextInt(8); return false; }
                 if (b.tick < wait) return false;
@@ -2678,6 +2680,13 @@ public final class Tasks {
             if (opened) { // closed under us
                 opened = false;
                 if (++tries > 3) { unreachable("it keeps closing"); return true; }
+            }
+            if (box == Chests.PACK) {
+                if (!b.me.hasPack()) { b.chests.forget(b.me.dimension(), box); unreachable("I have no backpack on me"); return true; }
+                if (b.tick < wait || !b.me.onGround() && !b.me.inWater()) return false;
+                if (++clicks > 4) { unreachable("the backpack does not open"); return true; }
+                b.me.openPack(); wait = b.tick + 25 + b.rnd.nextInt(10);
+                return false;
             }
             if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.AIR)) { b.chests.forget(b.me.dimension(), box); b.stations.lost(b.me.dimension(), x, y, z); unreachable("it is gone"); return true; }
             if (b.foreign(x, z)) { unreachable("claimed by " + b.whose(x, z)); return true; }
@@ -2763,6 +2772,7 @@ public final class Tasks {
         public R tick(Out out) {
             note = ok + " read, " + bad + " skipped";
             if (box != Long.MIN_VALUE) { if (run(out)) { did.add(box); box = Long.MIN_VALUE; } return R.RUN; }
+            if (only == null && b.me.hasPack() && !did.contains(Chests.PACK)) { begin(Chests.PACK); return R.RUN; }
             long best = Long.MIN_VALUE;
             double bd = 1e9;
             for (var e : b.mem.notable.long2IntEntrySet()) {
@@ -2780,6 +2790,26 @@ public final class Tasks {
             }
             begin(best);
             return R.RUN;
+        }
+    }
+
+    /** A look into my backpack: what I read there counts like what lies in a chest beside me. */
+    public static final class LookInPack extends AtBox {
+        private long dwell; private String why = "";
+        public LookInPack(Brain b) { super(b, "backpack"); }
+        R inside(MenuView m, Out out) {
+            if (dwell == 0) dwell = b.tick + 8 + Math.min(20, m.own / 3) + b.rnd.nextInt(10);
+            if (b.tick < dwell) return R.RUN;
+            b.chests.record(b.me.dimension(), box, Chests.WORN, m);
+            return R.DONE;
+        }
+        void unreachable(String w) { why = w; b.missed(box); }
+        public R tick(Out out) {
+            if (box == Long.MIN_VALUE) { begin(Chests.PACK); return R.RUN; }
+            if (!run(out)) return R.RUN;
+            if (!why.isEmpty()) return fail(why);
+            Chests.Rec r = b.chests.pack();
+            return done(r == null ? "" : r.slots - r.free + " of " + r.slots + " slots in use");
         }
     }
 
@@ -2915,6 +2945,7 @@ public final class Tasks {
                 for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(b.me.dimension()) && P.dist(r.pos, P.x(b.home.pos()), P.y(b.home.pos()), P.z(b.home.pos())) < 24 && !b.chests.machine.test(r)) have++;
                 if (have >= 3 && have < 24 && b.room == null) { b.push(new Work.Storage(b, have + 2).within(300), "the chests at home are full"); return R.RUN; }
             }
+            if (c == null && b.me.hasPack() && !skip.contains(Chests.PACK) && b.chests.pack() != null && b.chests.pack().free > 0) { begin(Chests.PACK); return R.RUN; }
             if (c == null) return moved > 0 ? done("put away " + moved + ", no room for the rest") : fail("no container with room that I know of. Run scan_chests first");
             begin(c.pos);
             return R.RUN;
@@ -2960,7 +2991,7 @@ public final class Tasks {
                 return R.DONE;
             }
             ItemView i = m.slots.get(slot);
-            if (i.count <= left) { b.me.click(slot, 0, Avatar.Click.QUICK); left -= i.count; }
+            if (i.count <= left || left >= i.max && i.count > i.max) { b.me.click(slot, 0, Avatar.Click.QUICK); left -= Math.min(i.count, i.max); }
             else {
                 int to = -1;
                 for (int s = 35; s >= 0; s--) if (b.me.bag().get(s).empty()) { to = m.mine[s]; break; }
@@ -2975,7 +3006,7 @@ public final class Tasks {
         private int shortcuts, count = -1;
         /** A tree or a rock on the way may be a good deal closer than the chest. */
         private boolean near(long chest) {
-            if (fixed != null || shortcuts > 0 || b.me.menu() != null) return false;
+            if (fixed != null || chest == Chests.PACK || shortcuts > 0 || b.me.menu() != null) return false;
             Task t = Work.closer(b, id, left, P.dist(chest, b.me.x(), b.me.y(), b.me.z()));
             if (t == null) return false;
             shortcuts++; count = b.bag.count(id);
@@ -2994,7 +3025,7 @@ public final class Tasks {
             if (c == null) return fail(left == n + more ? "no chest I have looked in has " + id : "only found " + (n + more - left) + "/" + n + " " + id);
             if (near(c.pos)) return R.RUN;
             // a long way for one piece: then a good few of them, or I walk it again tomorrow
-            double far = P.dist(c.pos, b.me.x(), b.me.y(), b.me.z());
+            double far = c.pos == Chests.PACK ? 0 : P.dist(c.pos, b.me.x(), b.me.y(), b.me.z());
             if (far > 90 && more == 0 && b.bag.free() > 5 && n < 48) { more = Math.max(0, Math.min(48, c.items.getOrDefault(id, 0)) - n); left += more; }
             begin(c.pos);
             return R.RUN;
@@ -3045,7 +3076,7 @@ public final class Tasks {
                 if (slot < 0) continue;
                 if (b.bag.free() == 0) break;
                 ItemView i = m.slots.get(slot);
-                if (i.count <= want) { b.me.click(slot, 0, Avatar.Click.QUICK); e.setValue(want - i.count); took += i.count; return R.RUN; }
+                if (i.count <= want || want >= i.max && i.count > i.max) { int k = Math.min(i.count, i.max); b.me.click(slot, 0, Avatar.Click.QUICK); e.setValue(want - k); took += k; return R.RUN; }
                 int to = -1;
                 for (int s = 35; s >= 0; s--) if (b.me.bag().get(s).empty()) { to = m.mine[s]; break; }
                 if (to < 0) break;
@@ -3071,11 +3102,11 @@ public final class Tasks {
                 for (String id : left.keySet()) if (r.items.getOrDefault(id, 0) > 0 && !b.chests.notWorth(id, r)) kinds++;
                 if (kinds == 0) continue;
                 // one with several of the things is worth a few steps more
-                double d = P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) - (kinds - 1) * 10;
+                double d = (r.pos == Chests.PACK ? -500 : P.dist(r.pos, b.me.x(), b.me.y(), b.me.z())) - (kinds - 1) * 10;
                 if (d < bs) { bs = d; best = r; }
             }
             if (best == null) return fail(took == 0 ? "no chest I have looked in has " + Work.text(left) : "could not find " + Work.text(left));
-            if (shortcuts < 3) for (var e : left.entrySet()) {
+            if (shortcuts < 3 && best.pos != Chests.PACK) for (var e : left.entrySet()) {
                 Task t = tried.contains(e.getKey()) ? null : Work.closer(b, e.getKey(), e.getValue(), P.dist(best.pos, b.me.x(), b.me.y(), b.me.z()));
                 if (t == null) continue;
                 tried.add(e.getKey()); shortcuts++; now = e.getKey(); count = b.bag.count(now);

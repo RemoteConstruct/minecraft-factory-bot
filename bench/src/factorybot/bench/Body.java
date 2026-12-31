@@ -81,6 +81,8 @@ final class Body implements Avatar {
         return d == null || d.getEntity() == null || d.getEntity() == pl() ? -1 : d.getEntity().getId();
     }
 
+    public boolean hasPack() { return pl() != null && Packs.on(pl()); }
+
     // --- items
     private static final Set<String> SCRAP = Set.of("cobblestone", "cobbled_deepslate", "dirt", "netherrack", "diorite", "granite", "tuff", "blackstone", "end_stone", "stone", "deepslate");
     private record Known(ItemStack ref, int count, int damage, ItemView view) {}
@@ -179,6 +181,7 @@ final class Body implements Avatar {
         }
         v.own = own;
         v.carried = view(m.getCarried(), -1);
+        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); }
         toms = Toms.of(m, toms);
         if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
@@ -206,6 +209,7 @@ final class Body implements Avatar {
     private boolean bagOpen;
     boolean containerOpen() { return bagOpen || pl() != null && pl().containerMenu != pl().inventoryMenu; }
     public void openInventory() { if (!containerOpen()) { bagOpen = true; me.title = "Crafting"; } }
+    public void openPack() { if (!containerOpen()) try { var c = Class.forName("net.p3pp3rf1y.sophisticatedbackpacks.network.BackpackOpenPayload"); var m = c.getDeclaredMethod("findAndOpenFirstBackpack", net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(null, pl()); newTick(); } catch (ReflectiveOperationException e) { Bench.LOG.error("backpack", e); } }
     public void closeMenu() { if (!containerOpen()) return; bagOpen = false; pl().doCloseContainer(); newTick(); }
     public void click(int slot, int button, Click type) {
         if (!containerOpen()) return;

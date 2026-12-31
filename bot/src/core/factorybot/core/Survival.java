@@ -1608,6 +1608,12 @@ public final class Survival {
         }
         if (b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && b.tick - lastToss > 600 && !b.outdoors() && Tasks.Toss.rubble(b).size() >= (b.me.openSky() ? 3 : 1)) { lastToss = b.tick; b.push(new Tasks.Toss(b), "bag is full of rubble"); return; }
         boolean below = a.hasSky() && !a.openSky() && a.dayTime() > 12000 && a.dayTime() < 23000 && !b.nightWork(); // no walk home through the night for that
+        // a backpack: once a look into it, and with a full bag what I need not have at hand goes in there, wherever I am
+        if (a.hasPack() && a.menu() == null && a.onGround() && !b.threats.busy() && !b.hasTask("deposit") && !b.hasTask("backpack") && b.tick > b.packAt && b.chestOff.getOrDefault(Chests.PACK, 0L) <= b.tick) {
+            Chests.Rec pk = b.chests.pack();
+            if (pk == null) { b.packAt = b.tick + 200; b.push(new Tasks.LookInPack(b).within(20), "what is in my backpack"); return; }
+            if (b.bag.free() <= 1 && pk.free > 0 && !b.errand() && java.util.stream.Stream.of("build", "cannon", "station", "fetch", "withdraw", "haul", "feed").noneMatch(b::hasTask)) { b.packAt = b.tick + 600; b.push(new Tasks.Deposit(b, "junk", 0, Chests.PACK).within(40), "into the backpack with it"); return; }
+        }
         if (!below && b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && (lastBagFull == 0 || b.tick - lastBagFull > 6000)) {
             lastBagFull = b.tick;
             b.event("bag_full", "my bag is full");

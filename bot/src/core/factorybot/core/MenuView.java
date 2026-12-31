@@ -16,5 +16,7 @@ public final class MenuView {
     public int own;
     /** A window into a whole store: what I click there comes from the server, so everything takes a moment. Loading: the list is not here yet. */
     public boolean terminal, loading;
+    /** The backpack I carry, not something that stands somewhere. */
+    public boolean pack;
     public ItemView carried = ItemView.EMPTY;
 }

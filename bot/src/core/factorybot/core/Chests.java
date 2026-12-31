@@ -37,7 +37,7 @@ public final class Chests {
     /** The player wants something built: what lies in his stores is fetched, however far that is. */
     java.util.function.BooleanSupplier ordered = () -> false;
     boolean notWorth(String id, Rec r) {
-        if (ordered.getAsBoolean()) return false;
+        if (r.pos == PACK || ordered.getAsBoolean()) return false;
         double d = way.applyAsDouble(r);
         if (d < 48) return false;
         int n = r.items.getOrDefault(id, 0);
@@ -55,11 +55,16 @@ public final class Chests {
     /** On land of others. */
     public java.util.function.Predicate<Rec> closed = r -> false;
 
-    static String key(String dim, long pos) { return dim + "|" + P.str(pos); }
+    /** Where the backpack on my back counts as standing: nowhere, it comes along. */
+    public static final long PACK = P.pack(31000000, 0, 31000000);
+    public static final String WORN = "sophisticatedbackpacks:worn";
+    static String key(String dim, long pos) { return pos == PACK ? "worn" : dim + "|" + P.str(pos); }
+    /** What I know to be in my backpack, or null. */
+    public Rec pack() { return all.get("worn"); }
 
     public Rec record(String dim, long pos, String block, MenuView m) {
         Rec r = new Rec();
-        r.pos = pos; r.dim = dim; r.block = block; r.title = m.title; r.slots = m.own;
+        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own;
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
@@ -105,7 +110,7 @@ public final class Chests {
         double bd = 1e9;
         for (Rec r : all.values()) {
             if (!r.dim.equals(dim) || !r.items.containsKey(id) || skip.contains(r.pos) || closed.test(r) || buried.test(r) || cheap(id, r)) continue;
-            double d = P.dist(r.pos, x, y + (P.y(r.pos) - y) * -1.2, z);
+            double d = r.pos == PACK ? -1 : P.dist(r.pos, x, y + (P.y(r.pos) - y) * -1.2, z);
             if (d < bd) { bd = d; b = r; }
         }
         return b;

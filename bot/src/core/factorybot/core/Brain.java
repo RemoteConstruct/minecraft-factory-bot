@@ -500,9 +500,11 @@ public final class Brain {
     }
     /** Chests I could not get to just now: what is in them does not count until then. */
     final Map<Long, Long> chestOff = new HashMap<>();
+    int unworn; long packAt;
     /** I was there and did not get it open. The next time it is left alone for longer, or I walk there for nothing every few minutes. */
     void missed(long box) {
         chestOff.put(box, tick + 4000);
+        if (box == Chests.PACK) return;
         Chests.Rec r = chests.get(me.dimension(), box);
         if (r != null) { r.missed++; r.missAt = me.gameTime(); chests.dirty = true; log("no way into the chest at " + P.str(box) + ", time " + r.missed + ": leaving it alone for a good while"); }
     }
@@ -760,14 +762,14 @@ public final class Brain {
         stations.dim = dimension;
         stations.barred = (x, z) -> foreign(x, z) || room != null && room.dim.equals(dim) && room.inside(x, z, 2);
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
-        chests.closed = r -> r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
+        chests.closed = r -> r.pos == Chests.PACK ? chestOff.getOrDefault(r.pos, 0L) > tick : r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r)));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.value = worths::value;
         chests.ordered = () -> !plan.on && (hasTask("build") || hasTask("cannon"));
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
-        chests.buried = r -> me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r);
+        chests.buried = r -> r.pos != Chests.PACK && (me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r));
         chests.deep = r -> {
-            if (!r.dim.equals(dim) || !me.hasSky() || P.dist(r.pos, me.x(), me.y(), me.z()) < 14) return false;
+            if (r.pos == Chests.PACK || !r.dim.equals(dim) || !me.hasSky() || P.dist(r.pos, me.x(), me.y(), me.z()) < 14) return false;
             int up = chart.height(P.x(r.pos), P.z(r.pos));
             if (up == Integer.MIN_VALUE) up = home != null && home.dim().equals(dim) ? P.y(home.pos()) - 8 : 60;
             return up - P.y(r.pos) > 12;
@@ -1341,6 +1343,12 @@ public final class Brain {
         if (tick % 4 == 0) crumb();
         if (tick % 4 == 0) mark();
         if (tick % 40 == 0) borders();
+        if (tick % 20 == 0 && !me.dead()) {
+            // the backpack goes where I go; without one there is nothing in it
+            Chests.Rec pk = chests.pack();
+            if (pk != null && !me.hasPack()) { if (++unworn > 3) { chests.forget(dim, Chests.PACK); packAt = 0; } }
+            else { unworn = 0; if (pk != null) pk.dim = dim; }
+        }
         if (tick % 20 == 0) { herds(); lairs(); }
         if (tick % 60 == 0) caves();
         hands.watch();
