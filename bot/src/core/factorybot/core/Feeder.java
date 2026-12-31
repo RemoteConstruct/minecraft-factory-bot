@@ -9,7 +9,7 @@ import java.util.*;
 public final class Feeder extends Task {
     public boolean patient() { return true; }
     private static final int NEAR = 64;
-    private final boolean check;
+    private boolean check;
     private long cannon = Long.MIN_VALUE, chest = Long.MIN_VALUE, next, chestAt, saidAt;
     private int phase, fails, looks, percent = -1;
     private Cannon.Print print; private Cannon.Status last;
@@ -78,7 +78,73 @@ public final class Feeder extends Task {
             }
             default -> {
                 if (b.bag.count(Build.SCHEMATIC) > 0) { fixing = 3; return ++fails > 3 ? fail("the schematic does not go back in. It is in my bag") : R.RUN; }
-                fails = 0; fixing = 0; moved = true; need = null; print = null; phase = 1; // and look at it once more
+                fails = 0; fixing = 0; moved = true; need = null; print = null; summed = false; phase = 1; // and look at it once more
+            }
+        }
+        return R.RUN;
+    }
+    /** Another schematic into the cannon: written at a schematic table, put in its place and loaded. */
+    private String load; private boolean loadedNew, cleared; private int stows, tables, writes; private long table = Long.MIN_VALUE;
+    Feeder load(String file) { if (file != null) { load = file; fix = true; note = "loading " + file; } return this; }
+    private R fresh() {
+        String name = b.cannon.names().stream().filter(q -> q.equalsIgnoreCase(load)).findFirst().orElse(null);
+        if (name == null) return fail("I have no schematic called " + load);
+        if (want == null) want = b.cannon.spot(name);
+        if (want == null) return fail("say where it goes: /bot cannon load x y z " + name);
+        switch (phase) {
+            case 20 -> {
+                // a schematic I carry is another one: away with it first
+                if (b.bag.count(Build.SCHEMATIC) > 0) { if (++stows > 3) return fail("I carry another schematic and find no room for it: " + err); b.push(new Tasks.Deposit(b, Build.SCHEMATIC, 0, null).within(200), "the old schematic"); return R.RUN; }
+                if (!cleared) {
+                    if (b.bag.free() < 2) return fail("my bag is full, I need two free slots");
+                    cleared = true;
+                    b.push(new Work.Visit(b, "taking the old schematic out", cannon, 300, (m, o) -> {
+                        if (b.tick < next) return R.RUN;
+                        next = b.tick + 6 + b.rnd.nextInt(5);
+                        if (m.own != 5) return R.DONE;
+                        for (int i = 0; i < 2; i++) if (!m.slots.get(i).empty()) { b.me.click(i, 0, Avatar.Click.QUICK); return R.RUN; }
+                        return R.DONE;
+                    }), "for the cannon");
+                    return R.RUN;
+                }
+                phase = 21;
+            }
+            case 21 -> {
+                if (b.bag.count(Build.EMPTY) > 0) { phase = 22; return R.RUN; }
+                if (++writes > 3) return fail("I need an empty schematic" + (err.isEmpty() ? "" : ": " + err));
+                if (b.owned(true).getOrDefault(Build.EMPTY, 0) > 0) b.push(new Tasks.Fetch(b, Map.of(Build.EMPTY, 1)).within(400), "an empty schematic"); else b.push(new Tasks.Craft(b, Build.EMPTY, 1, 0).within(300), "an empty schematic");
+            }
+            case 22 -> {
+                double[] d = {1e9}; table = Long.MIN_VALUE;
+                b.scanNear(i -> i.id.equals(Build.TABLE), NEAR, (p, q) -> { if (q < d[0] && !b.foreign(p)) { d[0] = q; table = p; } });
+                if (table != Long.MIN_VALUE) { phase = 23; writes = 0; return R.RUN; }
+                if (++tables > 5) return fail("I need a schematic table near the cannon" + (err.isEmpty() ? "" : ": " + err));
+                if (b.bag.count(Build.TABLE) == 0) { if (b.owned(true).getOrDefault(Build.TABLE, 0) > 0) b.push(new Tasks.Fetch(b, Map.of(Build.TABLE, 1)).within(400), "a schematic table"); else b.push(new Tasks.Craft(b, Build.TABLE, 1, 0).within(300), "a schematic table"); return R.RUN; }
+                int cx = P.x(cannon), cy = P.y(cannon), cz = P.z(cannon);
+                for (int r = 3; r < 9; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r || b.foreign(cx + dx, cz + dz)) continue;
+                    for (int dy = 0; dy >= -2; dy--) { int x = cx + dx, y = cy + dy, z = cz + dz; if (b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.AIR | Cells.REPLACEABLE) && !b.mem.info(x, y, z).is(Cells.WATER | Cells.LAVA) && b.mem.info(x, y + 1, z).height <= 0 && b.mem.info(x, y - 1, z).is(Cells.FULL)) { b.push(new Tasks.Place(b, Build.TABLE, x, y, z, true).within(40), "for the schematic"); return R.RUN; } }
+                }
+                return fail("I see no flat spot for the schematic table");
+            }
+            case 23 -> {
+                if (++writes > 3) return fail("the schematic table did not write it" + (err.isEmpty() ? "" : ": " + err));
+                phase = 24; boolean[] sent = {false};
+                b.push(new Work.Visit(b, "writing the schematic", table, 600, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 2) return R.DONE;
+                    if (!m.slots.get(1).empty()) { b.me.click(1, 0, Avatar.Click.QUICK); return R.RUN; }
+                    if (b.bag.count(Build.SCHEMATIC) > 0) return R.DONE;
+                    if (m.slots.get(0).empty() && !sent[0]) { for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.EMPTY)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; } return R.DONE; }
+                    if (!sent[0]) { sent[0] = true; next = b.tick + 20; if (!b.cannon.upload(name)) return R.DONE; }
+                    return R.RUN;
+                }), "for the cannon");
+            }
+            default -> {
+                if (b.bag.count(Build.SCHEMATIC) == 0) { phase = b.bag.count(Build.EMPTY) > 0 ? 23 : 21; return R.RUN; }
+                // from here on it is the same as moving one that lies wrong
+                print = new Cannon.Print(name, new int[3], 0, false); load = null; loadedNew = true; loaded = null; loading = false; bad = null; need = null; turns = 0; fails = 0; next = 0; fixing = 2; moveBy = b.tick + 2400; phase = 9;
             }
         }
         return R.RUN;
@@ -127,7 +193,7 @@ public final class Feeder extends Task {
             if (b.tick < t[0]) return R.RUN;
             Cannon.Status s = b.cannon.status();
             if (s == null) return R.DONE;
-            print = b.cannon.print();
+            print = b.cannon.print(); powder = m.own == 5 && m.slots.get(4).id.equals(Build.POWDER) ? m.slots.get(4).count : 0;
             // the buttons as they have to be, before the first shot: put solid blocks in place of solid ones, wait for what is missing, skip nothing
             if (play && !was && s.placed() == 0 && buttons < 3) { b.cannon.press(new String[] {"REPLACE_SOLID", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[buttons], buttons == 0); if (++buttons == 3) b.say.accept("Cannon settings are right: it replaces the ground, and waits when a block is missing"); t[0] = b.tick + 6 + b.rnd.nextInt(5); return R.RUN; }
             // the first press only makes it read the file: it stands still once more after that, with nothing wrong
@@ -149,8 +215,9 @@ public final class Feeder extends Task {
         int[] c = print.placed() ? Schem.corner(s.sx, s.sz, print.anchor(), print.turns()) : null;
         need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
         int shots = s.solid() - (last == null ? 0 : last.shotsLeft()); if (last != null && last.placed() > 0) shots -= last.placed();
-        int powder = (int) Math.ceil(Math.max(0, shots) / 400.0) + (shots > 0 ? 1 : 0);
-        if (powder > 0) need.merge(Build.POWDER, powder, Integer::sum);
+        int want = (int) Math.ceil(Math.max(0, shots) / 400.0) + (shots > 0 ? 1 : 0);
+        want -= powder; // what lies in the cannon itself
+        if (want > 0) need.merge(Build.POWDER, want, Integer::sum);
         return true;
     }
 
@@ -171,6 +238,11 @@ public final class Feeder extends Task {
             case 1 -> { if (looks++ > 200) return fail("I cannot open the cannon: " + err); last = null; phase = 2; look(false); }
             case 2 -> {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
+                if (load != null) {
+                    if (last.state().equals("RUNNING") || last.placed() > 0 && last.placed() < last.total()) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
+                    if (print == null || !print.file().equalsIgnoreCase(load)) { phase = 20; return R.RUN; }
+                    load = null; // it is in there already
+                }
                 if (print == null) return fail("there is no schematic in the cannon. Put it in, then try again");
                 if (!count()) return R.RUN;
                 fails = 0;
@@ -184,7 +256,8 @@ public final class Feeder extends Task {
                     placedRight = true;
                     int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
                     b.say.accept("The schematic " + print.file() + " lies at " + c[0] + " " + c[1] + " " + c[2] + " to " + (c[0] + (turns % 2 == 0 ? loaded.sx : loaded.sz) - 1) + " " + (c[1] + loaded.sy - 1) + " " + (c[2] + (turns % 2 == 0 ? loaded.sz : loaded.sx) - 1) + (want == null ? "" : ", that is right"));
-                    if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
+                    if (fix && loadedNew) { b.event("cannon_loaded", print.file()); check = true; }
+                    else if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
                 }
                 chest = beside();
                 if (!summed) {
@@ -257,6 +330,7 @@ public final class Feeder extends Task {
                 next = b.tick + 300; last = null; phase = 8; look(true);
             }
             case 9 -> { return move(out); }
+            case 20, 21, 22, 23, 24 -> { return fresh(); }
             case 10 -> {
                 Map<String, Integer> now = new HashMap<>(); for (ItemView i : b.me.bag()) if (!i.empty()) now.merge(i.id, i.count, Integer::sum);
                 now.forEach((k, v) -> { int d = v - before.getOrDefault(k, 0); if (d > 0 && fed.containsKey(k)) fed.merge(k, -Math.min(d, fed.get(k)), Integer::sum); });
@@ -274,7 +348,7 @@ public final class Feeder extends Task {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
-    private boolean counted, emptied; private int empty, jams, buttons;
+    private boolean counted, emptied; private int empty, jams, buttons, powder;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }

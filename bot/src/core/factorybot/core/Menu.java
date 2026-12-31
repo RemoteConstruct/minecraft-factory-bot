@@ -89,7 +89,7 @@ public final class Menu {
     private void cross(int x, int y, Runnable r) { boolean o = over(x, y, 10, 10); if (o) p.rect(x, y, 10, 10, HOT); p.text("x", x + 3, y + 1, o ? BAD : DIM); zone(x, y, 10, 10, r); }
     private void careful(String icon, String s, int x, int y, int w, int h, String help, Runnable r) {
         boolean armed = sure.equals(s) && tick - sureAt < 80;
-        button(icon, armed ? "Click again" : s, x, y, w, h, armed ? WARN : TEXT, help, () -> { if (armed) { sure = ""; r.run(); } else { sure = s; sureAt = tick; } });
+        button(icon, armed ? p.width("Click again") > w - 25 ? "Sure?" : "Click again" : s, x, y, w, h, armed ? WARN : TEXT, help, () -> { if (armed) { sure = ""; r.run(); } else { sure = s; sureAt = tick; } });
     }
     private void box(String key, String hint, int x, int y, int w, Runnable enter) {
         boolean f = focus.equals(key); String s = typed.getOrDefault(key, "");
@@ -239,11 +239,13 @@ public final class Menu {
         button("minecraft:compass", "Here", rx, y + 30, (rw - 3) / 2, 18, TEXT, "Use the spot where I stand", () -> { typed.put("cx", "" + P.floor(b.me.x())); typed.put("cy", "" + P.floor(b.me.y())); typed.put("cz", "" + P.floor(b.me.z())); });
         int[] own1 = b.cannon.spot(n), s = own1 != null ? own1 : b.cfg.castleSpot;
         button("minecraft:nether_brick", own1 != null ? "Its place" : "Castle", rx + (rw + 3) / 2, y + 30, (rw - 3) / 2, 18, TEXT, own1 != null ? "The corner that was planned for this one" : "Use the corner of the castle from the settings", s == null ? null : () -> { typed.put("cx", "" + s[0]); typed.put("cy", "" + s[1]); typed.put("cz", "" + s[2]); });
-        careful("create:schematicannon", "Build all of it", rx, y + 52, rw, 20, "The bot sets up its own cannon, hauls the blocks and prints", ok ? () -> host.order("build " + n + " " + at) : () -> say("Type the corner first"));
-        y += 90; int bw = (w - 8) / 3;
-        button("minecraft:spyglass", "Check cannon", x, y, bw, 20, TEXT, "Is the schematic in the cannon I placed in the right place, and what is missing?", () -> host.order("cannon check" + (ok ? " " + at : "")));
-        careful("minecraft:compass", "Fix position", x + bw + 4, y, bw, 20, "Moves the schematic in the cannon I placed to this corner. The chests stay as they are", ok ? () -> host.order("cannon fix " + at) : () -> say("Type the corner first"));
-        careful("minecraft:gunpowder", "Fill and fire", x + 2 * (bw + 4), y, bw, 20, "Keeps the chest at my cannon full and presses play", () -> host.order("cannon"));
+        button("minecraft:writable_book", "Inspect", rx + rw / 2 + 2, y + 52, rw - rw / 2 - 2, 20, TEXT, "Walks over the finished building and compares it with the schematic", ok ? () -> host.order("cannon verify " + at + " " + n) : () -> say("Type the corner first"));
+        careful("create:schematicannon", "Do it all", rx, y + 52, rw / 2 - 2, 20, "The bot sets up its own cannon, hauls the blocks and prints", ok ? () -> host.order("build " + n + " " + at) : () -> say("Type the corner first"));
+        y += 90; int bw = (w - 12) / 4;
+        careful("create:schematic", "Load", x, y, bw, 20, "Writes this schematic and puts it into the cannon I placed, at this corner. An old one comes out", ok ? () -> host.order("cannon load " + at + " " + n) : () -> say("Type the corner first"));
+        button("minecraft:spyglass", "Check", x + bw + 4, y, bw, 20, TEXT, "Is the schematic in the cannon I placed in the right place, and what is missing?", () -> host.order("cannon check" + (ok ? " " + at : "")));
+        careful("minecraft:compass", "Fix", x + 2 * (bw + 4), y, bw, 20, "Moves the schematic in the cannon I placed to this corner. The chests stay as they are", ok ? () -> host.order("cannon fix " + at) : () -> say("Type the corner first"));
+        careful("minecraft:gunpowder", "Fire", x + 3 * (bw + 4), y, bw, 20, "Keeps the chest at my cannon full and presses play", () -> host.order("cannon"));
         y += 26; h -= 116;
         if (q.s == null) { text(q.bad == null ? "Reading it..." : q.bad, x, y, w, DIM); return; }
         if (q.need == null) { q.need = new TreeMap<>(q.s.materials(b.cannon::cost)); q.need.merge(Build.POWDER, q.s.gunpowder(), Integer::sum); }

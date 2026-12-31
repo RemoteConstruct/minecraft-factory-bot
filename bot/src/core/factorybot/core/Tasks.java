@@ -2749,6 +2749,9 @@ public final class Tasks {
         private long lastTry = b.tick;
     }
 
+    /** Nothing to do but to say why. */
+    static final class Say extends Task { Say(Brain b, String why) { super(b, "note"); note = why; } public R tick(Out out) { return fail(note); } }
+
     public static final class ScanChests extends AtBox {
         private final double r;
         private final Set<Long> did = new HashSet<>();

@@ -71,6 +71,7 @@ public final class Complete {
         String arg = args.get(n);
         List<String> l = switch (arg) {
             case "what" -> what(task, word, s);
+            case "file" -> rank(s.schematics(), List.of(), word, CAP);
             case "who" -> rank(s.players(), List.of(), word, CAP);
             case "count" -> prefix(task.equals("deposit") ? List.of("0", "1", "8", "16", "32", "64") : COUNTS, word);
             case "x", "y", "z" -> coords(task, arg, before, word, s);
@@ -87,7 +88,7 @@ public final class Complete {
         switch (task) {
             case "gather" -> { List<String> f = new ArrayList<>(s.seen()); if (w.isEmpty()) f.addAll(0, GROUPS.subList(0, 4)); f.addAll(GROUPS); return rank(f, s.blocks(), w, CAP); }
             case "build" -> { List<String> f = new ArrayList<>(s.schematics()); f.addAll(List.of("status", "resume", "anyway", "stop")); return rank(f, List.of(), w, CAP); }
-            case "cannon" -> { return prefix(List.of("check", "fix"), w); }
+            case "cannon" -> { return prefix(List.of("check", "fix", "load", "verify"), w); }
             case "module" -> { return rank(s.modules(), List.of(), w, CAP); }
             case "get", "deliver", "where" -> { return rank(List.of("minecraft:iron_ingot", "minecraft:oak_log"), s.items(), w, CAP); }
             case "craft", "need" -> { return rank(List.of(), s.makeable(), w, CAP); }
