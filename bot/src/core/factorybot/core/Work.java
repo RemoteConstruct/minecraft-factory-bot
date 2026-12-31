@@ -100,7 +100,7 @@ public final class Work {
         Set<String> all() { return want.keySet(); }
         private boolean indoors;
         /** Only what can be made of the stores: no going out for anything. */
-        Get indoors() { indoors = true; return this; }
+        public Get indoors() { indoors = true; return this; }
         /** Not worth going out for this one. */
         Get stayFor(String id) { noHunt = id; return this; }
         /** All that goes into this job: not to be left in some chest on the way. */
@@ -116,9 +116,16 @@ public final class Work {
         private long noStow, noToss, toolAt;
         private Map<String, Integer> own() {
             Map<String, Integer> m = b.owned(true);
+            if (reserve != null) {
+                if (held == null) { held = new HashMap<>(); reserve.forEach((k, v) -> { int n = Math.min(v, m.getOrDefault(k, 0)); if (n > 0 && !want.containsKey(k)) held.put(k, n); }); }
+                held.forEach((k, v) -> m.merge(k, -v, Integer::sum));
+            }
             m.values().removeIf(v -> v <= 0);
             return m;
         }
+        private Map<String, Integer> reserve, held;
+        /** Things somebody else waits for: what lies there of them now is not mine to use up. What I make of them on the way is. */
+        public Get leave(Map<String, Integer> l) { reserve = l; return this; }
         private Map<String, Integer> missing(Map<String, Integer> own) { return Site.minus(want, own); }
         public R tick(Out out) {
             if (b.recipes == null) { if (!b.recipesLoading || ++idle > 600) return fail("recipe file is not loaded: " + b.recipeProblem); return R.RUN; }
@@ -277,6 +284,7 @@ public final class Work {
         /** Something that was asked for and only has to be put together from what is in the bag: at once, it is of use on me and not as metal. */
         private Resolver.Act ready(Resolver.Plan p) {
             Map<String, Integer> own = b.owned(false);
+            if (held != null) { Map<String, Integer> all = own(); own.replaceAll((k, v) -> held.containsKey(k) ? Math.min(v, all.getOrDefault(k, 0)) : v); }
             for (Resolver.Act a : p.acts) {
                 if (a.way.kind != Resolver.Kind.CRAFT || a.runs < 1 || !want.containsKey(a.way.out)) continue;
                 boolean all = true;
@@ -382,6 +390,7 @@ public final class Work {
                     for (int i = 0; i < real; i++) m.merge(a.pick.get(i), (int) Math.ceil(y.in.get(i).n() * k - 1e-9), Integer::sum);
                     // the bench itself comes along when none stands near
                     if (a.pick.size() > real && b.nearestKnown(a.pick.get(real)) > 48) m.merge(a.pick.get(real), 1, Integer::sum);
+                    if (y.station.equals(Bench.CUTTER)) { Chests.Rec pk = b.me.hasPack() ? b.chests.pack() : null; if (pk != null && pk.cutter && b.cutFails < 3 && pk.items.getOrDefault(a.pick.get(0), 0) >= a.runs) { b.cutFails++; b.push(new PackCut(b, a.pick.get(0), y.out, n).within(60 + n / 40), why); return; } }
                     if (!bring(b, m, why)) b.push(new Bench(b, y.station, a.pick.subList(0, real), y.out, k), why);
                 }
                 case CATCH -> { int k = Math.min(a.runs, 8); if (!bring(b, need(a, k), why)) b.push(new Catch(b, k), why); }

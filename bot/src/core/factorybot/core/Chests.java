@@ -6,7 +6,7 @@ import java.util.*;
 /** What was in each container the last time the bot opened it. */
 public final class Chests {
     public static final class Rec {
-        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1;
+        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1; /** With a stonecutter in it. */ public boolean cutter;
         public long pos;
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
@@ -87,14 +87,16 @@ public final class Chests {
     /** What I know to be in my backpack, or null. */
     public Rec pack() { return all.get("worn"); }
 
+    Runnable sawPack = () -> { };
     public Rec record(String dim, long pos, String block, MenuView m) {
         Rec r = new Rec();
-        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1;
+        r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1; r.cutter = m.pack && m.cutIn >= 0;
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
             if (v.empty()) r.free++; else { r.items.merge(v.id, v.count, Integer::sum); if (v.maxDamage > 0 && !v.enchanted && v.left() < v.maxDamage * 0.3) r.worn.merge(v.id, 1, Integer::sum); }
         }
+        if (pos == PACK) sawPack.run();
         Rec o = all.put(key(dim, pos), r); if (o != null) { r.supply = o.supply; r.off = o.off; }
         dirty = true;
         return r;

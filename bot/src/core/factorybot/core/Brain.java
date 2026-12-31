@@ -502,7 +502,7 @@ public final class Brain {
     }
     /** Chests I could not get to just now: what is in them does not count until then. */
     final Map<Long, Long> chestOff = new HashMap<>();
-    int unworn; long packAt;
+    int unworn; long packAt, /** When I last looked into my backpack. */ packSeen = -100000; /** Tries at the cutter in the backpack that brought nothing, one after the other. */ int cutFails;
     /** I was there and did not get it open. The next time it is left alone for longer, or I walk there for nothing every few minutes. */
     void missed(long box) {
         chestOff.put(box, tick + 4000);
@@ -766,6 +766,7 @@ public final class Brain {
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
         chests.closed = r -> r.supply && !chests.showAll && !hasTask("cannon") && !hasTask("build") && !hasTask("inspect") && !forTheBuilding() || (r.pos == Chests.PACK ? chestOff.getOrDefault(r.pos, 0L) > tick : r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r))));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
+        chests.sawPack = () -> packSeen = tick;
         chests.value = worths::value;
         chests.ordered = () -> !plan.on && (hasTask("build") || hasTask("cannon"));
         chests.asked = this::asked;

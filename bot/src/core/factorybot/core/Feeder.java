@@ -199,6 +199,25 @@ public final class Feeder extends Task {
         for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null && !b.chests.twice(c)) c.items.forEach((k, v) -> m.merge(k, -v, Integer::sum)); }
         return m;
     }
+    private final Map<String, String> why = new LinkedHashMap<>(); private String makingId = "";
+    private static final Map<String, String> MACHINE = Map.of("HAUNT", "a haunting fan", "CRUSH", "a crusher", "WASH", "a washing fan", "MILL", "a millstone", "PRESS", "a press", "MIX", "a mixer", "SMELT", "a furnace fan", "SAW", "a saw", "SPOUT", "a spout", "FREEZE", "a freezing fan");
+    /** Why something cannot be had, in a few words anybody understands. */
+    public static String plain(String err) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\S+:)?(\\S+) needs ([A-Z]+).*").matcher(err);
+        if (m.find()) return "needs " + MACHINE.getOrDefault(m.group(3), "a machine I have not built");
+        m = java.util.regex.Pattern.compile("(\\S+:)?(\\S+) only have \\d+").matcher(err); if (m.find()) return "out of " + m.group(2).replace('_', ' ');
+        m = java.util.regex.Pattern.compile("go out for (.+)").matcher(err); if (m.find()) return "needs " + Names.path(m.group(1)).replace('_', ' ');
+        return err.contains("took too long") ? "took too long, I try again later" : "";
+    }
+    /** One line for each thing, most of it first. */
+    private void tellCant() {
+        Map<String, Integer> lack = Site.minus(left(), stock()); List<String> l = new ArrayList<>(why.keySet()); l.removeIf(k -> lack.getOrDefault(k, 0) <= 0);
+        l.sort(Comparator.comparingInt(k -> -lack.get(k)));
+        if (!l.isEmpty()) b.say.accept("I need you to bring these, I can't make them:");
+        for (String k : l) { String w = plain(why.get(k)); b.say.accept("  " + Names.path(k).replace('_', ' ') + ": " + Menu.stacks(lack.get(k)) + (w.isEmpty() ? "" : " (" + w + ")")); }
+        why.clear();
+    }
+    private boolean waited; private long packTry; private final Set<String> noCut = new HashSet<>();
     private boolean stow, detour; private int loads, heldBefore = -1, piled = -1; private long lookedAt;
     /** What of the things still wanted lies in the backpack. */
     private Map<String, Integer> packed(Map<String, Integer> l) {
@@ -281,9 +300,11 @@ public final class Feeder extends Task {
                 // he works at these chests as well: what I wrote down about them earlier is worth nothing
                 if (!fix) for (long p : touching()) b.chests.forget(b.me.dimension(), p);
                 // he may have filled my backpack by hand since I last looked in there
-                if (!fix && b.me.hasPack()) b.push(new Tasks.LookInPack(b).within(20), "what is in my backpack");
+                if (!fix && b.me.hasPack()) { phase = 26; looks = 0; }
                 if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
             }
+            // by itself: behind the chests its time ran out before it had even begun, and thousands of bricks in there were not seen
+            case 26 -> { if (looks++ < 3 && b.packSeen < startTick) { b.push(new Tasks.LookInPack(b).within(30), "what is in my backpack"); return R.RUN; } phase = 1; looks = 0; }
             case 1 -> { if (looks++ > 200) return fail("I cannot open the cannon: " + err); last = null; phase = 2; look(false); }
             case 2 -> {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
@@ -448,7 +469,7 @@ public final class Feeder extends Task {
             }
             case 9 -> { return move(out); }
             case 13 -> {
-                if (!making.isEmpty()) { if (!ok) cant.add(making.replace('_', ' ') + " (" + err + ")"); making = ""; }
+                if (!making.isEmpty()) { if (!ok) { cant.add(making.replace('_', ' ') + " (" + err + ")"); why.put(makingId, err); } making = ""; }
                 // what is made for it does not pile up in my bag: into the backpack, or over to the cannon with it
                 if (b.bag.free() < 14 && !make.isEmpty() && need != null) {
                     Set<String> ids = new HashSet<>(left().keySet()); int n = 0; for (int s = 0; s < 36; s++) if (ids.contains(b.me.bag().get(s).id)) n++;
@@ -462,13 +483,16 @@ public final class Feeder extends Task {
                 piled = -1;
                 var e = make.poll();
                 if (e == null) {
-                    if (!cant.isEmpty()) { String t = "I could not make " + String.join(", ", cant); cant.clear(); b.event("cannon_cannot", t); b.say.accept(t); }
+                    if (!cant.isEmpty()) { String t = "I could not make " + String.join(", ", cant); cant.clear(); b.event("cannon_cannot", t); tellCant(); }
                     phase = beside() == Long.MIN_VALUE ? 3 : 4; return R.RUN;
                 }
-                making = Names.path(e.getKey()); ok = true; err = "";
-                b.push(new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().just(e.getKey(), e.getValue()).within(600), "the building lacks it");
+                makingId = e.getKey(); making = Names.path(e.getKey()); ok = true; err = "";
+                // the stonecutter in the backpack does the lot in one go, and right here
+                Map<String, Integer> lack = Site.minus(left(), stock()); Object[] src = noCut.contains(e.getKey()) || !lack.containsKey(e.getKey()) ? null : PackCut.source(b, e.getKey(), left());
+                if (src != null && (Integer) src[1] >= 8) { noCut.add(e.getKey()); int all = Math.min(lack.get(e.getKey()), (Integer) src[1]); b.push(new PackCut(b, (String) src[0], e.getKey(), all).within(60 + all / 40), "the building lacks it"); if (all < lack.get(e.getKey())) make.addLast(Map.entry(e.getKey(), Math.min(512, lack.get(e.getKey()) - all))); return R.RUN; }
+                b.push(new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().leave(left()).just(e.getKey(), e.getValue()).within(600), "the building lacks it");
             }
-            case 11 -> { if (reread.isEmpty()) { phase = 7; next = 0; } else open(reread.poll()); }
+            case 11 -> { if (reread.isEmpty()) { phase = 7; next = waited ? b.tick + 1200 : 0; waited = false; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
             // taken down and set up again: first what is in it, then the block, then all back in
             case 16 -> {
@@ -590,7 +614,9 @@ public final class Feeder extends Task {
                     if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ", and they lie in the chest beside it, but it does not see them. What helps: take the schematic out, wait a moment, put it back, press play");
                     next = b.tick + 1200; return R.RUN;
                 }
-                if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); madeAt.remove(id); return R.RUN; }
+                if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); madeAt.remove(id); noCut.remove(id); return R.RUN; }
+                // before I say there is none: the backpack is on my back, a look costs nothing
+                if (b.me.hasPack() && b.tick - b.packSeen > 300 && packTry < b.tick) { packTry = b.tick + 300; next = 0; phase = 7; b.push(new Tasks.LookInPack(b).within(30), "is it in my backpack?"); return R.RUN; }
                 // none of it lies about, but what it is made of may: a bagful, and of what else has run out a little
                 if (b.recipes != null && !id.equals(Build.POWDER) && b.tick >= madeAt.getOrDefault(id, 0L)) {
                     Map<String, Integer> l = left(), st = stock(); make.clear(); cant.clear();
@@ -599,9 +625,11 @@ public final class Feeder extends Task {
                     for (var e : make) madeAt.put(e.getKey(), b.tick + 6000);
                     urgent = id; phase = 13; return R.RUN;
                 }
-                if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every five minutes. /bot cannon looks at once"; b.event("cannon_waiting", t); b.say.accept(t); }
+                if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every minute"; b.event("cannon_waiting", t); b.say.accept(t); }
                 // somebody may have put some there in the meantime
-                next = b.tick + 6000; b.push(new Tasks.ScanChests(b, 48).within(300), "is there any now?");
+                next = b.tick + 1200; phase = 11; waited = true; reread.clear(); reread.addAll(touching());
+                // and into the others I know near by. No search all round for new ones: that made me build a bridge and take his table down
+                Set<Long> t = touching(); for (Chests.Rec r : b.chests.all.values()) if (r.pos != Chests.PACK && r.dim.equals(b.me.dimension()) && !t.contains(r.pos) && !r.block.startsWith("lootr:") && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 24 && Math.abs(P.y(r.pos) - b.me.y()) < 5 && !b.chests.closed.test(r)) reread.add(r.pos);
             }
             default -> { if (!Site.trip(left(), stock(), "", 1).isEmpty() && b.tick - chestAt > 400) phase = 4; }
         }

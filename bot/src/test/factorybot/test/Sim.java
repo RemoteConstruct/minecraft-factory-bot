@@ -379,7 +379,7 @@ final class Sim implements WorldEye, Avatar {
         if (menu == null) return null;
         if (term != Long.MIN_VALUE) return terminal();
         rows(); MenuView m = new MenuView();
-        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack) m.deep = deep;
+        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack) m.deep = deep; if (m.pack && cutter) { m.cutIn = 900; m.cutOut = 901; m.cutItem = cutItem; m.cutResult = cutResult(); }
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
         return m;
@@ -389,6 +389,14 @@ final class Sim implements WorldEye, Avatar {
     void openMenu(String kind, int own) { menu = new MenuView(); menu.kind = kind; menu.own = own; menu.title = kind; }
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
     int deep = 1;
+    /** The stonecutter in the backpack; cutInto: what comes out goes back into the backpack, and the slot fills itself. */
+    boolean cutter, cutInto; ItemView cutItem = ItemView.EMPTY; String cutTo = "";
+    private ItemView cutResult() { var y = cutItem.empty() || cutTo.isEmpty() ? null : bench("minecraft:stonecutter", cutItem.id, null, null, cutTo); return y == null ? ItemView.EMPTY : item(cutTo, (int) y.makes); }
+    private boolean toPack(ItemView v) { for (int i = 0; i < worn.length; i++) if (worn[i].id.equals(v.id) && !worn[i].empty() && worn[i].count + v.count <= worn[i].max * deep) { worn[i] = copy(with(worn[i], worn[i].count + v.count), i); return true; } for (int i = 0; i < worn.length; i++) if (worn[i].empty()) { worn[i] = copy(v, i); return true; } return false; }
+    private void cutClick(int slot, Click type) {
+        if (slot == 900) { if (type == Click.QUICK) { if (!cutItem.empty() && toPack(cutItem)) cutItem = ItemView.EMPTY; } else if (carried.empty()) { carried = cutItem; cutItem = ItemView.EMPTY; } else if (cutItem.empty()) { cutItem = carried; carried = ItemView.EMPTY; } else { ItemView t = carried; carried = cutItem; cutItem = t; } return; }
+        for (int n = 0; n < 64; n++) { ItemView r = cutResult(); if (r.empty() || !(cutInto ? toPack(r) : add(r))) break; String id = cutItem.id; cutItem = with(cutItem, cutItem.count - 1); if (cutItem.empty() && cutInto) for (int i = 0; i < worn.length; i++) if (worn[i].id.equals(id) && !worn[i].empty()) { int k = Math.min(64, worn[i].count); cutItem = with(worn[i], k); worn[i] = with(worn[i], worn[i].count - k); break; } }
+    }
     private boolean join(int slot, ItemView v) { for (int i = 0; i < worn.length; i++) if (!worn[i].empty() && worn[i].id.equals(v.id) && worn[i].count + v.count <= worn[i].max * deep) { worn[i] = copy(with(worn[i], worn[i].count + v.count), i); inv[sinv(slot)] = ItemView.EMPTY; return true; } return false; }
     ItemView[] worn; int packs; private boolean inPack;
     public boolean hasPack() { return worn != null; }
@@ -421,7 +429,7 @@ final class Sim implements WorldEye, Avatar {
     static ItemView with(ItemView v, int n) { if (v.empty()) return ItemView.EMPTY; int o = v.slot; v.slot = -8; ItemView c = copy(v, -7); v.slot = o; c.count = n; return n <= 0 ? ItemView.EMPTY : c; }
     String chosen = ""; int chipSlot = -1;
     private Resolver.Way bench(String station, String a, String b, String c, String out) { if (wild == null || wild.pack == null) return null; for (var y : wild.pack.ways) if (y.kind == Resolver.Kind.BENCH && y.station.equals(station) && (out == null || y.out.equals(out)) && y.in.get(0).any().contains(a) && (b == null || y.in.get(1).any().contains(b) && y.in.get(2).any().contains(c))) return y; return null; }
-    public boolean cut(String result) { if (menu == null || !menu.kind.equals("stonecutter") || open[0].empty() || bench("minecraft:stonecutter", open[0].id, null, null, result) == null) return false; chosen = result; benchResult(); return true; }
+    public boolean cut(String result) { if (menu != null && inPack && cutter) { if (cutItem.empty() || bench("minecraft:stonecutter", cutItem.id, null, null, result) == null) return false; cutTo = result; return true; } if (menu == null || !menu.kind.equals("stonecutter") || open[0].empty() || bench("minecraft:stonecutter", open[0].id, null, null, result) == null) return false; chosen = result; benchResult(); return true; }
     public boolean chisel(String result) { if (menu == null || !menu.kind.equals("chipped") || chipSlot < 0 || inv[chipSlot].empty()) return false; for (var g : wild.book.chipped()) if (g.contains(inv[chipSlot].id) && g.contains(result)) { inv[chipSlot] = copy(item(result, inv[chipSlot].count), chipSlot); chipSlot = -1; return true; } return false; }
     private void benchResult() {
         if (menu == null || open == null) return;
@@ -447,6 +455,7 @@ final class Sim implements WorldEye, Avatar {
         click0(slot, button, type); benchResult();
     }
     private void click0(int slot, int button, Click type) {
+        if (inPack && cutter && menu != null && (slot == 900 || slot == 901)) { cutClick(slot, type); return; }
         if (menu == null) throw new IllegalStateException("click with no menu");
         if (slot == -999) { itemsLost += carried.count; carried = ItemView.EMPTY; return; }
         ItemView v = slot >= menu.own ? inv[sinv(slot)] : raw(slot);

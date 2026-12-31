@@ -212,7 +212,7 @@ final class Body implements Avatar {
         }
         v.own = own;
         v.carried = view(m.getCarried(), -1);
-        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
+        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); if (v.pack) Packs.cutter(m, v, Body::view); for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
         toms = Toms.of(m, toms);
         if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
@@ -252,7 +252,9 @@ final class Body implements Avatar {
         AbstractContainerMenu m = pl().containerMenu;
         Toms q = shop();
         if (q != null && slot >= 0) { if (slot < q.size()) { q.click(slot, button, type); newTick(); return; } slot -= q.size(); }
-        if (slot != -999 && (slot < 0 || slot >= m.slots.size())) return;
+        MenuView w = slot >= m.slots.size() ? menu() : null; boolean cutter = w != null && w.pack && w.cutIn >= 0 && (slot == w.cutIn || slot == w.cutOut);
+        if (cutter) Packs.tab(m);
+        if (slot != -999 && !cutter && (slot < 0 || slot >= m.slots.size())) return;
         ClickType t = type == Click.QUICK ? ClickType.QUICK_MOVE : type == Click.THROW ? ClickType.THROW : ClickType.PICKUP;
         mc.gameMode.handleInventoryMouseClick(m.containerId, slot, button, t, pl());
         newTick();
@@ -279,6 +281,7 @@ final class Body implements Avatar {
         return true;
     }
     @Override public boolean cut(String result) {
+        if (containerOpen() && pl().containerMenu.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { boolean r = Packs.cut(pl().containerMenu, result, pl().registryAccess()); newTick(); return r; }
         if (!containerOpen() || !(pl().containerMenu instanceof net.minecraft.world.inventory.StonecutterMenu m)) return false;
         var l = m.getRecipes();
         for (int i = 0; i < l.size(); i++) if (BuiltInRegistries.ITEM.getKey(l.get(i).value().getResultItem(pl().registryAccess()).getItem()).toString().equals(result)) {

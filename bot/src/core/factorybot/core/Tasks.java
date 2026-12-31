@@ -2639,7 +2639,7 @@ public final class Tasks {
         }
         /** No way to it: before giving up, whatever blocks it goes. */
         private boolean freeUp() {
-            if (cleared >= 5) return false;
+            if (cleared >= 5 || b.hasTask("cannon")) return false; // on his building site nothing is cleared away for a look into a chest
             long p = inTheWay(b, P.x(box), P.y(box), P.z(box));
             if (p == Long.MIN_VALUE || P.dist(p, b.me.x(), b.me.y(), b.me.z()) > 12) return false;
             cleared++; near = 0; walkFails = 0; blind = 0; there = false; b.nav.stop();
@@ -3407,7 +3407,8 @@ public final class Tasks {
             if (!ready) { phase = 0; return R.RUN; }
             ItemView r = v.slots.get(0);
             if (r.empty()) { if (++waits > 12) { err = "the game does not accept recipe " + m.recipe; waits = 0; return R.DONE; } return R.RUN; }
-            if (!r.id.equals(m.item)) { if (b.recipes.pack != null) b.recipes.pack.unfit(m.recipe, m.item, m.pick); err = "that made " + r.id + " instead of " + m.item; return R.DONE; }
+            if (!r.id.equals(m.item) && ++waits < 8) return R.RUN; // the last pieces are still on their way out: a button for a moment, not bricks
+            if (!r.id.equals(m.item)) { waits = 0; if (b.recipes.pack != null) b.recipes.pack.unfit(m.recipe, m.item, m.pick); err = "that made " + r.id + " instead of " + m.item; return R.DONE; }
             waits = 0;
             { int least = 64; for (int gs = 1; gs <= side * side; gs++) if (!v.slots.get(gs).empty()) least = Math.min(least, v.slots.get(gs).count); crafted += (int) (least * m.makes); }
             b.me.click(0, 0, Avatar.Click.QUICK);
