@@ -116,6 +116,12 @@ public final class Resolver {
     }
     /** Nobody digs up a beach to make tools of sandstone. */
     private static Recipes.Grid sane(Recipes.Grid g) {
+        // another colour onto something coloured already eats what somebody has just made: red carpets went into yellow ones. White is for dyeing
+        if (g.recipe().contains(":dye_") && !g.out().contains(":white_")) {
+            List<List<String>> l = new ArrayList<>();
+            for (List<String> s : g.slots()) { List<String> white = s.size() < 8 ? List.of() : s.stream().filter(q -> q.contains(":white_")).toList(); l.add(white.isEmpty() ? s : white); }
+            g = new Recipes.Grid(g.recipe(), g.w(), g.h(), l, g.out(), g.count());
+        }
         // planks from the Nether make another table and another chest in this pack
         if (g.out().matches("minecraft:(crafting_table|chest|barrel|ladder|bookshelf|composter|bowl)")) {
             List<List<String>> s = new ArrayList<>();
@@ -293,7 +299,11 @@ public final class Resolver {
                 for (var e : own.entrySet()) if (e.getValue() > 0 && !cost.containsKey(e.getKey())) { scarce.add(e.getKey()); q.add(new Open(200, e.getKey(), null)); }
                 continue;
             }
-            if (cost.containsKey(o.id)) continue;
+            if (cost.containsKey(o.id)) {
+                // some of it lies here, but not enough, and what it is made of is only lent as well: cracked bricks out of bricks. It can be made after all
+                if (o.way != null && scarce.contains(o.id) && !best.containsKey(o.id) && !leads(o.way, o.id, new HashSet<>())) { best.put(o.id, o.way); scarce.remove(o.id); order.put(o.id, order.size()); }
+                continue;
+            }
             cost.put(o.id, o.c);
             if (o.way != null) best.put(o.id, o.way);
             if (!order.containsKey(o.id)) order.put(o.id, order.size());
@@ -305,12 +315,21 @@ public final class Resolver {
                 for (int[] u : uses.get(gr)) {
                     Way y = ways.get(u[0]);
                     acc[u[0]] += o.c * y.in.get(u[1]).n;
-                    if (--wait[u[0]] == 0 && !cost.containsKey(y.out)) q.add(new Open(acc[u[0]] / Math.max(0.001, y.makes), y.out, y));
+                    if (--wait[u[0]] == 0 && (!cost.containsKey(y.out) || scarce.contains(y.out))) q.add(new Open(acc[u[0]] / Math.max(0.001, y.makes), y.out, y));
                 }
             }
         }
     }
 
+    /** Whether making it this way would in the end take the thing itself. */
+    private boolean leads(Way y, String id, Set<String> seen) {
+        for (In in : y.in) {
+            Integer g = groupOf.get(in.any); String k = g == null ? null : groupPick.get(g);
+            if (k == null || k.equals(id)) return true;
+            Way z = best.get(k); if (z != null && seen.add(k) && leads(z, id, seen)) return true;
+        }
+        return false;
+    }
     public double cost(String id) { return cost.getOrDefault(id, Double.POSITIVE_INFINITY); }
     public Way way(String id) { return best.get(id); }
 

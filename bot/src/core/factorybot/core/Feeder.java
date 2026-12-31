@@ -97,11 +97,12 @@ public final class Feeder extends Task {
                 if (b.bag.count(Build.SCHEMATIC) > 0) { if (++stows > 3) return fail("I carry another schematic and find no room for it: " + err); b.push(new Tasks.Deposit(b, Build.SCHEMATIC, 0, null).within(200), "the old schematic"); return R.RUN; }
                 if (!cleared) {
                     if (b.bag.free() < 2) return fail("my bag is full, I need two free slots");
-                    cleared = true;
+                    cleared = true; boolean[] halt = {last != null && !last.state().equals("STOPPED")}; // standing still for want of something: he has another plan for it
                     b.push(new Work.Visit(b, "taking the old schematic out", cannon, 300, (m, o) -> {
                         if (b.tick < next) return R.RUN;
                         next = b.tick + 6 + b.rnd.nextInt(5);
                         if (m.own != 5) return R.DONE;
+                        if (halt[0]) { halt[0] = false; b.cannon.press("STOP", true); return R.RUN; }
                         for (int i = 0; i < 2; i++) if (!m.slots.get(i).empty()) { b.me.click(i, 0, Avatar.Click.QUICK); return R.RUN; }
                         return R.DONE;
                     }), "for the cannon");
@@ -175,7 +176,7 @@ public final class Feeder extends Task {
     }
     /** How many of a thing lie where the cannon itself gets at them. */
     private int lies(String id) { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.items.getOrDefault(id, 0); } return n; }
-    private final Deque<Long> reread = new ArrayDeque<>(); private int again;
+    private final Deque<Long> reread = new ArrayDeque<>(); private int again, wasPlaced = -1;
     private void open(long p) { b.push(new Work.Visit(b, "looking into the chest beside the cannon", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, cell(p).id, m); return R.DONE; }), "for the cannon"); }
     private int[] spot() {
         for (int[] f : Avatar.FACE) {
@@ -256,7 +257,7 @@ public final class Feeder extends Task {
             case 2 -> {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (load != null) {
-                    if (last.state().equals("RUNNING") || last.placed() > 0 && last.placed() < last.total()) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
+                    if (last.state().equals("RUNNING")) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
                     if (print == null || !print.file().equalsIgnoreCase(load)) { phase = 20; return R.RUN; }
                     load = null; // it is in there already
                 }
@@ -285,6 +286,9 @@ public final class Feeder extends Task {
                         String t = print.file() + ": " + (miss.isEmpty() ? "you have everything for it" : "you are short of " + list(miss, 12));
                         b.event("cannon_needs", t, "missing", miss.toString(), "needs", need.toString()); b.say.accept(t);
                         if (check) return done(t);
+                        // what can be made of the stores I make, he need not order it piece by piece
+                        if (b.recipes != null) miss.forEach((k, v) -> { if (!k.equals(Build.POWDER)) make.add(Map.entry(k, v)); });
+                        if (!make.isEmpty()) { b.say.accept("I make what I can of it first"); phase = 13; return R.RUN; }
                     }
                     if (check) return done(bad);
                 }
@@ -349,6 +353,16 @@ public final class Feeder extends Task {
                 next = b.tick + 300; last = null; phase = 8; look(true);
             }
             case 9 -> { return move(out); }
+            case 13 -> {
+                if (!making.isEmpty()) { if (!ok) cant.add(making.replace('_', ' ') + " (" + err + ")"); making = ""; }
+                var e = make.poll();
+                if (e == null) {
+                    if (!cant.isEmpty()) { String t = "I could not make " + String.join(", ", cant); b.event("cannon_cannot", t); b.say.accept(t); }
+                    phase = beside() == Long.MIN_VALUE ? 3 : 4; return R.RUN;
+                }
+                making = Names.path(e.getKey()); ok = true; err = "";
+                b.push(new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().just(e.getKey(), e.getValue()).within(600), "the building lacks it");
+            }
             case 11 -> { if (reread.isEmpty()) { phase = 7; next = 0; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
             case 10 -> {
@@ -368,12 +382,12 @@ public final class Feeder extends Task {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
-    private final Set<Long> seen = new HashSet<>(); private boolean counted, emptied; private int empty, jams, buttons, powder;
+    private final Set<Long> seen = new HashSet<>(); private final Deque<Map.Entry<String, Integer>> make = new ArrayDeque<>(); private final List<String> cant = new ArrayList<>(); private String making = ""; private boolean counted, emptied; private int restarts; private int empty, jams, buttons, powder;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }
         note = "keeping the cannon filled, " + s.placed() + "/" + Math.max(s.total(), s.placed()) + " blocks";
-        if (s.state().equals("RUNNING")) again = 0;
+        if (s.placed() != wasPlaced) { wasPlaced = s.placed(); again = 0; }
         switch (Cannon.react(s, started)) {
             case DONE -> { String t = "the cannon is finished, " + s.placed() + " blocks. What is left over is in the chest beside it"; b.event("cannon_done", t); return done(t); }
             case BROKEN -> { return fail(Cannon.explain(s.message())); }
@@ -382,8 +396,15 @@ public final class Feeder extends Task {
                 String id = Cannon.react(s, started) == Cannon.Do.POWDER ? Build.POWDER : s.missing();
                 // it lies in a chest of his and still it stands: am I wrong about the chests? A look into each, and play once more
                 if (lies(id) > 0) {
+                    // Create's own trap: while it waited for a block the place was filled some other way. Now it searches for ever and never forgets what it
+                    // wanted. Only stop clears that, and after it the cannon passes by all that stands already
+                    if (again == 1 && restarts++ < 1) {
+                        again++; phase = 7; started = false; buttons = 0; next = b.tick + 10;
+                        b.say.accept("The cannon is stuck on " + Names.path(id).replace('_', ' ') + " though they are there. I stop it and start it again, it skips what is built already");
+                        b.push(new Work.Visit(b, "stopping the cannon", cannon, 200, (m, o) -> { if (b.cannon.status() == null) return R.RUN; b.cannon.press("STOP", true); return R.DONE; }), "for the cannon"); return R.RUN;
+                    }
                     if (++again % 4 != 0) { reread.clear(); reread.addAll(touching()); phase = 11; return R.RUN; }
-                    if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ". They lie in the chest beside it, but it does not take them");
+                    if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ", and they lie in the chest beside it, but it does not see them. What helps: take the schematic and the powder out, break the cannon, put it back on the same spot, put both in again, then /bot cannon");
                     next = b.tick + 1200; return R.RUN;
                 }
                 if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); return R.RUN; }

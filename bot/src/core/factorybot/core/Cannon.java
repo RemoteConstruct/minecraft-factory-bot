@@ -38,6 +38,8 @@ public interface Cannon {
         if (m.equals("finished")) return Do.DONE;
         if (m.equals("schematicInvalid") || m.equals("schematicErrored") || m.equals("schematicExpired") || m.equals("schematicNotPlaced") || m.equals("targetOutsideRange")) return Do.BROKEN;
         if (m.equals("targetNotLoaded")) return Do.CLOSER;
+        // stopped: what it once waited for says nothing any more, play shows what it really lacks
+        if (s.state.equals("STOPPED") && !started) return Do.PLAY;
         if (m.equals("noGunpowder") || s.shotsLeft <= 0 && s.state.equals("PAUSED") && started) return Do.POWDER;
         if (m.equals("missingBlock") || !s.missing.isEmpty()) return Do.FEED;
         if (!s.state.equals("RUNNING")) return Do.PLAY;

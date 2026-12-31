@@ -1684,7 +1684,7 @@ public final class Survival {
         // a village or a ruin on the way: what is in the chests and urns, and hay for bread
         if (b.tick > lootAt && !b.hasTask("loot") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && !b.hasTask("visit") && !b.hasTask("withdraw") && a.onGround() && a.health() > 11 && b.nightWork()) {
             lootAt = b.tick + 60;
-            if (!b.errand() && Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
+            if (!b.errand() && !b.asked() && Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
         }
         // the field at home stands ripe and I am close by: a minute's work for two days of bread
         if (!b.errand() && b.farm != Long.MIN_VALUE && b.tick > ripeAt && b.farmDim.equals(a.dimension()) && P.dist(b.farm, a.x(), a.y(), a.z()) < 40 && a.openSky() && a.dayTime() < 11000 && a.health() > 10 && b.threats.nearest() > 14 && b.bag.free() > 4

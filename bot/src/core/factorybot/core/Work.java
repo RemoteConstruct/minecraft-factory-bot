@@ -93,6 +93,9 @@ public final class Work {
         private int smeltFails;
         private String noHunt = "";
         Set<String> all() { return want.keySet(); }
+        private boolean indoors;
+        /** Only what can be made of the stores: no going out for anything. */
+        Get indoors() { indoors = true; return this; }
         /** Not worth going out for this one. */
         Get stayFor(String id) { noHunt = id; return this; }
         /** All that goes into this job: not to be left in some chest on the way. */
@@ -190,6 +193,7 @@ public final class Work {
                     return fail("cannot get " + text(want) + ": " + j + (childNote.isEmpty() ? "" : ". Last trouble: " + childNote));
                 }
                 if (!noHunt.isEmpty() && plan.acts.stream().anyMatch(q -> q.raw() && q.way.out.equals(noHunt))) return fail("no " + noHunt + " at home, and no journey for it");
+                if (indoors) { Resolver.Act o = plan.acts.stream().filter(q -> q.raw()).findFirst().orElse(null); if (o != null) return fail("I would have to go out for " + Names.path(o.way.out).replace('_', ' ')); }
                 if (baked && plan.acts.stream().anyMatch(q -> q.raw())) return done("enough for now: " + meals(b) + " meals");
                 if (plan.acts.isEmpty()) { if (++idle > 20) return fail("the plan is empty but things are missing"); plan = null; return R.RUN; }
             }
