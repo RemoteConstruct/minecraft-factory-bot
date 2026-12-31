@@ -3053,6 +3053,7 @@ public final class Tasks {
         private final Set<String> hold = new HashSet<>();
         /** Leave this container alone. */
         Fetch not(long pos) { if (pos != Long.MIN_VALUE) skip.add(pos); return this; }
+        Fetch not(Collection<Long> all) { skip.addAll(all); return this; }
         /** Things in the bag that somebody is waiting for. */
         Fetch keep(Collection<String> ids) { hold.addAll(ids); return this; }
         /** @param want how many more of each to bring */
@@ -3125,11 +3126,27 @@ public final class Tasks {
 
     /** Moves part of a stack one click at a time: pick up, drop singles, put the rest back. */
     static final class Split {
-        private final int from, to;
-        private int left, stage, idle;
+        private int from, to, own = -1, fromBag = -1, toBag = -1;
+        private int left, stage, idle; private String id = "";
         Split(int from, int to, int n) { this.from = from; this.to = to; left = n; }
+        /**
+         * A terminal lists one row less as soon as something is out of it, and every slot of my own moves up with it: the next click would
+         * land one further on, and that changed his sword for a stack of iron. So the places in my bag are remembered as such, not by number.
+         */
+        private void where(MenuView m) {
+            if (own < 0) { own = m.own; for (int s = 0; s < 36; s++) { if (m.mine[s] < 0) continue; if (m.mine[s] == from) fromBag = s; if (m.mine[s] == to) toBag = s; } return; }
+            if (m.own == own) return;
+            if (fromBag >= 0) from = m.mine[fromBag]; else if (from < own) from = Math.max(0, Math.min(from, m.own - 1)); else from += m.own - own;
+            if (toBag >= 0) to = m.mine[toBag]; else if (to >= own) to += m.own - own;
+            own = m.own;
+        }
         /** One click per call. True after the last one. */
         boolean step(Brain b) {
+            MenuView v = b.me.menu(); if (v != null) where(v);
+            if (v != null && stage == 0) id = from >= 0 && from < v.slots.size() ? v.slots.get(from).id : "";
+            // never let go of a piece on top of something else: that swaps the two
+            if (v != null && left > 0 && stage == 2 && to >= 0 && to < v.slots.size()) { ItemView at = v.slots.get(to); if (!at.empty() && !v.carried.empty() && !at.id.equals(v.carried.id)) { left = 0; b.log("not onto the " + at.id + ": the rest of the " + v.carried.id + " goes back"); } }
+            if (v != null && left <= 0 && stage == 2 && !v.carried.empty() && !v.carried.id.equals(id)) { b.log("I hold " + v.carried.id + " by mistake: back into the bag"); return putBack(b, v); }
             if (stage == 0) { b.me.click(from, 0, Avatar.Click.PICKUP); stage = 1; return false; }
             // out of a terminal it takes a moment until it is in my hand
             if (stage == 1) { MenuView m = b.me.menu(); if (m != null && m.terminal && m.carried.empty() && idle++ < 40) return false; stage = 2; }

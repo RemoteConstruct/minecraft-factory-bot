@@ -162,7 +162,21 @@ public final class Feeder extends Task {
         return r[0];
     }
     /** The chest or barrel that touches the cannon. */
-    private long beside() { for (int[] f : Avatar.FACE) { long p = P.add(cannon, f[0], f[1], f[2]); if (box(cell(p)) && !b.foreign(P.x(p), P.z(p))) return Chests.canonical(b.mem, p); } return Long.MIN_VALUE; }
+    private long beside() {
+        long best = Long.MIN_VALUE; int free = -1;
+        for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); int f = c == null ? 0 : c.free; if (f > free) { free = f; best = p; } }
+        return best;
+    }
+    /** The cannon takes out of every chest that touches it, not only out of the one I fill. */
+    private Set<Long> touching() {
+        Set<Long> l = new LinkedHashSet<>();
+        for (int[] f : Avatar.FACE) { long p = P.add(cannon, f[0], f[1], f[2]); if (box(cell(p)) && !b.foreign(P.x(p), P.z(p))) l.add(Chests.canonical(b.mem, p)); }
+        return l;
+    }
+    /** How many of a thing lie where the cannon itself gets at them. */
+    private int lies(String id) { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.items.getOrDefault(id, 0); } return n; }
+    private final Deque<Long> reread = new ArrayDeque<>(); private int again;
+    private void open(long p) { b.push(new Work.Visit(b, "looking into the chest beside the cannon", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, cell(p).id, m); return R.DONE; }), "for the cannon"); }
     private int[] spot() {
         for (int[] f : Avatar.FACE) {
             if (f[1] != 0) continue;
@@ -174,8 +188,7 @@ public final class Feeder extends Task {
     /** All there is in the stores and on me, without what lies beside the cannon already. */
     private Map<String, Integer> stock() {
         Map<String, Integer> m = b.owned(true);
-        Chests.Rec c = b.chests.get(b.me.dimension(), chest);
-        if (c != null && !b.chests.twice(c)) c.items.forEach((k, v) -> m.merge(k, -v, Integer::sum));
+        for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null && !b.chests.twice(c)) c.items.forEach((k, v) -> m.merge(k, -v, Integer::sum)); }
         return m;
     }
     private Map<String, Integer> left() { return need == null ? new TreeMap<>() : Site.minus(need, fed); }
@@ -199,7 +212,11 @@ public final class Feeder extends Task {
             // the first press only makes it read the file: it stands still once more after that, with nothing wrong
             if (play && print != null && n[0] < 6 && Cannon.react(s, was) == Cannon.Do.PLAY && !(was && s.message().equals("stopped") && s.placed() == 0)) { n[0]++; b.cannon.press("PLAY", true); t[0] = b.tick + 14; return R.RUN; }
             started |= n[0] > 0 || s.placed() > 0;
+            // it stopped for want of something that has come into its chests since: it does not go on by itself, somebody has to press play
+            Cannon.Do d = Cannon.react(s, was);
+            if (play && print != null && n[0] < 1 && (d == Cannon.Do.FEED && lies(s.missing()) > 0 || d == Cannon.Do.POWDER && powder + lies(Build.POWDER) > 0)) { n[0]++; b.cannon.press("PLAY", true); t[0] = b.tick + 24; return R.RUN; }
             last = s;
+            b.log("the cannon at " + P.str(cannon) + ": " + s.state() + " " + s.message() + " " + s.placed() + "/" + s.total() + (s.missing().isEmpty() ? "" : ", wants " + s.missing() + ", " + lies(s.missing()) + " in the " + touching().size() + " chests that touch it") + (n[0] > 0 ? ", play pressed" : ""));
             return R.DONE;
         }), "for the cannon");
     }
@@ -264,7 +281,7 @@ public final class Feeder extends Task {
                     summed = true;
                     if (need == null) b.say.accept(bad + ", so I can only bring what the cannon asks for, one thing at a time");
                     else {
-                        Map<String, Integer> all = b.owned(true), miss = Site.minus(need, all);
+                        Map<String, Integer> all = b.owned(true), miss = Site.minus(need, all); b.gunMiss = new HashMap<>(miss);
                         String t = print.file() + ": " + (miss.isEmpty() ? "you have everything for it" : "you are short of " + list(miss, 12));
                         b.event("cannon_needs", t, "missing", miss.toString(), "needs", need.toString()); b.say.accept(t);
                         if (check) return done(t);
@@ -282,14 +299,16 @@ public final class Feeder extends Task {
             }
             // what to bring
             case 4 -> {
+                if (!counted) for (long p : touching()) if (b.chests.get(b.me.dimension(), p) == null && seen.add(p)) { open(p); return R.RUN; }
+                long most = beside(); if (most != Long.MIN_VALUE && most != chest) { chest = most; chestAt = b.tick - 1000; }
                 Chests.Rec c = b.chests.get(b.me.dimension(), chest);
                 if (c == null || b.tick - chestAt > 200) {
                     if (++fails > 6) return fail("I cannot open the chest beside the cannon: " + err);
-                    chestAt = b.tick; b.push(new Work.Visit(b, "looking into the chest beside the cannon", chest, 200, (m, o) -> { b.chests.record(b.me.dimension(), chest, cell(chest).id, m); return R.DONE; }), "for the cannon"); return R.RUN;
+                    chestAt = b.tick; open(chest); return R.RUN;
                 }
                 fails = 0;
                 // what lay in there from the start counts as handed in
-                if (!counted) { counted = true; c.items.forEach((k, v) -> { int n = Math.min(v, need == null ? 0 : need.getOrDefault(k, 0)); if (n > 0) fed.merge(k, n, Integer::sum); }); }
+                if (!counted) { counted = true; if (need != null) need.forEach((k, v) -> { int n = Math.min(lies(k), v); if (n > 0) fed.merge(k, n, Integer::sum); }); }
                 Map<String, Integer> l = left();
                 if (!urgent.isEmpty() && l.getOrDefault(urgent, 0) <= 0) l.merge(urgent, Math.max(16, last == null ? 0 : last.missingCount()), Integer::sum);
                 if (b.bag.free() < 6 && !emptied) { emptied = true; b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "room in the bag"); return R.RUN; }
@@ -314,7 +333,7 @@ public final class Feeder extends Task {
                 phase = 5;
                 Map<String, Integer> get = new LinkedHashMap<>();
                 trip.forEach((k, v) -> { int d = v - b.bag.count(k); if (d > 0) get.put(k, d); });
-                if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(chest).keep(trip.keySet()), "for the cannon");
+                if (!get.isEmpty()) b.push(new Tasks.Fetch(b, get).not(touching()).keep(trip.keySet()), "for the cannon");
             }
             case 5 -> {
                 Map<String, Integer> put = new LinkedHashMap<>(); before.clear();
@@ -330,6 +349,7 @@ public final class Feeder extends Task {
                 next = b.tick + 300; last = null; phase = 8; look(true);
             }
             case 9 -> { return move(out); }
+            case 11 -> { if (reread.isEmpty()) { phase = 7; next = 0; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
             case 10 -> {
                 Map<String, Integer> now = new HashMap<>(); for (ItemView i : b.me.bag()) if (!i.empty()) now.merge(i.id, i.count, Integer::sum);
@@ -348,17 +368,24 @@ public final class Feeder extends Task {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
-    private boolean counted, emptied; private int empty, jams, buttons, powder;
+    private final Set<Long> seen = new HashSet<>(); private boolean counted, emptied; private int empty, jams, buttons, powder;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }
         note = "keeping the cannon filled, " + s.placed() + "/" + Math.max(s.total(), s.placed()) + " blocks";
+        if (s.state().equals("RUNNING")) again = 0;
         switch (Cannon.react(s, started)) {
             case DONE -> { String t = "the cannon is finished, " + s.placed() + " blocks. What is left over is in the chest beside it"; b.event("cannon_done", t); return done(t); }
             case BROKEN -> { return fail(Cannon.explain(s.message())); }
             case CLOSER -> { if (saidAt == 0 || b.tick - saidAt > 6000) { saidAt = b.tick; b.say.accept("The cannon waits: the building site is too far away to be loaded. Somebody has to be near it"); } next = b.tick + 200; }
             case POWDER, FEED -> {
                 String id = Cannon.react(s, started) == Cannon.Do.POWDER ? Build.POWDER : s.missing();
+                // it lies in a chest of his and still it stands: am I wrong about the chests? A look into each, and play once more
+                if (lies(id) > 0) {
+                    if (++again % 4 != 0) { reread.clear(); reread.addAll(touching()); phase = 11; return R.RUN; }
+                    if (told.add("stuck " + id)) b.say.accept("The cannon asks for " + Names.path(id).replace('_', ' ') + ". They lie in the chest beside it, but it does not take them");
+                    next = b.tick + 1200; return R.RUN;
+                }
                 if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); return R.RUN; }
                 if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every five minutes. /bot cannon looks at once"; b.event("cannon_waiting", t); b.say.accept(t); }
                 // somebody may have put some there in the meantime

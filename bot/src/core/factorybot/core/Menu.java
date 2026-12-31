@@ -31,6 +31,8 @@ public final class Menu {
     private String said = "", tip = ""; private int saidAt = -1000;
     /** The box that is being typed in, and what is in each. */
     private String focus = ""; private final Map<String, String> typed = new HashMap<>(); private boolean fresh;
+    /** Where in it the next letter goes, and the first letter that is in view. */
+    private int caret, off; private double clickX;
     private String chosen = "", item = "", group = "Easy"; private long from = Long.MIN_VALUE;
     /** A second click makes it so. */
     private String sure = ""; private int sureAt;
@@ -44,7 +46,7 @@ public final class Menu {
     // ---------------------------------------------------------------- hands
 
     public boolean click(double x, double y) {
-        focus = "";
+        focus = ""; clickX = x;
         for (int i = zones.size() - 1; i >= 0; i--) if (zones.get(i).in(x, y)) { zones.get(i).go.run(); return true; }
         return false;
     }
@@ -52,11 +54,31 @@ public final class Menu {
     public boolean type(char c) {
         if (focus.isEmpty() || c < 32 || c == 127) return false;
         String s = fresh ? "" : typed.getOrDefault(focus, ""); fresh = false;
-        if (s.length() < 60) typed.put(focus, s + c);
+        caret = Math.max(0, Math.min(caret, s.length()));
+        if (s.length() < 60) { typed.put(focus, s.substring(0, caret) + c + s.substring(caret)); caret++; }
         if (focus.equals("search")) scroll[tab] = 0;
         return true;
     }
-    public boolean back() { if (focus.isEmpty()) return false; String s = typed.getOrDefault(focus, ""); fresh = false; typed.put(focus, s.isEmpty() ? "" : s.substring(0, s.length() - 1)); return true; }
+    public boolean back() { if (focus.isEmpty()) return false; return cut(false, false); }
+    private int step(String s, int at, int way, boolean word) {
+        int n = Math.max(0, Math.min(s.length(), at + way)); if (!word) return n;
+        while (n > 0 && n < s.length() && !(s.charAt(n - 1) == ' ' && s.charAt(n) != ' ')) n += way;
+        return n;
+    }
+    /** Backspace, or the key for the letter behind; a whole word with Ctrl. */
+    public boolean cut(boolean ahead, boolean word) {
+        if (focus.isEmpty()) return false;
+        String s = typed.getOrDefault(focus, ""); if (fresh) { fresh = false; typed.put(focus, ""); caret = 0; return true; }
+        caret = Math.max(0, Math.min(caret, s.length())); int to = step(s, caret, ahead ? 1 : -1, word), a = Math.min(caret, to), e = Math.max(caret, to);
+        typed.put(focus, s.substring(0, a) + s.substring(e)); caret = a; if (focus.equals("search")) scroll[tab] = 0; return true;
+    }
+    /** The arrows, Home and End: -1, 1, or a far way for the ends. */
+    public boolean go(int way, boolean word) {
+        if (focus.isEmpty()) return false;
+        String s = typed.getOrDefault(focus, ""); caret = Math.abs(way) > 1 ? way < 0 ? 0 : s.length() : fresh ? way < 0 ? 0 : s.length() : step(s, Math.max(0, Math.min(caret, s.length())), way, word); fresh = false; return true;
+    }
+    /** All of it: the next letter takes its place. */
+    public boolean all() { if (focus.isEmpty()) return false; fresh = !typed.getOrDefault(focus, "").isEmpty(); caret = typed.getOrDefault(focus, "").length(); return true; }
     public boolean enter() { if (focus.isEmpty()) return false; Runnable r = onEnter.get(focus); focus = ""; if (r != null) r.run(); return true; }
     public boolean typing() { return !focus.isEmpty(); }
     private final Map<String, Runnable> onEnter = new HashMap<>();
@@ -96,10 +118,17 @@ public final class Menu {
     private void box(String key, String hint, int x, int y, int w, Runnable enter) {
         boolean f = focus.equals(key); String s = typed.getOrDefault(key, "");
         frame(x, y, w, 16, 0xFF0D0914, f ? GOLD : over(x, y, w, 16) ? DIM : LINE);
-        String q = s; while (q.length() > 1 && p.width(q) > w - 12) q = q.substring(1);
-        if (s.isEmpty() && !f) p.text(fit(hint, w - 8), x + 4, y + 4, 0xFF6F6484); else p.text(q + (f && tick / 10 % 2 == 0 ? "_" : ""), x + 4, y + 4, TEXT);
+        int a = 0;
+        if (f) { caret = Math.max(0, Math.min(caret, s.length())); a = p.width(s) <= w - 12 ? 0 : Math.min(off, caret); while (p.width(s.substring(a, caret)) > w - 12) a++; off = a; }
+        else while (a < s.length() - 1 && p.width(s.substring(a)) > w - 12) a++;
+        String q = s.substring(a); while (q.length() > 1 && p.width(q) > w - 10) q = q.substring(0, q.length() - 1);
+        if (f && fresh) p.rect(x + 3, y + 3, p.width(q) + 2, 10, 0xFF4A3B6B);
+        if (s.isEmpty() && !f) p.text(fit(hint, w - 8), x + 4, y + 4, 0xFF6F6484); else p.text(q, x + 4, y + 4, TEXT);
+        if (f && !fresh && tick / 10 % 2 == 0) p.rect(x + 3 + p.width(s.substring(a, caret)), y + 3, 1, 10, GOLD);
+        int first = a; String seen = q; Paint pen = p;
         onEnter.put(key, enter);
-        zone(x, y, w, 16, () -> { focus = key; fresh = false; });
+        // between the two letters he clicked
+        zone(x, y, w, 16, () -> { focus = key; fresh = false; off = first; int n = 0; while (n < seen.length() && pen.width(seen.substring(0, n)) + pen.width(seen.substring(n, n + 1)) / 2.0 < clickX - x - 4) n++; caret = first + n; });
     }
     private void toggle(int x, int y, boolean on, Runnable r) {
         frame(x, y, 28, 12, on ? 0xFF2F7A3C : 0xFF4A3340, over(x, y, 28, 12) ? GOLD : LINE);

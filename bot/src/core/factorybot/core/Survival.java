@@ -1569,7 +1569,7 @@ public final class Survival {
             String two = Mend.pair(b);
             // with iron to spare the plain ones are simply used up
             if (two != null && (b.thrifty() || two.contains("diamond"))) { mendAt = b.tick + 1200; b.push(new Mend(b, two).within(12), "two worn ones make one"); return; }
-            if (two == null && b.bag.free() > 8 && b.nearHome(P.floor(a.x()), P.floor(a.z()))) for (String q : b.thrifty() ? List.of("minecraft:diamond_pickaxe", "minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:stone_pickaxe") : List.of("minecraft:diamond_pickaxe")) if (b.chests.worn(q, b.dimension()) >= 2) {
+            if (two == null && b.bag.free() > 8 && b.nearHome(P.floor(a.x()), P.floor(a.z()))) for (String q : b.thrifty() ? List.of("minecraft:diamond_pickaxe", "minecraft:iron_pickaxe", "minecraft:iron_axe", "minecraft:stone_pickaxe") : List.of("minecraft:diamond_pickaxe")) if (b.chests.worn(q, b.dimension()) >= 2 && !b.errand() && b.bag.count(i -> q.endsWith("_" + i.kind) && !i.cheap() && i.left() > 250) == 0) {
                 mendAt = b.tick + 6000; b.push(new Tasks.Withdraw(b, q, 2, null).within(60), "two worn ones out of the chest, to make one"); return;
             }
         }

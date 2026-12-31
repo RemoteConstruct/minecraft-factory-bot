@@ -86,8 +86,8 @@ public final class FactoryBot implements factorybot.shell.Live {
         try { menuKey = shell.menuKey; } catch (NoSuchFieldError e) { menuKey = null; } // a shell from before the menu
         control.swap = () -> { Path j = Path.of(cfg.linkDir).toAbsolutePath().getParent().resolve("bot-mod").resolve("factorybot-0.4.58.jar"); shell.replace(j); return "taking the build from bot-mod"; };
         control.record = this::record;
-        on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> guard("tick", this::pre));
-        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> post());
+        on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> { guard("menu", this::lift); guard("tick", this::pre); });
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { post(); guard("menu", this::lower); });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { bright.tick(Minecraft.getInstance(), cfg.fullbright); } catch (Throwable t) { cfg.fullbright = false; LOG.warn("Factory Bot: no full brightness", t); } });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { control.tick(Minecraft.getInstance(), cfg.linkDir); } catch (Throwable t) { LOG.warn("Factory Bot control", t); } });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { if (recorder.on() && brain != null && mc.player != null && blocked == null) try { recorder.tick(mc, body, brain); } catch (Throwable t) { LOG.warn("Factory Bot recorder", t); } });
@@ -227,7 +227,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         brain.multiplayer = !mc.hasSingleplayerServer(); brain.hardcore = eyes.hardcore();
         String w = worldName(), key = w + "|" + eyes.dimension();
         if (!key.equals(worldKey)) { body.release(); brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
-        if (menuWanted && mc.screen == null) { menuWanted = false; openMenu(); }
+        if (menuWanted && mc.screen == null && lifted == null) { menuWanted = false; openMenu(); }
         loadBook();
         watchModules();
         carryOn();
@@ -269,6 +269,31 @@ public final class FactoryBot implements factorybot.shell.Live {
             if (out.attackHold && !mc.mouseHandler.isMouseGrabbed()) fakeGrab();
         }
         tickMs = tickMs * 0.95 + (System.nanoTime() - t0) / 1e6 * 0.05;
+    }
+    /**
+     * With my menu open the bot goes on. The game lets nobody walk or dig behind a window, so for the length of a tick, in which nothing is
+     * drawn and no key read, the menu is not there. A chest it opens takes the menu's place, and afterwards the menu comes back as it was.
+     */
+    private BotScreen lifted, back, shown; private int backIn;
+    private boolean atWork() { return brain != null && brain.run == Brain.Run.RUNNING && brain.hasWork() && mc.player != null; }
+    private void lift() {
+        if (mc == null) mc = Minecraft.getInstance();
+        lifted = null;
+        if (shown != null && mc.screen instanceof AbstractContainerScreen<?> && atWork()) back = shown; // the server opened a chest since the last tick
+        shown = null;
+        if (mc.screen instanceof BotScreen s && atWork()) { lifted = s; back = null; mc.screen = null; s.tick(); try { if (missField == null) { missField = Minecraft.class.getDeclaredField("missTime"); missField.setAccessible(true); } if (missField.getInt(mc) > 100) missField.setInt(mc, 0); } catch (ReflectiveOperationException | RuntimeException e) { if (errors++ < 5) LOG.warn("Digging behind the menu is not possible", e); } }
+        else if (back != null) {
+            if (!atWork()) back = null;
+            else if (mc.screen != null) backIn = 8;
+            else if (--backIn <= 0) { BotScreen s = back; back = null; mc.setScreen(s); }
+        }
+    }
+    private java.lang.reflect.Field missField;
+    private void lower() {
+        if (lifted == null) return;
+        BotScreen s = lifted; lifted = null;
+        if (mc.screen == null && mc.player != null) mc.screen = shown = s;
+        else if (mc.screen instanceof AbstractContainerScreen<?>) { back = s; backIn = 8; }
     }
     private long respawnAt;
     /** A build that was put in while the old one was at work goes on in the same breath. */
@@ -316,7 +341,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         speed.drew();
         if (brain == null || mc.player == null) return;
         watchMouse();
-        if (!headLive || brain.run != Brain.Run.RUNNING || mc.screen != null || mc.isPaused()) return;
+        if (!headLive || brain.run != Brain.Run.RUNNING || mc.screen != null && !(mc.screen instanceof BotScreen) || mc.isPaused()) return;
         turn(Math.min(dt, budget));
     }
     private void turn(double dt) {
@@ -334,8 +359,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private net.minecraft.client.KeyMapping menuKey; private Menu menu; private boolean menuWanted;
     private void openMenu() {
         if (menu == null) menu = new Menu(brain, new Menu.Host() {
-            /** The bot stands still while a window is open: with a job given, it shuts. */
-            public void order(String l) { chat(l); ignoreInputUntil = System.currentTimeMillis() + 600; if (brain.run == Brain.Run.RUNNING && brain.hasWork() && !l.startsWith("answer") && mc.screen instanceof BotScreen) mc.setScreen(null); }
+            public void order(String l) { chat(l); ignoreInputUntil = System.currentTimeMillis() + 600; }
             public void save() { try { java.nio.file.Files.writeString(cfgFile, cfg.write()); } catch (java.io.IOException e) { LOG.warn("factorybot.cfg", e); menu.say("I could not write the settings file: " + e.getMessage()); } }
             public void close() { ignoreInputUntil = System.currentTimeMillis() + 600; mc.setScreen(null); }
             public int color(String id) { var r = net.minecraft.resources.ResourceLocation.tryParse(id); return r == null ? 0x808080 : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(r).defaultMapColor().col; }

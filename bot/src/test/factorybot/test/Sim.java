@@ -301,10 +301,17 @@ final class Sim implements WorldEye, Avatar {
     public String dimension() { return dim; } public boolean hasSky() { return true; } public boolean raining() { return false; }
 
     // --- menus. Player slots come after the container's own slots: bag 9..35 then hotbar, as in the game.
+    /** Chests here list their things like a storage terminal: no gaps, two free rows, and one row less as soon as a stack is out. */
+    boolean rows;
+    private void rows() {
+        if (!rows || menu == null || !menu.kind.equals("chest") || open == null) return;
+        int n = 0; for (int i = 0; i < open.length; i++) if (!open[i].empty()) { ItemView v = open[i]; open[i] = ItemView.EMPTY; open[n] = copy(v, n); n++; }
+        menu.own = Math.min(open.length, n + 2);
+    }
     public MenuView menu() {
         if (menu == null) return null;
-        MenuView m = new MenuView();
-        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried;
+        rows(); MenuView m = new MenuView();
+        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest");
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
         return m;
@@ -389,8 +396,10 @@ final class Sim implements WorldEye, Avatar {
             if (carried.empty()) return;
             if (v.empty()) { put(slot, with(carried, 1)); carried = with(carried, carried.count - 1); }
             else if (v.id.equals(carried.id) && v.count < v.max) { put(slot, with(v, v.count + 1)); carried = with(carried, carried.count - 1); }
+            else if (!v.id.equals(carried.id)) { ItemView c = with(carried, carried.count); carried = with(v, v.count); put(slot, c); } // as in the game: the two change places
             return;
         }
+        if (rows && open != null && slot < menu.own && menu.kind.equals("chest") && !carried.empty()) { for (int i = 0; i < open.length; i++) if (open[i].empty()) { open[i] = copy(with(carried, carried.count), i); carried = ItemView.EMPTY; break; } return; }
         if (carried.empty()) { carried = with(v, v.count); put(slot, ItemView.EMPTY); }
         else if (v.empty()) { put(slot, with(carried, carried.count)); carried = ItemView.EMPTY; }
         else if (v.id.equals(carried.id)) { int n = Math.min(carried.count, v.max - v.count); put(slot, with(v, v.count + n)); carried = with(carried, carried.count - n); }

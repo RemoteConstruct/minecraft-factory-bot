@@ -11,7 +11,7 @@ final class FakeCannon implements Cannon {
     final Map<String, byte[]> files = new LinkedHashMap<>();
     String state = "STOPPED", msg = "idle", missing = "";
     int placed, total, fuel, uploading = -1, delay, shotsPer = 400, plays, stops;
-    int[] anchor; int turns; boolean deployed, unloaded;
+    int[] anchor; int turns; boolean deployed, unloaded, stuck; // stuck: once it stands still only the play button helps
     Set<String> options = new TreeSet<>();
     List<int[]> todo; Schem schem;
     FakeCannon(Sim s) { this.s = s; s.fake = this; }
@@ -58,6 +58,7 @@ final class FakeCannon implements Cannon {
                 state = "PAUSED"; msg = "ready"; return;
             }
         } catch (IOException e) { state = "STOPPED"; msg = "schematicErrored"; return; }
+        if (state.equals("PAUSED") && stuck) return;
         if (state.equals("PAUSED") && missing.isEmpty() && !msg.equals("noGunpowder") && !unloaded) return;
         if (delay-- > 0) return;
         if (fuel <= 0) { if (!sl[4].empty()) { sl[4] = Sim.with(sl[4], sl[4].count - 1); fuel = shotsPer; } else if (take(c, "minecraft:gunpowder")) fuel = shotsPer; else { state = "PAUSED"; msg = "noGunpowder"; return; } }

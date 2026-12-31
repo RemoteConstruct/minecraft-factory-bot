@@ -30,7 +30,11 @@ final class BotScreen extends Screen {
     @Override public boolean charTyped(char c, int mods) { return menu.type(c); }
     @Override public boolean keyPressed(int key, int scan, int mods) {
         if (menu.typing()) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE) return menu.back();
+            boolean ctrl = hasControlDown();
+            if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) return menu.cut(key == GLFW.GLFW_KEY_DELETE, ctrl);
+            if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) return menu.go(key == GLFW.GLFW_KEY_LEFT ? -1 : 1, ctrl);
+            if (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) return menu.go(key == GLFW.GLFW_KEY_HOME ? -99 : 99, false);
+            if (isSelectAll(key)) return menu.all();
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) return menu.enter();
             if (isPaste(key)) { for (char c : Minecraft.getInstance().keyboardHandler.getClipboard().toCharArray()) menu.type(c); return true; }
             if (key != GLFW.GLFW_KEY_ESCAPE) return true;

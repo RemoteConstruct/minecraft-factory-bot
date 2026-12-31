@@ -38,7 +38,7 @@ public final class Work {
     }
     /** Wood, stone or earth close by when the chest is far off: getting it fresh is quicker. Null when the chest is the better way. */
     static Task closer(Brain b, String id, int n, double chest) {
-        if (chest < 24 || chest > 1e6 || n > 64 || b.recipes == null || b.tick < b.noShort || b.hasTask("make_near") || !b.me.openSky() || !b.me.dimension().equals("minecraft:overworld")) return null;
+        if (b.asked() || chest < 24 || chest > 1e6 || n > 64 || b.recipes == null || b.tick < b.noShort || b.hasTask("make_near") || !b.me.openSky() || !b.me.dimension().equals("minecraft:overworld")) return null;
         String p = Names.path(id);
         boolean sticks = p.equals("stick"), planks = p.endsWith("_planks"), table = p.equals("crafting_table"), log = Names.isLog(id);
         String word = log ? id : sticks || table ? "logs" : planks ? "minecraft:" + p.replace("_planks", "_log") : Set.of("cobblestone", "dirt", "sand", "gravel").contains(p) ? p : "";
@@ -92,6 +92,7 @@ public final class Work {
         public Get(Brain b, Map<String, Integer> want, boolean deliver) { super(b, "get"); this.want = new TreeMap<>(want); this.deliver = deliver; note = text(want); }
         private int smeltFails;
         private String noHunt = "";
+        Set<String> all() { return want.keySet(); }
         /** Not worth going out for this one. */
         Get stayFor(String id) { noHunt = id; return this; }
         /** All that goes into this job: not to be left in some chest on the way. */

@@ -44,6 +44,8 @@ public final class Chests {
         if (d < 48) return false;
         int n = r.items.getOrDefault(id, 0);
         boolean home = athome.test(r);
+        // he asked for something and it lies in his stores: that is what they are for, however far they are
+        if (asked.getAsBoolean() && (home || terminal(r))) return false;
         if (!home && d > 60 && value.applyAsDouble(id, n) < d / 7) return true; // four hundred blocks for one shaft: no
         if (SMALL.matcher(id).matches()) return d > (home ? 90 : 36) + 2.0 * Math.min(n, 64);
         // three ingots make a new one: no expedition for it
@@ -56,6 +58,8 @@ public final class Chests {
     public java.util.function.Predicate<Rec> roomy = r -> false;
     /** For the menu, that shows all there is. */
     boolean showAll;
+    /** His errand is on, not my own plan. */
+    public java.util.function.BooleanSupplier asked = () -> false;
     /** On land of others. */
     public java.util.function.Predicate<Rec> closed = r -> false;
 
