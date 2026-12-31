@@ -261,7 +261,7 @@ public final class Feeder extends Task {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (load != null) {
                     if (last.state().equals("RUNNING")) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
-                    if (print == null || !print.file().equalsIgnoreCase(load)) { phase = 20; return R.RUN; }
+                    if (print == null || !print.file().equalsIgnoreCase(load) || b.cannon.renewed(load)) { if (print != null && print.file().equalsIgnoreCase(load)) b.say.accept("There is a newer " + load + " than the one in the cannon. I put that in, what stands already stays"); phase = 20; return R.RUN; }
                     load = null; // it is in there already
                 }
                 if (print == null) return fail("there is no schematic in the cannon. Put it in, then try again");

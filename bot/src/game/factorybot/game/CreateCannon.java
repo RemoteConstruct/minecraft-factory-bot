@@ -66,12 +66,22 @@ public final class CreateCannon implements Cannon {
         catch (IOException | RuntimeException e) { FactoryBot.LOG.warn("spots.txt: {}", e.toString()); }
         return null;
     }
+    /** The bot's own folder has another version, delivered after the copy was made. */
+    private static boolean newer(Path own, Path f) throws IOException { return own != null && Files.isRegularFile(own) && Files.isRegularFile(f) && Files.getLastModifiedTime(own).compareTo(Files.getLastModifiedTime(f)) > 0 && Files.mismatch(own, f) != -1; }
+    @Override public boolean renewed(String name) {
+        try { read(name); return Files.isRegularFile(CreatePaths.SCHEMATICS_DIR.resolve(name + ".nbt.new")); } catch (IOException | RuntimeException e) { return false; }
+    }
     @Override public byte[] read(String name) throws IOException {
         if (name.contains("/") || name.contains("\\") || name.contains("..")) throw new IOException("bad name");
         Path f = CreatePaths.SCHEMATICS_DIR.resolve(name + ".nbt");
         // machine files belong to the bot: a newer one replaces the copy made earlier
         Path own = extra() == null ? null : extra().resolve(name + ".nbt");
-        if (name.startsWith("mod_") && own != null && Files.isRegularFile(own) && Files.isRegularFile(f) && Files.mismatch(own, f) != -1) Files.copy(own, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        if (newer(own, f)) {
+            // the copy goes aside, so that nothing somebody changed in it is lost
+            if (!name.startsWith("mod_")) Files.copy(f, f.resolveSibling(name + ".nbt.old"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(own, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(f.resolveSibling(name + ".nbt.new"), "not yet written onto a schematic");
+        }
         if (!Files.isRegularFile(f)) {
             // only in the bot's own folder: put a copy where Create looks. Never overwrites anything
             Path e = extra() == null ? null : extra().resolve(name + ".nbt");
@@ -116,8 +126,10 @@ public final class CreateCannon implements Cannon {
             area.setState(at);
             area.onChanged();
             AbstractWidget ok = (AbstractWidget) field(s, "confirmButton");
-            return s.mouseClicked(ok.getX() + ok.getWidth() / 2.0, ok.getY() + ok.getHeight() / 2.0, 0);
-        } catch (ReflectiveOperationException | RuntimeException e) { FactoryBot.LOG.warn("Schematic table", e); return false; }
+            boolean sent = s.mouseClicked(ok.getX() + ok.getWidth() / 2.0, ok.getY() + ok.getHeight() / 2.0, 0);
+            if (sent) Files.deleteIfExists(CreatePaths.SCHEMATICS_DIR.resolve(name + ".nbt.new"));
+            return sent;
+        } catch (IOException | ReflectiveOperationException | RuntimeException e) { FactoryBot.LOG.warn("Schematic table", e); return false; }
     }
 
     @Override public int position(String name, int x, int y, int z, int turns) {

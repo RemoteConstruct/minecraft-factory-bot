@@ -38,7 +38,7 @@ public final class Inspect extends Task {
         }
         Schem.Seen r = s.compare(b.mem, x, y, z, turns, this::fresh);
         int snow = 0; for (int[] q : s.blocks) { int[] w = s.world(q, x, y, z, turns); if (!fresh(w[0], w[1], w[2]) && b.mem.known(w[0], w[1] + 1, w[2]) && b.mem.info(w[0], w[1] + 1, w[2]).id.startsWith("minecraft:snow")) snow++; }
-        String text = r.right() + " blocks are right, " + r.wrong() + " are wrong or missing" + (r.unseen() > 0 ? ", " + r.unseen() + " I cannot see" + (snow > 0 ? " (" + snow + " of them lie under snow)" : "") : "");
+        String text = r.text() + (r.unseen() > 0 ? ", " + r.unseen() + " I cannot see" + (snow > 0 ? " (" + snow + " of them lie under snow)" : "") : "");
         b.event("build_checked", file + ": " + text, "gaps", String.join("; ", r.gaps()));
         if (!r.gaps().isEmpty()) b.say.accept("Look at: " + String.join("; ", r.gaps().subList(0, Math.min(4, r.gaps().size()))));
         return done(file + ": " + text);

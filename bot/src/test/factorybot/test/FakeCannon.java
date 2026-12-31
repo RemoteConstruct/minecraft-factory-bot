@@ -18,10 +18,11 @@ final class FakeCannon implements Cannon {
 
     public List<String> names() { return new ArrayList<>(files.keySet()); }
     public byte[] read(String n) throws IOException { if (!files.containsKey(n)) throw new IOException("file not found"); return files.get(n); }
+    final Set<String> renewed = new HashSet<>(); public boolean renewed(String n) { return renewed.contains(n); }
     public String tooBig(long b) { return b > 256000 ? "too big" : null; }
     /** Belts are laid with connectors and shafts, as in the game. */
     public Map<String, Integer> cost(String st) { if (st.contains("_wall_sign")) return Map.of(st.replaceAll("\\[.*", "").replace("_wall_sign", "_sign"), 1); if (st.contains("_belt_funnel")) return Map.of(st.replaceAll("\\[.*", "").replace("_belt_funnel", "_funnel"), 1); return !st.startsWith("create:belt") ? null : st.contains("part=start") ? Map.of("create:belt_connector", 1, "create:shaft", 1) : st.contains("part=middle") ? Map.of() : Map.of("create:shaft", 1); }
-    public boolean upload(String n) { if (s.menu == null || !s.menu.kind.equals("table") || s.open[0].empty() || !files.containsKey(n)) return false; uploading = 40; return true; }
+    public boolean upload(String n) { if (s.menu == null || !s.menu.kind.equals("table") || s.open[0].empty() || !files.containsKey(n)) return false; uploading = 40; renewed.remove(n); return true; }
     public int position(String n, int x, int y, int z, int t) {
         if (!s.inv[s.sel].id.equals("create:schematic")) return 0; cur = n;
         try { Schem q = Schem.read(files.get(n)); int[] a = Schem.anchor(q.sx, q.sz, x, y, z, t); if (deployed && Arrays.equals(a, anchor) && turns == t) return s.game > at ? 1 : 0; anchor = a; turns = t; deployed = true; if (state.equals("STOPPED")) { placed = 0; total = 0; msg = "idle"; todo = null; } at = s.game + 12; ox = x; oy = y; oz = z; return 0; } catch (IOException e) { return -1; }

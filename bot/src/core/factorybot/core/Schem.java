@@ -94,12 +94,15 @@ public final class Schem {
         return switch (turns & 3) { case 1 -> new int[] {a[0] - sz + 1, a[1], a[2]}; case 2 -> new int[] {a[0] - sx + 1, a[1], a[2] - sz + 1}; case 3 -> new int[] {a[0], a[1], a[2] - sx + 1}; default -> a; };
     }
 
-    public record Seen(int right, int wrong, int unseen, List<String> gaps) {}
+    public record Seen(int right, int wrong, int unseen, List<String> gaps, int missing) {
+        /** In plain words: nothing there yet is another thing than the wrong block there. */
+        public String text() { return right + " blocks are right, " + missing + " are not there yet, " + (wrong - missing) + " have another block in their place"; }
+    }
     /** Compare with what the bot remembers seeing. Facing and other details are not checked, only the kind of block. */
     public interface Fresh { boolean at(int x, int y, int z); }
     /** @param fresh false for spots not looked at since the work ended: those count as unseen, not as wrong. */
     public Seen compare(Remembered w, int x, int y, int z, int turns, Fresh fresh) {
-        int ok = 0, bad = 0, un = 0;
+        int ok = 0, bad = 0, un = 0, none = 0;
         List<String> g = new ArrayList<>();
         for (int[] b : blocks) {
             String want = palette.get(b[3]);
@@ -109,8 +112,8 @@ public final class Schem {
             Cells.Info i = w.info(p[0], p[1], p[2]);
             if (i.id.equals(id(want))) ok++;
             else if (!fresh.at(p[0], p[1], p[2])) un++;
-            else { bad++; if (g.size() < 20) g.add(id(want) + " at " + p[0] + " " + p[1] + " " + p[2] + " (is " + i.id + ")"); }
+            else { bad++; if (i.is(Cells.AIR | Cells.REPLACEABLE)) none++; if (g.size() < 20) g.add(id(want) + " at " + p[0] + " " + p[1] + " " + p[2] + " (is " + i.id + ")"); }
         }
-        return new Seen(ok, bad, un, g);
+        return new Seen(ok, bad, un, g, none);
     }
 }

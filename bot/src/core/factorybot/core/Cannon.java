@@ -12,6 +12,8 @@ public interface Cannon {
     /** Schematic names without .nbt, lower or mixed case as on disk. */
     List<String> names();
     byte[] read(String name) throws IOException;
+    /** The file was replaced by a newer one since it was last written onto a schematic: what lies in a cannon under this name is the old one. */
+    default boolean renewed(String name) { return false; }
     /** The corner written down for it beside the file, x y z, or null. */
     default int[] spot(String name) { return null; }
     /** Null when a file of this size can be uploaded here, otherwise why not. */
