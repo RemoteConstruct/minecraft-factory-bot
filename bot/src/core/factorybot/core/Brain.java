@@ -1719,7 +1719,7 @@ public final class Brain {
         catch (RuntimeException | StackOverflowError | LinkageError e) { log("job " + t.name + " broke: " + e + " at " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?")); t.note = "internal error: " + e; r = Task.R.FAIL; }
         if (r == Task.R.RUN) return;
         // walked for ages and still not there: what is in that chest does not count for a good while
-        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && P.dist(q.box, me.x(), me.y(), me.z()) > 12) { missed(q.box); chestOff.put(q.box, tick + 12000); }
+        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && q.box != Chests.PACK && P.dist(q.box, me.x(), me.y(), me.z()) > 12) { missed(q.box); chestOff.put(q.box, tick + 12000); }
         if (stack.peek() == t) stack.pop();
         if (after != null) { Task n = after; after = null; if (stack.size() < 12) push(n, "on the same trip"); }
         // anything that took long is written down with its reason: that is where time can be won
@@ -1802,7 +1802,7 @@ public final class Brain {
         if (tick % 1200 == 0) trod.values().removeIf(v -> tick - v > 7200);
         long sum = 0;
         for (ItemView i : me.bag()) sum = sum * 31 + (i.empty() ? 0 : i.id.hashCode() + i.count * 7L);
-        if (last == null || sum != pacedSum || t.patient() || t instanceof Rise || question != null || hands.gaining() || news == 0) { if (last == null && tick - news > 200) paced = 0; news = tick; pacedSum = sum; return 0; }
+        if (last == null || sum != pacedSum || me.menu() != null || t.patient() || t instanceof Rise || question != null || hands.gaining() || news == 0) { if (last == null && tick - news > 200) paced = 0; news = tick; pacedSum = sum; return 0; }
         if (tick - news < 1200) return 0;
         news = tick;
         return ++paced;

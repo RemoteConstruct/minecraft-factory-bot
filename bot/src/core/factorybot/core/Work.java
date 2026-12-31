@@ -2095,6 +2095,7 @@ public final class Work {
                 if (v == null) { err = "I do not have " + n + " " + e.getKey() + " in my bag"; return over(m); }
                 int spot = -1;
                 for (int k = 0; k < m.own; k++) if (m.slots.get(k).empty() || m.slots.get(k).id.equals(e.getKey()) && m.slots.get(k).count + Math.min(n, v.count) <= m.slots.get(k).max) { spot = k; break; }
+                if (spot < 0 && some) continue;
                 if (spot < 0) { err = "there is no room in it"; return over(m); }
                 if (v.count <= n) { e.setValue(n - v.count); b.me.click(m.mine[v.slot], 0, Avatar.Click.QUICK); }
                 else { split = new Tasks.Split(m.mine[v.slot], spot, n); e.setValue(0); }
@@ -2102,7 +2103,9 @@ public final class Work {
             }
             return over(m);
         }
-        private boolean cleared;
+        private boolean cleared, some;
+        /** As much as fits in, the rest is for the next chest. */
+        Feed some() { some = true; return this; }
         private final Set<Integer> stay = new HashSet<>();
         void unreachable(String why) { err = why; }
         public void pause() { super.pause(); split = null; }
