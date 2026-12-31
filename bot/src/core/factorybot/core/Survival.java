@@ -1678,17 +1678,17 @@ public final class Survival {
         // a village or a ruin on the way: what is in the chests and urns, and hay for bread
         if (b.tick > lootAt && !b.hasTask("loot") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && !b.hasTask("visit") && !b.hasTask("withdraw") && a.onGround() && a.health() > 11 && b.nightWork()) {
             lootAt = b.tick + 60;
-            if (Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
+            if (!b.errand() && Loot.near(b, 48, Set.of()) != Long.MIN_VALUE) { lootAt = b.tick + 900; b.grant(3600); b.push(new Loot(b).within(170), "something worth a look"); return; }
         }
         // the field at home stands ripe and I am close by: a minute's work for two days of bread
-        if (b.farm != Long.MIN_VALUE && b.tick > ripeAt && b.farmDim.equals(a.dimension()) && P.dist(b.farm, a.x(), a.y(), a.z()) < 40 && a.openSky() && a.dayTime() < 11000 && a.health() > 10 && b.threats.nearest() > 14 && b.bag.free() > 4
+        if (!b.errand() && b.farm != Long.MIN_VALUE && b.tick > ripeAt && b.farmDim.equals(a.dimension()) && P.dist(b.farm, a.x(), a.y(), a.z()) < 40 && a.openSky() && a.dayTime() < 11000 && a.health() > 10 && b.threats.nearest() > 14 && b.bag.free() > 4
                 && Set.of("farm", "recover_items", "shelter", "sleep", "craft_step", "build", "station", "build_module", "visit", "withdraw", "deposit", "pour", "place", "hunt", "gather").stream().noneMatch(b::hasTask)) {
             ripeAt = b.tick + 400;
             int ripe = 0; for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (b.mem.info(P.x(b.farm) + x, P.y(b.farm), P.z(b.farm) + z).is(Cells.RIPE)) ripe++;
             if (ripe >= 12 || a.gameTime() - b.reapedAt > 24000) { ripeAt = b.tick + 6000; b.grant(3000); b.push(new Farm.Field(b).within(240), "the wheat is ripe"); return; }
         }
         // iron, coal or a diamond within arm's reach of the way I am going: a person takes that along
-        if (b.tick > orePass && a.onGround() && !a.inWater() && !b.hands.busy() && b.bag.free() > 2 && b.threats.nearest() > 9 && a.health() > 8 && !b.tasks().isEmpty()
+        if (!b.errand() && b.tick > orePass && a.onGround() && !a.inWater() && !b.hands.busy() && b.bag.free() > 2 && b.threats.nearest() > 9 && a.health() > 8 && !b.tasks().isEmpty()
                 && Set.of("goto", "way_back", "way_down", "withdraw", "deposit", "surface", "explore", "go_home", "hunt", "forage", "fetch", "stow").contains(b.tasks().get(0).name) && !b.hasTask("recover_items") && !b.hasTask("shelter")) {
             orePass = b.tick + 8;
             double[] bd = {4.2}; long[] at = {Long.MIN_VALUE};
@@ -1709,7 +1709,7 @@ public final class Survival {
                 return;
             }
         }
-        if (b.tick > passing && !b.stocking && !b.hasTask("scan_chests") && !b.hasTask("hunt") && !b.hasTask("forage") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && a.openSky() && (!a.hasSky() || a.dayTime() < 11000) && a.health() > 8) {
+        if (b.tick > passing && !b.errand() && !b.hasTask("hunt") && !b.hasTask("forage") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && a.openSky() && (!a.hasSky() || a.dayTime() < 11000) && a.health() > 8) {
             passing = b.tick + 100;
             // sheep right here and no bed yet: three wool are a bed
             if (!b.bedHere() && b.home != null && b.tick > woolAt && Farm.HomeBed.item(b).isEmpty() && b.owned(true).entrySet().stream().noneMatch(e -> e.getKey().endsWith("_bed") || e.getKey().endsWith("_wool") && e.getValue() >= 3)) {
@@ -1770,7 +1770,7 @@ public final class Survival {
             return true;
         }
         // dressed and armed, with my own chests round me: what is in them first, that needs no daylight
-        if (b.stocking && b.hasTask("plan") && a.hasSky() && b.armed() && a.armor() >= 10 && a.health() > 10) return false;
+        if (b.errand() && a.hasSky() && b.armed() && a.armor() >= 10 && a.health() > 10) return false;
         // with a bed at hand the night is over in a moment
         if (a.hasSky() && t > 12560 && t < 22000 && a.dimension().equals("minecraft:overworld") && a.onGround() && !a.inWater() && a.menu() == null && b.threats.nearest() > 9 && b.tick - bedTime > 400 && b.bedNear()
                 && Set.of("sleep", "home_bed", "start_afresh", "perch", "recover_items", "cannon", "collect", "craft_step", "place", "visit", "pour").stream().noneMatch(b::hasTask)) {

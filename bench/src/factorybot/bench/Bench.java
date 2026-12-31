@@ -164,6 +164,47 @@ public final class Bench {
             if (ticks % 200 == 0 && ticks > 220) { String l = brain.status() + " | " + brain.stations.toJson(); if (!l.equals(was)) LOG.info("[bench] own: {}", was = l); }
         } catch (Exception e) { LOG.error("[bench] own", e); }
     }
+    /** A vault and two chests behind Tom's storage terminal: read it, take from it, put into it. */
+    private int shopStep; private String shopDid = "";
+    private long inVault(String id) { var h = me.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, new net.minecraft.core.BlockPos(0, 202, -4), null); long n = 0; if (h != null) for (int i = 0; i < h.getSlots(); i++) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(h.getStackInSlot(i).getItem()).toString().equals(id)) n += h.getStackInSlot(i).getCount(); return n; }
+    private void shopTest() {
+        try {
+            int y = 200;
+            if (ticks == 100) {
+                for (int x = -12; x <= 14; x++) for (int z = -8; z <= 8; z++) { put(x, y, z, "minecraft:stone"); }
+                put(0, y + 2, -4, "create:item_vault"); put(0, y + 2, -3, "toms_storage:inventory_connector"); put(0, y + 2, -2, System.getProperty("terminal", "toms_storage:storage_terminal") + "[facing=north]"); put(0, y + 1, -3, "minecraft:stone"); put(0, y + 1, -4, "minecraft:stone");
+                me.player().teleportTo(6.5, y + 1, 5.5); me.level().setDayTime(1000);
+                for (String i : "cobblestone 50,diamond_pickaxe 1,cooked_beef 16,dirt 64,oak_log 20".split(",")) { String[] w = i.split(" "); me.player().getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(w[0])), Integer.parseInt(w[1]))); }
+            }
+            if (ticks == 130) {
+                var h = me.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, new net.minecraft.core.BlockPos(0, y + 2, -4), null);
+                for (String i : "iron_ingot 640,andesite 100,coal 64,gold_ingot 7,iron_sword 2".split(",")) { String[] w = i.split(" "); int n = Integer.parseInt(w[1]); var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(w[0])); while (n > 0) { int k = Math.min(n, it.getDefaultMaxStackSize()); net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(h, new net.minecraft.world.item.ItemStack(it, k), false); n -= k; } }
+                LOG.info("[shop] vault has iron {}, andesite {}", inVault("minecraft:iron_ingot"), inVault("minecraft:andesite"));
+            }
+            if (ticks > 130 && ticks < 180 && ticks % 10 == 0) { var te = me.level().getBlockEntity(new net.minecraft.core.BlockPos(0, y + 2, -2)); var c = me.level().getBlockEntity(new net.minecraft.core.BlockPos(0, y + 2, -3)); LOG.info("[shop] {} terminal {} lists {} free {} connector {} {}", ticks, te, te.getClass().getMethod("getStacks").invoke(te), te.getClass().getMethod("getFreeCount").invoke(te), c, me.level().getBlockState(new net.minecraft.core.BlockPos(0, y + 2, -2))); }
+            if (Boolean.getBoolean("iface")) {
+                var L = me.level(); var cp = new net.minecraft.core.BlockPos(8, y + 1, -4); var ip = new net.minecraft.core.BlockPos(7, y + 1, -4);
+                if (ticks == 135) {
+                    // terminal's connector - cables - interface - cannon
+                    for (int x = 1; x <= 6; x++) put(x, y + 2, -3, "toms_storage:inventory_cable"); put(7, y + 2, -3, "toms_storage:inventory_cable"); put(7, y + 1, -3, "toms_storage:inventory_cable"); put(7, y + 1, -4, "toms_storage:inventory_interface"); put(8, y + 1, -4, "create:schematicannon");
+                    for (int x = 1; x <= 7; x++) for (int q = 1; q <= 2; q++) { var bp = new net.minecraft.core.BlockPos(x, y + q, -3); var st = L.getBlockState(bp); if (st.isAir()) continue; var up = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(st, L, bp); L.setBlock(bp, up, 3); }
+                    var up2 = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(L.getBlockState(ip), L, ip); L.setBlock(ip, up2, 3); L.updateNeighborsAt(ip, L.getBlockState(ip).getBlock());
+                }
+                if (ticks > 180 && ticks % 40 == 0 && ticks < 500) {
+                    var h = L.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, ip, net.minecraft.core.Direction.EAST); long n = 0; int first = -1; if (h != null) for (int i = 0; i < h.getSlots(); i++) if (h.getStackInSlot(i).is(net.minecraft.world.item.Items.IRON_INGOT)) { n += h.getStackInSlot(i).getCount(); if (first < 0) first = i; }
+                    var c = (com.simibubi.create.content.schematics.cannon.SchematicannonBlockEntity) L.getBlockEntity(cp); if (c != null) c.findInventories();
+                    LOG.info("[iface] {} handler {} slots {} iron {} takes {} | cannon sees {} inventories | {} | cable {}", ticks, h == null ? "none" : h.getClass().getSimpleName(), h == null ? 0 : h.getSlots(), n, first < 0 ? "-" : h.extractItem(first, 5, true), c == null ? -1 : c.attachedInventories.size(), L.getBlockState(ip), L.getBlockState(new net.minecraft.core.BlockPos(3, y + 2, -3)));
+                }
+                if (ticks == 520) LOG.info("[shop] OVER"); return;
+            }
+            String[] orders = {"scan 40", "withdraw iron_ingot 100", "withdraw andesite 10", "deposit cobblestone 20", "deposit oak_log 20", "craft iron_block 3", "deposit junk", "withdraw gold_ingot 9"};
+            if (ticks >= 180 && !brain.hasWork()) {
+                if (shopStep > 0 && shopDid.isEmpty()) { shopDid = "x"; StringBuilder b = new StringBuilder(); for (String i : List.of("iron_ingot", "andesite", "cobblestone", "oak_log", "iron_block", "gold_ingot", "dirt")) { int n = 0; for (var q : me.player().getInventory().items) if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(q.getItem()).getPath().equals(i)) n += q.getCount(); b.append(i).append(" bag ").append(n).append(" vault ").append(inVault("minecraft:" + i)).append(" known ").append(brain.chests.total("minecraft:" + i, "minecraft:overworld")).append("; "); } LOG.info("[shop] after {}: {}", orders[shopStep - 1], b); }
+                if (shopStep < orders.length) { shopDid = ""; LOG.info("[shop] {} -> {}", orders[shopStep], brain.order(Orders.fromChat(orders[shopStep]))); shopStep++; }
+                else if (shopStep == orders.length) { shopStep++; LOG.info("[shop] OVER"); }
+            }
+        } catch (Exception e) { LOG.error("[shop]", e); }
+    }
     private void tick() {
         if (arena != null) { arenaTick(); return; }
         long t0 = System.nanoTime();
@@ -184,8 +225,9 @@ public final class Bench {
         brain.perceive(102, 70, 128);
         brain.listen(null);
         if (ticks == 60) Stage.before(me, LOG);
-        if (ticks == 100 && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
+        if (ticks == 100 && !Boolean.getBoolean("shop") && !Boolean.getBoolean("own") && !Boolean.getBoolean("front")) { LOG.info("plan: {}", start()); }
         if (Boolean.getBoolean("own")) ownTest();
+        if (Boolean.getBoolean("shop")) shopTest();
         if (Boolean.getBoolean("front")) frontTest();
         if (ticks > 100 && ticks % 20 == 0) stage.tick(brain, me, LOG);
         copyTest();

@@ -29,6 +29,7 @@ final class FakeCannon implements Cannon {
     String cur; long was = Long.MIN_VALUE;
     long at; int ox, oy, oz;
     public Status status() { return s.menu != null && s.menu.kind.equals("cannon") ? new Status(state, msg, placed, total, missing, missing.isEmpty() ? 0 : 1, fuel) : null; }
+    public Print print() { return s.menu == null || !s.menu.kind.equals("cannon") || s.open[0].empty() ? null : new Print(cur, anchor == null ? new int[3] : anchor, turns, deployed); }
     public void press(String o, boolean on) {
         if (s.menu == null || !s.menu.kind.equals("cannon")) return;
         switch (o) { case "PLAY" -> { if (todo == null) { placed = 0; total = 0; missing = ""; } state = "RUNNING"; msg = "running"; plays++; } case "STOP" -> { state = "STOPPED"; msg = "stopped"; stops++; } default -> { if (on) options.add(o); else options.remove(o); } }

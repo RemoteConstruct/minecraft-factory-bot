@@ -14,5 +14,7 @@ public final class MenuView {
     /** Menu index of each player inventory slot 0..35, or -1. */
     public final int[] mine = new int[36];
     public int own;
+    /** A window into a whole store: what I click there comes from the server, so everything takes a moment. Loading: the list is not here yet. */
+    public boolean terminal, loading;
     public ItemView carried = ItemView.EMPTY;
 }

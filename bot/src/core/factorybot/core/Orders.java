@@ -50,6 +50,7 @@ public final class Orders {
         spec("plan", "what w", "step w");
         spec("claim", "what w", "radius i 0 8");
         spec("build", "!what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "rotation i 0 270");
+        spec("cannon", "what w");
         spec("farm"); spec("home_bed"); spec("sleep"); spec("shelter"); spec("go_home"); spec("recover_items", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
@@ -156,6 +157,7 @@ public final class Orders {
             case "explore" -> new Tasks.Explore(b, o.i("seconds", 300), o.i("legs", 0), o.i("heading") == null ? null : (double) o.i("heading"), null);
             case "gather" -> Tasks.gather(b, o.s("what"), null, o.i("count", 16));
             case "hunt" -> new Tasks.Hunt(b, o.i("count", 3));
+            case "cannon" -> new Feeder(b, "check".equals(o.s("what")));
             case "scan_chests" -> new Tasks.ScanChests(b, o.i("radius", 48));
             case "deposit" -> new Tasks.Deposit(b, o.s("what"), o.i("count", 0), pos);
             case "withdraw" -> new Tasks.Withdraw(b, o.s("what"), o.i("count", 1), pos);

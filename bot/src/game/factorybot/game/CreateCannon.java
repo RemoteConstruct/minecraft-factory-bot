@@ -154,6 +154,14 @@ public final class CreateCannon implements Cannon {
         ItemStack miss = c.missingItem == null ? ItemStack.EMPTY : c.missingItem;
         return new Status(c.state.name(), c.statusMsg == null ? "" : c.statusMsg, c.blocksPlaced, c.blocksToPlace, miss.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(miss.getItem()).toString(), miss.getCount(), c.hasCreativeCrate ? 9999 : c.remainingFuel);
     }
+    @Override public Print print() {
+        SchematicannonBlockEntity c = open();
+        ItemStack s = c == null ? ItemStack.EMPTY : mc.player.containerMenu.slots.get(0).getItem();
+        String f = s.get(AllDataComponents.SCHEMATIC_FILE); BlockPos a = s.get(AllDataComponents.SCHEMATIC_ANCHOR);
+        if (f == null) return null;
+        boolean flat = s.getOrDefault(AllDataComponents.SCHEMATIC_MIRROR, net.minecraft.world.level.block.Mirror.NONE) == net.minecraft.world.level.block.Mirror.NONE;
+        return new Print(f.endsWith(".nbt") ? f.substring(0, f.length() - 4) : f, a == null ? new int[3] : new int[] {a.getX(), a.getY(), a.getZ()}, s.getOrDefault(AllDataComponents.SCHEMATIC_ROTATION, Rotation.NONE).ordinal(), a != null && flat && Boolean.TRUE.equals(s.get(AllDataComponents.SCHEMATIC_DEPLOYED)));
+    }
     @Override public void press(String option, boolean on) {
         if (open() == null) return;
         CatnipServices.NETWORK.sendToServer(new ConfigureSchematicannonPacket(ConfigureSchematicannonPacket.Option.valueOf(option), on));

@@ -29,7 +29,7 @@ public final class PlanRun extends Task {
         ok = good; came = true; childNote = c.note;
     }
     private void diary(String s) { b.diary(s); }
-    private int total(String id) { int n = b.bag.count(i -> i.id.equals(id) && !i.worn()); for (Chests.Rec r : b.chests.all.values()) n += r.items.getOrDefault(id, 0); for (int s = 36; s < b.me.bag().size(); s++) if (b.me.bag().get(s).id.equals(id) && !b.me.bag().get(s).empty()) n += b.me.bag().get(s).count; return n; }
+    private int total(String id) { int n = b.bag.count(i -> i.id.equals(id) && !i.worn()); for (Chests.Rec r : b.chests.all.values()) if (r.items.containsKey(id) && !b.chests.twice(r)) n += r.items.get(id); for (int s = 36; s < b.me.bag().size(); s++) if (b.me.bag().get(s).id.equals(id) && !b.me.bag().get(s).empty()) n += b.me.bag().get(s).count; return n; }
     private boolean have(Plan.Act a) {
         // one kind of good food is as good as another
         if (Work.meal(a.what)) { int n = 0; for (String f : FOOD) n += total(f); return n >= a.count; }

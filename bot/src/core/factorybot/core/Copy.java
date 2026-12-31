@@ -56,7 +56,7 @@ public final class Copy {
             if (any) c.parts.add(new Part(sx, sy, sz, a));
         }
         c.parts.sort(Comparator.comparingInt(Part::y).thenComparingInt(Part::x).thenComparingInt(Part::z));
-        for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(c.dim) && Math.max(Math.abs(P.x(r.pos) - c.x), Math.abs(P.z(r.pos) - c.z)) < AROUND) c.boxes.add(new Box(r.pos, r.block == null ? "" : r.block, new TreeMap<>(r.items)));
+        for (Chests.Rec r : b.chests.all.values()) if (r.dim.equals(c.dim) && !Chests.terminal(r) && Math.max(Math.abs(P.x(r.pos) - c.x), Math.abs(P.z(r.pos) - c.z)) < AROUND) c.boxes.add(new Box(r.pos, r.block == null ? "" : r.block, new TreeMap<>(r.items)));
         for (int s = 0; s < b.me.bag().size(); s++) { ItemView i = b.me.bag().get(s); if (!i.empty()) c.bag.add(new Item(s, i.id, i.count, i.damage)); }
         for (var e : b.portals.entrySet()) if (e.getKey().equals(c.dim)) c.portals.put(e.getKey(), e.getValue());
         return c;

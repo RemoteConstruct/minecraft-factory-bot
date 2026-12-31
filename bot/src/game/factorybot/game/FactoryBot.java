@@ -405,7 +405,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (brain.run == Brain.Run.RUNNING) { lid = null; return; }
         MenuView m = body.menu();
         var t = m == null ? null : body.terminal();
-        if (t != null) { if (!t.isEmpty()) stock = t; lid = null; return; }
+        if (t != null) { if (!t.isEmpty()) stock = t; if (m.loading) return; }
         if (m == null) {
             if (lid != null && lidAt != Long.MIN_VALUE) brain.noteChest(lidAt, lid);
             lid = null; Avatar.Cross c = body.cross(); lidAt = c != null && c.block() ? P.pack(c.x(), c.y(), c.z()) : Long.MIN_VALUE;

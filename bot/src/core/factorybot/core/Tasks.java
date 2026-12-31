@@ -2647,14 +2647,15 @@ public final class Tasks {
         protected long box = Long.MIN_VALUE;
         private int clicks, tries, walkFails;
         private long wait;
-        private boolean opened;
+        private boolean opened, calm; /** Parting a stack in my hand: that goes as fast as with any chest. */ boolean brisk;
+        private int loads; private long slowly;
         AtBox(Brain b, String name) { super(b, name); }
         /** @return RUN while busy inside, DONE to close and move on. */
         abstract R inside(MenuView m, Out out);
         abstract void unreachable(String why);
         public void pause() { if (b.me.menu() != null) b.me.closeMenu(); opened = false; there = false; b.nav.stop(); }
         private final Set<Long> granted = new HashSet<>();
-        protected void begin(long p) { double way = P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = 0; opened = false; there = false; b.nav.stop(); at(p); }
+        protected void begin(long p) { double way = P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = 0; opened = false; calm = false; loads = 0; there = false; b.nav.stop(); at(p); }
         /** True when finished with this box. */
         protected boolean run(Out out) {
             int x = P.x(box), y = P.y(box), z = P.z(box);
@@ -2662,8 +2663,14 @@ public final class Tasks {
             if (m != null) {
                 if (!opened) { opened = true; wait = b.tick + 7 + b.rnd.nextInt(8); return false; }
                 if (b.tick < wait) return false;
+                if (m.loading && loads++ < 100) return false;
+                if (m.terminal && b.tick < slowly) return false;
                 R r = inside(m, out);
+                if (m.terminal && !brisk) slowly = b.tick + 7 + b.rnd.nextInt(4);
                 if (r == R.RUN) return false;
+                // what it lists now is from before my last click: another look before I write it down
+                if (m.terminal && !calm) { calm = true; slowly = b.tick + 12; return false; }
+                calm = false; loads = 0;
                 b.me.closeMenu();
                 wait = b.tick + 5;
                 return true;
@@ -2784,7 +2791,7 @@ public final class Tasks {
         private final Set<Long> skip = new HashSet<>();
         private boolean grown;
         private long next;
-        private int moved, stall;
+        private int moved, stall, part = -1;
         private Split split;
         public Deposit(Brain b, String what, int n, Long pos) { super(b, "deposit"); this.what = what; left = n; all = n <= 0; fixed = pos; note = what; }
         private boolean match(ItemView i) {
@@ -2858,9 +2865,11 @@ public final class Tasks {
             return l;
         }
         R inside(MenuView m, Out out) {
+            brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
             next = b.tick + 3 + b.rnd.nextInt(4);
+            if (part >= 0) { int s = part; part = -1; if (!b.me.bag().get(s).empty()) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; } }
             List<ItemView> l = mine();
             if (l.isEmpty() || !all && left <= 0 || ++stall > 45) { finish(m); return R.DONE; }
             int free = 0;
@@ -2870,6 +2879,13 @@ public final class Tasks {
             if (!all && i.count > left) {
                 // part of a stack: pick it up, drop the wanted amount one by one, put the rest back
                 int spot = -1;
+                if (m.terminal) {
+                    // there only whole stacks go in: part it in the bag first
+                    for (int s = 35; s >= 0 && spot < 0; s--) if (b.me.bag().get(s).empty()) spot = s;
+                    if (spot < 0) { finish(m); return R.DONE; }
+                    split = new Split(m.mine[i.slot], m.mine[spot], left); part = spot; moved += left; left = 0;
+                    return R.RUN;
+                }
                 for (int k = 0; k < m.own; k++) if (m.slots.get(k).empty() || m.slots.get(k).id.equals(i.id) && m.slots.get(k).count + left <= m.slots.get(k).max) { spot = k; break; }
                 if (spot < 0) { finish(m); return R.DONE; }
                 split = new Split(m.mine[i.slot], spot, left);
@@ -2924,6 +2940,7 @@ public final class Tasks {
         Withdraw not(long pos) { if (pos != Long.MIN_VALUE) skip.add(pos); return this; }
         public Withdraw(Brain b, String id, int n, Long pos) { super(b, "withdraw"); this.id = id; this.n = left = Math.max(1, n); fixed = pos; note = n + " " + id; }
         R inside(MenuView m, Out out) {
+            brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
             next = b.tick + 3 + b.rnd.nextInt(4);
@@ -3008,6 +3025,7 @@ public final class Tasks {
         public Fetch(Brain b, Map<String, Integer> want) { super(b, "withdraw"); all = new LinkedHashMap<>(want); left.putAll(want); left.values().removeIf(v -> v <= 0); note = Work.text(all); }
         private void finish(MenuView m) { MenuView now = b.me.menu(); b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, now != null ? now : m); stall = 0; left.values().removeIf(v -> v <= 0); skip.add(box); }
         R inside(MenuView m, Out out) {
+            brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
             next = b.tick + 3 + b.rnd.nextInt(4);
@@ -3074,11 +3092,13 @@ public final class Tasks {
     /** Moves part of a stack one click at a time: pick up, drop singles, put the rest back. */
     static final class Split {
         private final int from, to;
-        private int left, stage;
+        private int left, stage, idle;
         Split(int from, int to, int n) { this.from = from; this.to = to; left = n; }
         /** One click per call. True after the last one. */
         boolean step(Brain b) {
             if (stage == 0) { b.me.click(from, 0, Avatar.Click.PICKUP); stage = 1; return false; }
+            // out of a terminal it takes a moment until it is in my hand
+            if (stage == 1) { MenuView m = b.me.menu(); if (m != null && m.terminal && m.carried.empty() && idle++ < 40) return false; stage = 2; }
             if (left > 0) { b.me.click(to, 1, Avatar.Click.PICKUP); left--; return false; }
             b.me.click(from, 0, Avatar.Click.PICKUP);
             return true;
@@ -3367,6 +3387,7 @@ public final class Tasks {
             return p.equals("coal") || p.equals("charcoal") ? 8 : p.endsWith("_planks") || Names.isLog(i.id) || p.equals("crafting_table") ? 1.5 : p.equals("coal_block") ? 80 : p.equals("stick") ? 0.5 : 0;
         }
         R inside(MenuView m, Out out) {
+            brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
             next = b.tick + 4 + b.rnd.nextInt(3);

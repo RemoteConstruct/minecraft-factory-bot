@@ -89,6 +89,11 @@ public final class Schem {
         return switch (turns & 3) { case 1 -> new int[] {x + sz - 1, y, z}; case 2 -> new int[] {x + sx - 1, y, z + sz - 1}; case 3 -> new int[] {x, y, z + sx - 1}; default -> new int[] {x, y, z}; };
     }
 
+    /** The other way round: the lowest corner for an anchor. */
+    public static int[] corner(int sx, int sz, int[] a, int turns) {
+        return switch (turns & 3) { case 1 -> new int[] {a[0] - sz + 1, a[1], a[2]}; case 2 -> new int[] {a[0] - sx + 1, a[1], a[2] - sz + 1}; case 3 -> new int[] {a[0], a[1], a[2] - sx + 1}; default -> a; };
+    }
+
     public record Seen(int right, int wrong, int unseen, List<String> gaps) {}
     /** Compare with what the bot remembers seeing. Facing and other details are not checked, only the kind of block. */
     public interface Fresh { boolean at(int x, int y, int z); }

@@ -76,10 +76,23 @@ public final class Chests {
     }
     public Rec get(String dim, long pos) { return all.get(key(dim, pos)); }
     public void forget(String dim, long pos) { if (all.remove(key(dim, pos)) != null) dirty = true; }
-    public int total(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r) && !cheap(id, r)) n += r.items.getOrDefault(id, 0); return n; }
+    static boolean terminal(Rec r) { return r.block != null && r.block.endsWith("_terminal"); }
+    /** Everything in it is listed by a terminal close by as well: the same things, seen twice. */
+    boolean twice(Rec r) {
+        if (r.items.isEmpty()) return false;
+        for (Rec t : all.values()) {
+            if (t == r || !terminal(t) || !t.dim.equals(r.dim) || P.dist(t.pos, P.x(r.pos), P.y(r.pos), P.z(r.pos)) > 32 || closed.test(t)) continue;
+            if (terminal(r) && t.items.equals(r.items) && t.pos > r.pos) continue; // of two alike one counts
+            boolean in = true;
+            for (var e : r.items.entrySet()) if (t.items.getOrDefault(e.getKey(), 0) < e.getValue()) { in = false; break; }
+            if (in) return true;
+        }
+        return false;
+    }
+    public int total(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && r.items.containsKey(id) && !closed.test(r) && !buried.test(r) && !cheap(id, r) && !twice(r)) n += r.items.getOrDefault(id, 0); return n; }
     public Map<String, Integer> totals(String dim) {
         Map<String, Integer> m = new TreeMap<>();
-        for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
+        for (Rec r : all.values()) if (r.dim.equals(dim) && !closed.test(r) && !buried.test(r) && !twice(r)) r.items.forEach((k, v) -> { if (!cheap(k, r)) m.merge(k, v, Integer::sum); });
         return m;
     }
     int worn(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && athome.test(r) && !closed.test(r)) n = Math.max(n, r.worn.getOrDefault(id, 0)); return n; }

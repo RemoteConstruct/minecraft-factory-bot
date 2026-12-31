@@ -101,7 +101,11 @@ public final class Mem implements Remembered {
         int i = idx(x, y, z);
         int old = s.cells[i];
         s.seen[i] = stamp(gameTime);
-        if (old == cell && s.light[i] == (byte) light) return;
+        if (old == cell && s.light[i] == (byte) light) {
+            // seen before I knew what it is good for
+            if (cells.info(cell).is(Cells.NOTABLE) && !notable.containsKey(P.pack(x, y, z))) { notable.put(P.pack(x, y, z), cell); fresh.add(P.pack(x, y, z)); notableDirty = true; }
+            return;
+        }
         if (s.shared) {
             s.cells = s.cells.clone();
             s.light = s.light.clone();

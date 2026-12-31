@@ -89,7 +89,9 @@ final class Body implements Avatar {
     private long bagTick = -1;
 
     /** Rebuilt at most once a tick, and only stacks that changed. */
-    void newTick() { bagTick = -1; }
+    void newTick() { bagTick = -1; shown = null; }
+    /** What a storage terminal showed this tick: a big store is not counted over and over. */
+    private MenuView shown;
     public List<ItemView> bag() {
         if (bagTick >= 0 && !bag.isEmpty()) return bag;
         List<ItemView> l = new ArrayList<>(41);
@@ -163,6 +165,7 @@ final class Body implements Avatar {
     public MenuView menu() {
         if (pl() == null || !containerOpen()) return null;
         AbstractContainerMenu m = pl().containerMenu;
+        if (shown != null && shown.id == m.containerId) return shown;
         MenuView v = new MenuView();
         v.id = m.containerId;
         v.kind = m instanceof InventoryMenu ? "inventory" : m instanceof CraftingMenu ? "crafting" : m instanceof AbstractFurnaceMenu ? "furnace" : m instanceof ChestMenu || m instanceof ShulkerBoxMenu ? "chest" : m instanceof net.minecraft.world.inventory.StonecutterMenu ? "stonecutter" : m instanceof net.minecraft.world.inventory.SmithingMenu ? "smithing" : Chipped.is(m) ? "chipped" : "other";
@@ -176,8 +179,13 @@ final class Body implements Avatar {
         }
         v.own = own;
         v.carried = view(m.getCarried(), -1);
+        toms = Toms.of(m, toms);
+        if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
     }
+    private Toms toms;
+    /** The terminal that is open now, or null. */
+    private Toms shop() { return toms = containerOpen() ? Toms.of(pl().containerMenu, toms) : null; }
     /** All that a storage terminal lists while it is open, or null. Read off the screen's own list; by name, since the mod may not be there. */
     java.util.Map<String, Integer> terminal() {
         if (!containerOpen()) return null;
@@ -202,6 +210,8 @@ final class Body implements Avatar {
     public void click(int slot, int button, Click type) {
         if (!containerOpen()) return;
         AbstractContainerMenu m = pl().containerMenu;
+        Toms q = shop();
+        if (q != null && slot >= 0) { if (slot < q.size()) { q.click(slot, button, type); m.broadcastChanges(); newTick(); return; } slot -= q.size(); }
         if (slot != -999 && (slot < 0 || slot >= m.slots.size())) return;
         m.clicked(slot, button, type == Click.QUICK ? ClickType.QUICK_MOVE : type == Click.THROW ? ClickType.THROW : ClickType.PICKUP, pl());
         m.broadcastChanges();
@@ -215,6 +225,7 @@ final class Body implements Avatar {
     }
     public void swap(int slot, int hotbar) {
         if (!containerOpen() || slot < 0 || hotbar < 0 || hotbar > 8 && hotbar != 40) return;
+        Toms q = shop(); if (q != null) { slot -= q.size(); if (slot < 0) return; }
         pl().containerMenu.clicked(slot, hotbar, ClickType.SWAP, pl()); pl().containerMenu.broadcastChanges(); newTick();
     }
 

@@ -6,6 +6,8 @@
     public void click(int slot, int button, Click type) {
         if (!containerOpen()) return;
         AbstractContainerMenu m = pl().containerMenu;
+        Toms q = shop();
+        if (q != null && slot >= 0) { if (slot < q.size()) { q.click(slot, button, type); m.broadcastChanges(); newTick(); return; } slot -= q.size(); }
         if (slot != -999 && (slot < 0 || slot >= m.slots.size())) return;
         m.clicked(slot, button, type == Click.QUICK ? ClickType.QUICK_MOVE : type == Click.THROW ? ClickType.THROW : ClickType.PICKUP, pl());
         m.broadcastChanges();
@@ -19,6 +21,7 @@
     }
     public void swap(int slot, int hotbar) {
         if (!containerOpen() || slot < 0 || hotbar < 0 || hotbar > 8 && hotbar != 40) return;
+        Toms q = shop(); if (q != null) { slot -= q.size(); if (slot < 0) return; }
         pl().containerMenu.clicked(slot, hotbar, ClickType.SWAP, pl()); pl().containerMenu.broadcastChanges(); newTick();
     }
 

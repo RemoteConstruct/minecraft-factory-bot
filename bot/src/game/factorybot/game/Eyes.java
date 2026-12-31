@@ -202,6 +202,7 @@ final class Eyes implements WorldEye {
         if (!opaque && !leaves && !glassy && !col.isEmpty()) f |= Cells.PARTIAL;
         if (b instanceof FallingBlock) f |= Cells.GRAVITY;
         if (be && !id.contains("ender_chest") && (id.contains("chest") || id.contains("barrel") || id.contains("shulker_box") || id.contains("crate") || id.contains("cabinet") || id.contains("basket"))) f |= Cells.CONTAINER;
+        if (ns.equals("toms_storage") && (id.equals("storage_terminal") || id.equals("crafting_terminal"))) f |= Cells.CONTAINER; // a window into all the chests on its cables
         if (s.is(BlockTags.LOGS)) f |= Cells.LOG;
         if (id.endsWith("_ore") || id.equals("ancient_debris")) f |= Cells.ORE;
         if (b instanceof CropBlock c) { f |= Cells.CROP; if (c.isMaxAge(s)) f |= Cells.RIPE; }

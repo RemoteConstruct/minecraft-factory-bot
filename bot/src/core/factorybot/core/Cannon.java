@@ -22,6 +22,10 @@ public interface Cannon {
     int position(String name, int x, int y, int z, int turns);
     /** Null unless the cannon screen is open. */
     Status status();
+    /** What lies in the cannon that is open: file name without .nbt, lowest corner of the building, quarter turns; placed is false when it was never put anywhere or is mirrored. */
+    record Print(String file, int[] anchor, int turns, boolean placed) {}
+    /** Null unless a cannon with a schematic in it is open. */
+    default Print print() { return null; }
     /** Press one of the cannon's buttons: REPLACE_SOLID, SKIP_MISSING, SKIP_BLOCK_ENTITIES, PLAY, PAUSE, STOP. */
     void press(String option, boolean on);
 
