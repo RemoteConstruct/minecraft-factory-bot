@@ -213,7 +213,7 @@ public final class Feeder extends Task {
             if (s == null) return R.DONE;
             print = b.cannon.print(); powder = m.own == 5 && m.slots.get(4).id.equals(Build.POWDER) ? m.slots.get(4).count : 0;
             // the buttons as they have to be, before the first shot: put solid blocks in place of solid ones, wait for what is missing, skip nothing
-            if (play && !was && s.placed() == 0 && buttons < 3) { b.cannon.press(new String[] {"REPLACE_SOLID", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[buttons], buttons == 0); if (++buttons == 3) b.say.accept("Cannon settings are right: it replaces the ground, and waits when a block is missing"); t[0] = b.tick + 6 + b.rnd.nextInt(5); return R.RUN; }
+            if (play && buttons < 3) { b.cannon.press(new String[] {"REPLACE_SOLID", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[buttons], buttons == 0); if (++buttons == 3) b.say.accept("Cannon settings are right: it replaces the ground, and waits when a block is missing"); t[0] = b.tick + 6 + b.rnd.nextInt(5); return R.RUN; }
             // the first press only makes it read the file: it stands still once more after that, with nothing wrong
             if (play && print != null && n[0] < 6 && Cannon.react(s, was) == Cannon.Do.PLAY && !(was && s.message().equals("stopped") && s.placed() == 0)) { n[0]++; b.cannon.press("PLAY", true); t[0] = b.tick + 14; return R.RUN; }
             started |= n[0] > 0 || s.placed() > 0;
@@ -272,7 +272,7 @@ public final class Feeder extends Task {
                     if (print == null || !print.file().equalsIgnoreCase(load) || b.cannon.renewed(load)) { if (print != null && print.file().equalsIgnoreCase(load)) b.say.accept("There is a newer " + load + " than the one in the cannon. I put that in, what stands already stays"); phase = 20; return R.RUN; }
                     load = null; // it is in there already
                 }
-                if (print == null) return fail("there is no schematic in the cannon. Put it in, then try again");
+                if (print == null) return fail(last.message().equals("finished") && b.job != null ? "the cannon has gone through the whole schematic and is empty now. What it did not have it may have left out: Inspect shows that, Load " + b.job.file + " again prints what is not there" : "there is no schematic in the cannon. Put it in, then try again");
                 if (!count()) return R.RUN;
                 fails = 0;
                 if (need != null && !placedRight) {
