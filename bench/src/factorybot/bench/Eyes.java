@@ -43,6 +43,31 @@ final class Eyes implements WorldEye {
 
     Eyes(Me mc, Cells cells) { this.mc = mc; this.cells = cells; }
 
+    private final boolean sable = net.neoforged.fml.ModList.get().isLoaded("sable");
+    private int shipErrors;
+    private Ships ships;
+    private final int[] shipCells = new int[32];
+    /** A piece of something that moves as a whole stands in this cell just now: a wall nobody digs through, as high as it reaches in there. */
+    private int ship(int x, int y, int z) {
+        if (ships == null || shipErrors > 4 || ships.none()) return 0;
+        try {
+            int m = ships.cell(x, y, z);
+            if (m == 0) return 0;
+            if (shipCells[m] == 0) {
+                int q = m & 15; boolean hangs = (q & 1) == 0; float h = hangs ? 1 : (32 - Integer.numberOfLeadingZeros(q)) / 4f;
+                shipCells[m] = cells.register(new Cells.Info("factorybot:moving[fill=" + m + "]", q == 15 && m > 15 ? Cells.OPAQUE : Cells.PARTIAL, h, -1, "", false));
+            }
+            return shipCells[m];
+        } catch (RuntimeException | LinkageError e) { if (shipErrors++ == 0) Bench.LOG.warn("Factory Bot cannot see moving blocks", e); return 0; }
+    }
+    private boolean shipHit(int x, int y, int z, double ox, double oy, double oz, double dx, double dy, double dz) {
+        for (double t = Math.max(0, Math.sqrt((x + 0.5 - ox) * (x + 0.5 - ox) + (y + 0.5 - oy) * (y + 0.5 - oy) + (z + 0.5 - oz) * (z + 0.5 - oz)) - 0.9), e = t + 1.8; t < e; t += 0.12) {
+            double px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
+            if (px >= x && px < x + 1 && py >= y && py < y + 1 && pz >= z && pz < z + 1 && ships.point(px, py, pz) > 0) return true;
+        }
+        return false;
+    }
+
     /** How light the sky is drawn: the client's own sum. */
     private static float dark(ServerLevel l) {
         float f = l.getTimeOfDay(1f), g = 1f - (net.minecraft.util.Mth.cos(f * (float) (Math.PI * 2)) * 2f + 0.2f);
@@ -58,6 +83,10 @@ final class Eyes implements WorldEye {
         // night: open sky gives less light, the same darkening the game draws
         skyDark = l == null ? 0 : Math.round((1 - dark(l)) * 11 / 0.8f);
         skyDark = Math.max(0, Math.min(11, skyDark));
+        if (sable && shipErrors < 5 && l != null && mc.player() != null) try {
+            if (ships == null) ships = new Ships(q -> mc.level().getBlockState(q).getCollisionShape(mc.level(), q), q -> mc.level().getBlockState(q).isSolidRender(mc.level(), q));
+            ships.look(l, mc.player().getX(), mc.player().getEyeY(), mc.player().getZ());
+        } catch (RuntimeException | LinkageError e) { if (shipErrors++ == 0) Bench.LOG.warn("Factory Bot cannot see moving blocks", e); }
     }
 
     boolean inWorld() { return mc.level() != null && mc.player() != null; }
@@ -90,6 +119,7 @@ final class Eyes implements WorldEye {
         LevelChunk c = chunk(x >> 4, z >> 4);
         if (c == null) return -1;
         BlockState s = c.getBlockState(p.set(x, y, z));
+        if (ships != null && !ships.none() && s.getCollisionShape(mc.level(), p).isEmpty()) { int q = ship(x, y, z); if (q > 0) return q; p.set(x, y, z); }
         Integer i = index.get(s);
         if (i == null) {
             i = cells.register(describe(s, mc.level(), p.immutable()));
@@ -116,6 +146,7 @@ final class Eyes implements WorldEye {
         if (c == null) return true;
         try {
             VoxelShape s = c.getBlockState(b).getShape(mc.level(), b);
+            if (ship(x, y, z) > 0 && shipHit(x, y, z, ox, oy, oz, dx, dy, dz)) return true;
             if (s.isEmpty()) return false;
             double cx0 = x + 0.5 - ox, cy0 = y + 0.5 - oy, cz0 = z + 0.5 - oz, l = Math.sqrt(cx0 * cx0 + cy0 * cy0 + cz0 * cz0) + 2;
             return s.clip(new Vec3(ox, oy, oz), new Vec3(ox + dx * l, oy + dy * l, oz + dz * l), b) != null;

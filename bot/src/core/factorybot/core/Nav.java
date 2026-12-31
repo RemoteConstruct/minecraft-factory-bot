@@ -879,7 +879,7 @@ public final class Nav {
         double dx = s.x + 0.5 - a.x(), dz = s.z + 0.5 - a.z();
         if (Math.hypot(dx, dz) > 0.2) { out.move(a, dx, dz); out.sneak = true; }
         // is there room for the head? look before jumping
-        if (a.onGround() && !b.mem.known(s.x, s.y + 1, s.z) && b.tick - placeSince < 30) {
+        if (a.onGround() && (!b.mem.known(s.x, s.y + 1, s.z) || b.mem.ageSeconds(s.x, s.y + 1, s.z, a.gameTime()) > 30) && b.tick - placeSince < 30) { // or long ago: things that fly come and go
             out.look = true; out.yaw = a.yaw(); out.pitch = -85; out.precise = true;
             b.attend(s.x + 0.5, s.y + 1.2, s.z + 0.5);
             return;
