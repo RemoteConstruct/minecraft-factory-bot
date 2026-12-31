@@ -244,7 +244,7 @@ public final class Feeder extends Task {
 
     public R tick(Out out) {
         if (b.cannon == null) return fail("Create is not installed");
-        if (cannon != Long.MIN_VALUE && b.mem.known(P.x(cannon), P.y(cannon), P.z(cannon)) && !cell(cannon).id.equals(Build.CANNON)) return fail("the cannon is gone");
+        if (cannon != Long.MIN_VALUE && b.mem.known(P.x(cannon), P.y(cannon), P.z(cannon)) && !cell(cannon).id.equals(Build.CANNON) && (phase < 17 || phase > 19)) return fail("the cannon is gone");
         switch (phase) {
             case 0 -> {
                 // his errand, not the big plan: that does not go on by itself afterwards
@@ -377,6 +377,47 @@ public final class Feeder extends Task {
             }
             case 11 -> { if (reread.isEmpty()) { phase = 7; next = 0; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
+            // taken down and set up again: first what is in it, then the block, then all back in
+            case 16 -> {
+                if (outs++ > 3) return fail("I do not get the things out of the cannon. Break it and put it back yourself, then /bot cannon");
+                if (b.bag.free() < 5) { b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "room in the bag"); return R.RUN; }
+                boolean[] all = {false};
+                b.push(new Work.Visit(b, "emptying the cannon", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5) return R.DONE;
+                    for (int i = 0; i < 5; i++) if (!m.slots.get(i).empty()) { b.me.click(i, 0, Avatar.Click.QUICK); return R.RUN; }
+                    all[0] = true; phase = 17; back = 0; return R.DONE;
+                }), "for the cannon");
+            }
+            case 17 -> {
+                if (cell(cannon).id.equals(Build.CANNON)) {
+                    if (++back > 4) return fail("I cannot break the cannon: " + err + (b.bag.count(Build.SCHEMATIC) > 0 ? ". The schematic is in my bag" : ""));
+                    b.push(new Tasks.Mine(b, P.x(cannon), P.y(cannon), P.z(cannon)).within(60), "a fresh one goes there"); return R.RUN;
+                }
+                if (b.bag.count(Build.CANNON) == 0 && back < 10) { back += 3; b.push(new Tasks.Collect(b, i -> i.equals(Build.CANNON), 8, 12), "the cannon"); return R.RUN; }
+                phase = 18; back = 0;
+            }
+            case 18 -> {
+                if (cell(cannon).id.equals(Build.CANNON)) { phase = 19; back = 0; next = b.tick + 20; return R.RUN; }
+                if (++back > 5) return fail("I cannot put the cannon back: " + err + ". It and the schematic are in my bag");
+                b.push(new Tasks.Place(b, Build.CANNON, P.x(cannon), P.y(cannon), P.z(cannon), true).within(60), "on the same spot");
+            }
+            case 19 -> {
+                if (b.tick < next) { b.rest(out); return R.RUN; }
+                if (b.bag.count(Build.SCHEMATIC) == 0) { afresh(); cured = false; return R.RUN; }
+                if (++back > 4) return fail("the schematic does not go back into the cannon. It is in my bag" + (err.isEmpty() ? "" : ": " + err));
+                boolean[] powdered = {false};
+                b.push(new Work.Visit(b, "putting the schematic back", cannon, 300, (m, o) -> {
+                    if (b.tick < next) return R.RUN;
+                    next = b.tick + 6 + b.rnd.nextInt(5);
+                    if (m.own != 5) return R.DONE;
+                    if (!powdered[0] && m.slots.get(4).empty()) { powdered[0] = true; for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.POWDER)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; } }
+                    if (!m.slots.get(0).empty()) return R.DONE;
+                    for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(Build.SCHEMATIC)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); next = b.tick + 24; return R.RUN; }
+                    return R.DONE;
+                }), "for the cannon");
+            }
             // stuck: the schematic out, a second without it, and in again
             case 14 -> {
                 if (b.bag.count(Build.SCHEMATIC) > 0 && outs > 0) { phase = 15; next = b.tick + 30 + b.rnd.nextInt(20); back = 0; return R.RUN; }
@@ -419,9 +460,9 @@ public final class Feeder extends Task {
         }
         return R.RUN;
     }
-    private int outs, back;
+    private int outs, back, broke, stuckAt = -1; private boolean cured;
     /** It begins from the start: nothing shot yet, and somebody has to press play. */
-    private void afresh() { phase = 7; next = b.tick + 24; started = false; buttons = 3; wasPlaced = -1; again = 2; }
+    private void afresh() { phase = 7; next = b.tick + 24; started = false; buttons = 3; wasPlaced = -1; again = 2; cured = true; }
     private boolean unread() {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
@@ -442,8 +483,13 @@ public final class Feeder extends Task {
                 if (lies(id) > 0) {
                     // Create's own trap: it waited for a block, and the place was unloaded, the server started anew, or somebody set that block by hand. Now it
                     // searches for ever. The schematic out for a second and in again makes it begin afresh, and it passes by all that stands already
+                    // even that changed nothing: the server does not turn this cannon any more, whatever is pressed. A fresh one on the same spot does
+                    if (cured && s.placed() == stuckAt && broke++ < 2) {
+                        cured = false; phase = 16; outs = 0;
+                        b.say.accept("That did not help: the cannon does nothing at all any more. I break it and put it back on the same spot, what is built stays"); b.event("cannon_replaced", "stuck at " + s.placed()); return R.RUN;
+                    }
                     if (again == 1 && restarts++ < 3) {
-                        again++; phase = 14; outs = 0;
+                        again++; phase = 14; outs = 0; stuckAt = s.placed();
                         b.say.accept("The cannon is stuck on " + Names.path(id).replace('_', ' ') + " though they are there. I take the schematic out and put it back, it skips what is built already"); return R.RUN;
                     }
                     if (++again % 4 != 0) { reread.clear(); reread.addAll(touching()); phase = 11; return R.RUN; }

@@ -11,7 +11,7 @@ final class FakeCannon implements Cannon {
     final Map<String, byte[]> files = new LinkedHashMap<>();
     String state = "STOPPED", msg = "idle", missing = "";
     int placed, total, fuel, uploading = -1, delay, shotsPer = 400, plays, stops;
-    int[] anchor; int turns; int jam = -1; boolean deaf; boolean deployed, unloaded, stuck; // stuck: once it stands still only the play button helps
+    int[] anchor; int turns; int jam = -1; boolean deaf, dead, dies; boolean deployed, unloaded, stuck; // stuck: once it stands still only the play button helps
     Set<String> options = new TreeSet<>();
     List<int[]> todo; Schem schem;
     FakeCannon(Sim s) { this.s = s; s.fake = this; }
@@ -32,7 +32,7 @@ final class FakeCannon implements Cannon {
     public Print print() { return s.menu == null || !s.menu.kind.equals("cannon") || s.open[0].empty() ? null : new Print(cur, anchor == null ? new int[3] : anchor, turns, deployed); }
     public void press(String o, boolean on) {
         if (s.menu == null || !s.menu.kind.equals("cannon")) return;
-        switch (o) { case "PLAY" -> { if (todo == null) { placed = 0; total = 0; missing = ""; } state = "RUNNING"; msg = "running"; plays++; } case "STOP" -> { if (jam >= 0 && !deaf) { jam = -1; todo = null; missing = ""; } state = "STOPPED"; msg = "stopped"; stops++; } default -> { if (on) options.add(o); else options.remove(o); } }
+        switch (o) { case "PLAY" -> { if (todo == null && !dead) { placed = 0; total = 0; missing = ""; } state = "RUNNING"; msg = "running"; plays++; } case "STOP" -> { if (jam >= 0 && !deaf && !dead) { jam = -1; todo = null; missing = ""; } state = "STOPPED"; msg = "stopped"; stops++; } default -> { if (on) options.add(o); else options.remove(o); } }
     }
     ItemView[] slots(long p) { if (s.boxes.containsKey(p) && s.boxes.get(p).length != 5) s.boxes.remove(p); return s.boxes.computeIfAbsent(p, k -> { ItemView[] a = new ItemView[5]; Arrays.fill(a, ItemView.EMPTY); return a; }); }
     long cannonAt() { if (was != Long.MIN_VALUE && s.cells.info(s.get(P.x(was), P.y(was), P.z(was))).id.equals("create:schematicannon")) return was; for (var e : s.blocks.entrySet()) if (s.cells.info(e.getValue()).id.equals("create:schematicannon")) return was = e.getKey(); return Long.MIN_VALUE; }
@@ -42,6 +42,8 @@ final class FakeCannon implements Cannon {
     }
     void step() {
         if (uploading > 0 && --uploading == 0 && s.open != null && s.menu.kind.equals("table")) { s.open[0] = Sim.with(s.open[0], s.open[0].count - 1); s.open[1] = Sim.item("create:schematic", 1); }
+        if (cannonAt() == Long.MIN_VALUE) { dead = false; jam = -1; todo = null; missing = ""; state = "STOPPED"; msg = "idle"; fuel = 0; placed = total = 0; return; } // broken: a new one knows nothing
+        if (dead) return; // the server does not turn it: buttons change what is written on it, nothing else happens
         long c0 = todo == null ? Long.MIN_VALUE : cannonAt();
         if (c0 != Long.MIN_VALUE && slots(c0)[0].empty()) { jam = -1; todo = null; missing = ""; state = "STOPPED"; msg = "idle"; } // the schematic is out: it forgets all
         if (state.equals("STOPPED")) return;
@@ -63,7 +65,7 @@ final class FakeCannon implements Cannon {
         if (state.equals("PAUSED") && stuck) return;
         if (state.equals("PAUSED") && missing.isEmpty() && !msg.equals("noGunpowder") && !unloaded) return;
         if (delay-- > 0) return;
-        if (jam >= 0 && placed >= jam) { state = "RUNNING"; msg = "searching"; missing = "minecraft:cobblestone"; return; }
+        if (jam >= 0 && placed >= jam) { dead = dies; state = "RUNNING"; msg = "searching"; missing = "minecraft:cobblestone"; return; }
         if (fuel <= 0) { if (!sl[4].empty()) { sl[4] = Sim.with(sl[4], sl[4].count - 1); fuel = shotsPer; } else if (take(c, "minecraft:gunpowder")) fuel = shotsPer; else { state = "PAUSED"; msg = "noGunpowder"; return; } }
         if (placed >= total) { state = "STOPPED"; msg = "finished"; sl[1] = Sim.item("create:empty_schematic", 1); sl[0] = ItemView.EMPTY; todo = null; return; }
         int[] b = todo.get(placed);
