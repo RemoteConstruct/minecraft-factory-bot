@@ -162,7 +162,9 @@ public final class Feeder extends Task {
                 cannon = find();
                 if (cannon == Long.MIN_VALUE) { if (looks++ < 90) { b.sweep(out, 270, 72, 12); return R.RUN; } return fail("I see no schematicannon within " + NEAR + " blocks. Stand beside it and try again"); }
                 if (b.foreign(P.x(cannon), P.z(cannon))) return fail("that cannon is on land of " + b.whose(P.x(cannon), P.z(cannon)));
-                phase = 1; b.push(new Tasks.ScanChests(b, 48).within(600), "what is in the stores");
+                // moving the schematic takes nothing out of a chest, and what I have read once I remember: only new ones are opened
+                phase = 1;
+                if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
             }
             case 1 -> { if (looks++ > 200) return fail("I cannot open the cannon: " + err); last = null; phase = 2; look(false); }
             case 2 -> {
@@ -246,6 +248,10 @@ public final class Feeder extends Task {
         }
         return R.RUN;
     }
+    private boolean unread() {
+        for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
+        return false;
+    }
     private boolean counted, emptied; private int empty;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
@@ -258,9 +264,9 @@ public final class Feeder extends Task {
             case POWDER, FEED -> {
                 String id = Cannon.react(s, started) == Cannon.Do.POWDER ? Build.POWDER : s.missing();
                 if (stock().getOrDefault(id, 0) > 0) { urgent = id; phase = 4; told.remove(id); return R.RUN; }
-                if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every minute"; b.event("cannon_waiting", t); b.say.accept(t); }
+                if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every five minutes. /bot cannon looks at once"; b.event("cannon_waiting", t); b.say.accept(t); }
                 // somebody may have put some there in the meantime
-                next = b.tick + 1200; b.push(new Tasks.ScanChests(b, 48).within(300), "is there any now?");
+                next = b.tick + 6000; b.push(new Tasks.ScanChests(b, 48).within(300), "is there any now?");
             }
             default -> { if (!Site.trip(left(), stock(), "", 1).isEmpty() && b.tick - chestAt > 400) phase = 4; }
         }

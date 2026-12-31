@@ -87,6 +87,7 @@ public final class Complete {
         switch (task) {
             case "gather" -> { List<String> f = new ArrayList<>(s.seen()); if (w.isEmpty()) f.addAll(0, GROUPS.subList(0, 4)); f.addAll(GROUPS); return rank(f, s.blocks(), w, CAP); }
             case "build" -> { List<String> f = new ArrayList<>(s.schematics()); f.addAll(List.of("status", "resume", "anyway", "stop")); return rank(f, List.of(), w, CAP); }
+            case "cannon" -> { return prefix(List.of("check", "fix"), w); }
             case "module" -> { return rank(s.modules(), List.of(), w, CAP); }
             case "get", "deliver", "where" -> { return rank(List.of("minecraft:iron_ingot", "minecraft:oak_log"), s.items(), w, CAP); }
             case "craft", "need" -> { return rank(List.of(), s.makeable(), w, CAP); }
@@ -156,7 +157,7 @@ public final class Complete {
     /** Fix up or refuse the name in a typed order. Null when fine, otherwise what to tell the player. */
     public static String check(Orders.Order o, Source s) {
         String w = o.s("what");
-        if (w == null || o.task.equals("plan") || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
+        if (w == null || o.task.equals("cannon") || o.task.equals("claim") || o.task.equals("plan") || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
         if (o.task.equals("gather")) {
             if (GROUPS.contains(w) || Names.isGroup(w)) return null;
             List<String> all = s.blocks();

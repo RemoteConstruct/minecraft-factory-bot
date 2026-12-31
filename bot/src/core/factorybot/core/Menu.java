@@ -89,7 +89,7 @@ public final class Menu {
     private void cross(int x, int y, Runnable r) { boolean o = over(x, y, 10, 10); if (o) p.rect(x, y, 10, 10, HOT); p.text("x", x + 3, y + 1, o ? BAD : DIM); zone(x, y, 10, 10, r); }
     private void careful(String icon, String s, int x, int y, int w, int h, String help, Runnable r) {
         boolean armed = sure.equals(s) && tick - sureAt < 80;
-        button(icon, armed ? "Click again to do it" : s, x, y, w, h, armed ? WARN : TEXT, help, () -> { if (armed) { sure = ""; r.run(); } else { sure = s; sureAt = tick; } });
+        button(icon, armed ? "Click again" : s, x, y, w, h, armed ? WARN : TEXT, help, () -> { if (armed) { sure = ""; r.run(); } else { sure = s; sureAt = tick; } });
     }
     private void box(String key, String hint, int x, int y, int w, Runnable enter) {
         boolean f = focus.equals(key); String s = typed.getOrDefault(key, "");
