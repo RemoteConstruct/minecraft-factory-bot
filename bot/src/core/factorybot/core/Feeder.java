@@ -383,7 +383,9 @@ public final class Feeder extends Task {
                 if (!fix) for (long p : touching()) b.chests.forget(b.me.dimension(), p);
                 // he may have filled my backpack by hand since I last looked in there
                 if (!fix && b.me.hasPack()) { phase = 26; looks = 0; }
-                if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
+                // fed by a whole store: that store is all it needs, the chests of his farms and the rest stay shut
+                if (!fix && !touching().isEmpty() && hub != Long.MIN_VALUE) { if (b.chests.get(b.me.dimension(), hub) == null) b.push(new Tasks.ScanChests(b, 48).only(p -> p == hub).within(120), "what is in the store"); }
+                else if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
             }
             // by itself: behind the chests its time ran out before it had even begun, and thousands of bricks in there were not seen
             case 26 -> { if (looks++ < 3 && b.packSeen < startTick) { b.push(new Tasks.LookInPack(b).within(30), "what is in my backpack"); return R.RUN; } phase = 1; looks = 0; }
