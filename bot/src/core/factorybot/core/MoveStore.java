@@ -15,9 +15,9 @@ public final class MoveStore extends Task {
     public boolean patient() { return true; }
     private Chests.Rec rec(long p) { return b.chests.get(b.me.dimension(), p); }
     private int sum(long p) { Chests.Rec r = rec(p); return r == null ? 0 : r.items.values().stream().mapToInt(i -> i).sum(); }
-    private Map<String, Integer> bag() { Map<String, Integer> m = new HashMap<>(); for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty()) m.merge(i.id, i.count, Integer::sum); } return m; }
-    /** What of this kind is for the move: all but what I had on me when I began. */
-    private int extra(String id) { return Math.max(0, b.bag.count(id) - mine.getOrDefault(id, 0)); }
+    private Map<String, Integer> bag() { Map<String, Integer> m = new HashMap<>(); for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && !b.cfg.stays(i)) m.merge(i.id, i.count, Integer::sum); } return m; }
+    /** What of this kind is for the move: all but what I had on me when I began, and not what never leaves my bag (a portal gun). */
+    private int extra(String id) { return Math.max(0, bag().getOrDefault(id, 0) - mine.getOrDefault(id, 0)); }
     /** What lies in the backpack for the move: what it holds now less what it held when I began. */
     private void count() { packed.clear(); Chests.Rec p = b.me.hasPack() ? b.chests.pack() : null; if (p == null) return; for (var e : p.items.entrySet()) { int n = e.getValue() - own.getOrDefault(e.getKey(), 0); if (n > 0 && kinds.contains(e.getKey())) packed.put(e.getKey(), n); } }
     private void look(long p, String why) { b.push(new Work.Visit(b, why, p, 200, (m, o) -> { if (m.loading) return R.RUN; b.chests.record(b.me.dimension(), p, b.mem.info(P.x(p), P.y(p), P.z(p)).id, m); return R.DONE; }), why); }
@@ -36,8 +36,8 @@ public final class MoveStore extends Task {
                 if (b.me.hasPack() && b.bag.free() < 24) b.push(new Tasks.Deposit(b, "junk", 0, Chests.PACK).within(60), "room in my bag");
             }
             case 1 -> { if (rec(to) == null) return ++stale > 2 ? fail("I cannot open the new store at " + P.str(to)) : retry(to); own = b.me.hasPack() && b.chests.pack() != null ? new HashMap<>(b.chests.pack().items) : new HashMap<>();
-                // a load from a move that was broken off: a stack or more of what the old store or the new one holds belongs to them, not to me
-                for (var e : own.entrySet()) if (e.getValue() >= 64 && (rec(from) != null && rec(from).items.containsKey(e.getKey()) || rec(to).items.containsKey(e.getKey()))) { kinds.add(e.getKey()); e.setValue(0); }
+                // a load from a move that was broken off: what the old store or the new one holds too belongs to them, not to me
+                for (var e : own.entrySet()) if (e.getValue() > 0 && (rec(from) != null && rec(from).items.containsKey(e.getKey()) || rec(to).items.containsKey(e.getKey()))) { kinds.add(e.getKey()); e.setValue(0); }
                 if (Chests.terminal(rec(to)) && rec(to).items.keySet().containsAll(rec(from).items.keySet()) && sum(to) >= sum(from)) return fail("that is the same store: both list the same things"); mine.clear(); mine.putAll(bag()); phase = 2; loads = 0; stale = 0; look(from, "looking into the old store"); }
             // one bagful, most of a kind first and all of it in a row: the backpack lays eight stacks of a kind into one place. Rubble comes last
             case 2 -> {
@@ -75,7 +75,7 @@ public final class MoveStore extends Task {
         return R.RUN;
     }
     /** The kinds of which whole stacks are for the move. */
-    private Set<String> over() { List<ItemView> l = new ArrayList<>(); for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && kinds.contains(i.id)) l.add(i); } Set<String> r = new HashSet<>(); for (ItemView i : Tasks.Deposit.over(l, mine)) r.add(i.id); return r; }
+    private Set<String> over() { List<ItemView> l = new ArrayList<>(); for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (!i.empty() && kinds.contains(i.id) && !b.cfg.stays(i)) l.add(i); } Set<String> r = new HashSet<>(); for (ItemView i : Tasks.Deposit.over(l, mine)) r.add(i.id); return r; }
     private R retry(long p) { look(p, "looking into the new store"); return R.RUN; }
     private int total(Collection<String> ids) { int n = 0; for (String k : ids) n += extra(k); return n; }
 }

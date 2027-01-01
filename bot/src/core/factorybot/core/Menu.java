@@ -162,6 +162,7 @@ public final class Menu {
         int by = y + h - 46;
         button("minecraft:barrier", "Stop", x + 6, by, side - 12, 18, BAD, "Stops whatever it is doing. Also the K key", () -> host.order("stop"));
         button(paused ? "minecraft:lime_dye" : "minecraft:clock", paused ? "Go on" : "Pause", x + 6, by + 21, side - 12, 18, paused ? GOOD : TEXT, paused ? "Carry on where it was" : "Wait, and keep the job", run || paused ? () -> host.order(paused ? "resume" : "pause") : null);
+        if (by - 20 >= y + 26 + TABS.length * 24) { p.text("Stay open", x + 8, by - 17, DIM); toggle(x + side - 34, by - 19, b.cfg.menuStays, () -> { b.cfg.menuStays = !b.cfg.menuStays; host.save(); }); if (over(x + 1, by - 20, side - 2, 15)) tip = "On: this menu stays when you press Load, Fire or a job. Off: it closes"; }
         cross(x + w - 13, y + 3, host::close);
         int cx = x + side + 9, cy = y + 15, cw = w - side - 24, ch = h - 40;
         switch (tab) { case 0 -> home(cx, cy, cw, ch); case 1 -> build(cx, cy, cw, ch); case 2 -> store(cx, cy, cw, ch); case 3 -> jobs(cx, cy, cw, ch); default -> settings(cx, cy, cw, ch); }

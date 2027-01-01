@@ -359,7 +359,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     private net.minecraft.client.KeyMapping menuKey; private Menu menu; private boolean menuWanted;
     private void openMenu() {
         if (menu == null) menu = new Menu(brain, new Menu.Host() {
-            public void order(String l) { chat(l); ignoreInputUntil = System.currentTimeMillis() + 600; }
+            public void order(String l) { chat(l); ignoreInputUntil = System.currentTimeMillis() + 600; if (!cfg.menuStays && !l.matches("(stop|pause|resume|answer)\\b.*")) { back = shown = null; mc.setScreen(null); } }
             public void save() { try { java.nio.file.Files.writeString(cfgFile, cfg.write()); } catch (java.io.IOException e) { LOG.warn("factorybot.cfg", e); menu.say("I could not write the settings file: " + e.getMessage()); } }
             public void close() { ignoreInputUntil = System.currentTimeMillis() + 600; mc.setScreen(null); }
             public int color(String id) { var r = net.minecraft.resources.ResourceLocation.tryParse(id); return r == null ? 0x808080 : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(r).defaultMapColor().col; }
