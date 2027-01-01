@@ -245,7 +245,7 @@ public final class Menu {
     }
     private void build(int x, int y, int w, int h) {
         if (b.cannon == null) { para("Create is not installed, so there is nothing to build with.", x, y, w, 3, DIM); return; }
-        List<String> names = b.cannon.names();
+        List<String> names = b.cannon.names().stream().filter(q -> !q.startsWith("mod_")).toList(); // the machine parts are the business of the bot
         if (chosen.isEmpty() || !names.contains(chosen)) {
             p.text("Buildings", x, y, GOLD); text("Pick one to see what it takes", x + 60, y, w - 60, DIM); y += 14; h -= 14;
             begin(x, y, w, h); int cw = (w - 8) / 3, i = 0, y0 = y - scroll[tab];
