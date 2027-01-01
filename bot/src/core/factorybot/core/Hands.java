@@ -101,6 +101,7 @@ public final class Hands {
         }
         return new double[] {x + 0.5 + ox, y + (flower ? 0.3 : 0.5), z + 0.5 + oz};
     }
+    private long told = -1000;
     public void mine(Out out, int x, int y, int z) { mine(out, x, y, z, Long.MIN_VALUE); }
 
     /** Ticks until the current block breaks: tool and hardness first, then corrected by how fast the cracks grow. */
@@ -134,6 +135,7 @@ public final class Hands {
      * @param next the block we mean to take after this one, already seen, or MIN_VALUE
      */
     public void mine(Out out, int x, int y, int z, long next) {
+        if (b.sited(x, y, z)) { if (b.tick - told > 400) b.log("that is part of his building, I leave it: " + b.mem.info(x, y, z).id + " at " + x + " " + y + " " + z); told = b.tick; return; }
         Avatar a = b.me;
         int cell = b.mem.cell(x, y, z);
         long me = P.pack(x, y, z);

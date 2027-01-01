@@ -11,6 +11,7 @@ final class FakeCannon implements Cannon {
     final Map<String, byte[]> files = new LinkedHashMap<>();
     String state = "STOPPED", msg = "idle", missing = "";
     int placed, total, fuel, uploading = -1, delay, shotsPer = 400, plays, stops;
+    List<int[]> sites = List.of(); public List<int[]> sites() { return sites; }
     int waited; int[] anchor; int turns; int jam = -1; boolean deaf, dead, dies; boolean deployed, unloaded, stuck; // stuck: once it stands still only the play button helps
     Set<String> options = new TreeSet<>();
     List<int[]> todo; Schem schem;

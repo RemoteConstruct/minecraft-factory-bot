@@ -508,6 +508,8 @@ public final class Brain {
         chestOff.put(box, tick + 4000);
         if (box == Chests.PACK) return;
         Chests.Rec r = chests.get(me.dimension(), box);
+        // his store is never written off: something stood in the way, in a few seconds I try again
+        if (r != null && Chests.terminal(r)) { chestOff.put(box, tick + 160); log("I do not get at the terminal at " + P.str(box) + " just now, once more in a moment"); return; }
         if (r != null) { r.missed++; r.missAt = me.gameTime(); chests.dirty = true; log("no way into the chest at " + P.str(box) + ", time " + r.missed + ": leaving it alone for a good while"); }
     }
     /** I slept in another bed and took it along: the one at home has to be clicked once more. */
@@ -718,6 +720,16 @@ public final class Brain {
     /** When the castle's land was last more than I may claim. */ long partClaim; /** What was tried against ice, for each cell of water. */ final Map<Long, Integer> frost = new HashMap<>(); /** The bed I put down on the way. */ long campBed = Long.MIN_VALUE;
     final List<Long> freshSeen = new ArrayList<>();
     /** Blocks placed only to stand on, in order. */
+    /** A block of his building: it stays, whatever I am after. My own steps, a table I put down, snow and what has no body may go, and what he himself told me to dig. */
+    boolean sited(int x, int y, int z) {
+        if (cannon == null || !dim.equals("minecraft:overworld")) return false;
+        boolean in = false; for (int[] q : cannon.sites()) in |= x >= q[0] && x <= q[3] && y >= q[1] && y <= q[4] && z >= q[2] && z <= q[5];
+        if (!in || scaffold.contains(P.pack(x, y, z))) return false;
+        Cells.Info i = mem.info(x, y, z);
+        if (i.height <= 0 || i.id.equals("minecraft:snow") || i.is(Cells.WORKBENCH | Cells.LEAVES)) return false;
+        return stack.isEmpty() || !Set.of("mine", "strip", "build_module", "build").contains(stack.peekLast().name);
+    }
+    boolean onSite(int x, int z) { if (cannon == null || !dim.equals("minecraft:overworld")) return false; for (int[] q : cannon.sites()) if (x >= q[0] - 2 && x <= q[3] + 2 && z >= q[2] - 2 && z <= q[5] + 2) return true; return false; }
     public final LinkedHashSet<Long> scaffold = new LinkedHashSet<>();
     /** The barrel room, once there is one. */
     public Barrels room;
@@ -772,7 +784,7 @@ public final class Brain {
         chests.asked = this::asked;
         chests.mineOnly = () -> cfg.myStore && !plan.on;
         chests.athome = r -> home == null || far(r.pos, home.pos()) < 48;
-        chests.buried = r -> r.pos != Chests.PACK && (me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r));
+        chests.buried = r -> r.pos != Chests.PACK && (!plan.on && (hasTask("cannon") || hasTask("build")) && me != null && (me.y() - P.y(r.pos) > 24 && !chests.athome.test(r) || r.block != null && r.block.startsWith("lootr:")) || me != null && (me.armor() < 6 || bag.weapon().empty()) && home != null && P.y(home.pos()) - P.y(r.pos) > 20 && me.y() - P.y(r.pos) > 14 || bag.count(i -> i.kind.equals("pickaxe") && !i.id.contains("wooden") && !i.id.contains("golden") && i.left() > 5) == 0 && chests.deep.test(r));
         chests.deep = r -> {
             if (r.pos == Chests.PACK || !r.dim.equals(dim) || !me.hasSky() || P.dist(r.pos, me.x(), me.y(), me.z()) < 14) return false;
             int up = chart.height(P.x(r.pos), P.z(r.pos));
@@ -1719,7 +1731,7 @@ public final class Brain {
         catch (RuntimeException | StackOverflowError | LinkageError e) { log("job " + t.name + " broke: " + e + " at " + (e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "?")); t.note = "internal error: " + e; r = Task.R.FAIL; }
         if (r == Task.R.RUN) return;
         // walked for ages and still not there: what is in that chest does not count for a good while
-        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && q.box != Chests.PACK && P.dist(q.box, me.x(), me.y(), me.z()) > 12) { missed(q.box); chestOff.put(q.box, tick + 12000); }
+        if (r == Task.R.FAIL && t.note.startsWith("it took too long") && t instanceof Tasks.AtBox q && q.box != Long.MIN_VALUE && q.box != Chests.PACK && P.dist(q.box, me.x(), me.y(), me.z()) > 12) { missed(q.box); if (chestOff.getOrDefault(q.box, 0L) - tick > 1000) chestOff.put(q.box, tick + 12000); }
         if (stack.peek() == t) stack.pop();
         if (after != null) { Task n = after; after = null; if (stack.size() < 12) push(n, "on the same trip"); }
         // anything that took long is written down with its reason: that is where time can be won

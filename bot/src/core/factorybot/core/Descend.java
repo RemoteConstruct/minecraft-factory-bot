@@ -10,6 +10,7 @@ public final class Descend extends Task {
     public Descend(Brain b, int x, int y, int z) { super(b, "descend"); tx = x; ty = y; tz = z; note = "stairs down to y " + y; at(P.pack(x, y, z)); }
     /** Far below me and hardly to the side: no path search gets there. */
     static boolean fits(Brain b, int x, int y, int z) {
+        if (!b.plan.on && (b.hasTask("cannon") || b.hasTask("build")) || b.onSite(x, z) || b.onSite(P.floor(b.me.x()), P.floor(b.me.z()))) return false; // no shaft into or under his building
         double dy = b.me.y() - y;
         return dy > 14 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < Math.max(12, dy * 0.8) && !b.hasTask("descend") && b.bag.count(i -> i.kind.equals("pickaxe") && i.left() > 40) > 0;
     }

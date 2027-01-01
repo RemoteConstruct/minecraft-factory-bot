@@ -80,6 +80,7 @@ public final class Work {
 
     /** Gets items by any means there is. */
     public static final class Get extends Task {
+        private int packLooks;
         private boolean baked;
         private final Map<String, Integer> want;
         private final boolean deliver;
@@ -158,6 +159,8 @@ public final class Work {
                     if (now.way.kind == Resolver.Kind.SMELT && smeltFails++ % 2 == 0) { b.log("get: " + now + " went wrong, once more: " + childNote); now = null; plan = null; return R.RUN; }
                     int n = bad.merge(k, 1, Integer::sum);
                     if (now.way.kind == Resolver.Kind.BENCH) b.benchFails++;
+                    // a backpack that picks things up by itself has swallowed what was lying there: a look into it before I call it lost
+                    if (b.me.hasPack() && packLooks < 8 && b.tick - b.packSeen > 60 && childNote.matches("(?s).*(ran out of|gave nothing|I have no ).*")) { packLooks++; bad.merge(k, -1, Integer::sum); b.log("get: " + now + ": " + childNote + ". Perhaps it went into my backpack"); now = null; plan = null; b.push(new Tasks.LookInPack(b).within(30), "did it go into my backpack?"); return R.RUN; }
                     b.log("get: " + now + " went wrong: " + childNote);
                     if (now.way.kind == Resolver.Kind.GATHER || now.way.kind == Resolver.Kind.HUNT) { b.wishes.remove(now.way.out); b.wishes.put(now.way.out, (int) Math.max(1, Math.ceil(now.runs * now.way.makes))); }
                     if (childNote.startsWith("searched within")) {
@@ -1353,7 +1356,7 @@ public final class Work {
         protected final int n;
         private final int had;
         private long at = Long.MIN_VALUE, cool;
-        private int phase, taps, bad;
+        private int phase, taps, bad, taken;
         OnBlock(Brain b, String name, String block, String result, int n) { super(b, name); this.block = block; this.result = result; this.n = n; had = b.bag.count(result); note = n + " " + result; }
         abstract boolean hold();
         abstract String lacking();
@@ -1361,12 +1364,13 @@ public final class Work {
         public R tick(Out out) {
             if (b.bag.count(result) - had >= n) return done("made " + n + " " + result);
             if (bad > 5) return fail(note);
+            if (taken >= n && phase == 0 && b.me.hasPack()) return fail("my bag gave nothing for it: " + result + " may lie in my backpack");
             String no = lacking();
             // the last one may just have been used up: look at the block first
             if (no != null && (phase == 0 || b.tick > cool + 30)) return fail(no);
             if (phase == 0) {
                 if (b.bag.count(block) == 0) return fail("ran out of " + block);
-                int[] s = Tasks.spot(b);
+                int[] s = Tasks.bench(b, at);
                 if (s == null) { bad++; b.push(Tasks.stepAside(b), "room to work"); return R.RUN; }
                 at = P.pack(s[0], s[1], s[2]);
                 phase = 1; taps = 0;
@@ -1375,7 +1379,7 @@ public final class Work {
             }
             String is = b.mem.info(P.x(at), P.y(at), P.z(at)).id;
             if (is.equals(result)) {
-                phase = 0;
+                phase = 0; taken++;
                 b.push(new Tasks.Collect(b, i -> i.equals(result), 6, 5).at_(at), "taking it");
                 b.push(new Tasks.Mine(b, P.x(at), P.y(at), P.z(at)), "taking it");
                 return R.RUN;

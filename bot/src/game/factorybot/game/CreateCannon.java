@@ -69,6 +69,15 @@ public final class CreateCannon implements Cannon {
         }
         return names;
     }
+    private List<int[]> sites = List.of(); private long sitesAt;
+    /** Lines of "site x0 y0 z0 x1 y1 z1" in the same file. */
+    @Override public List<int[]> sites() {
+        if (System.currentTimeMillis() - sitesAt < 10000) return sites;
+        sitesAt = System.currentTimeMillis(); List<int[]> l = new ArrayList<>();
+        try { Path f = extra().resolve("spots.txt"); if (Files.isRegularFile(f)) for (String s : Files.readAllLines(f)) { String[] q = s.trim().split("\\s+"); if (q.length == 7 && q[0].equals("site")) { int[] n = new int[6]; for (int i = 0; i < 6; i++) n[i] = Integer.parseInt(q[i + 1]); l.add(n); } } sites = l; }
+        catch (IOException | RuntimeException e) { FactoryBot.LOG.warn("spots.txt: {}", e.toString()); }
+        return sites;
+    }
     /** Lines of "name x y z" in spots.txt beside the schematics. */
     @Override public int[] spot(String name) {
         try { Path f = extra().resolve("spots.txt"); if (Files.isRegularFile(f)) for (String l : Files.readAllLines(f)) { String[] q = l.trim().split("\\s+"); if (q.length == 4 && q[0].equalsIgnoreCase(name)) return new int[] {Integer.parseInt(q[1]), Integer.parseInt(q[2]), Integer.parseInt(q[3])}; } }

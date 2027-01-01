@@ -3239,6 +3239,20 @@ public final class Tasks {
     }
     /** Free floor next to us to put a table or furnace on. */
     private static boolean rock(Brain b, int x, int y, int z) { Cells.Info i = b.mem.info(x, y, z); return b.mem.known(x, y, z) && i.is(Cells.FULL) && !i.is(Cells.ORE | Cells.GRAVITY | Cells.CONTAINER | Cells.MACHINE) && Names.natural(i.id) && !b.foreign(x, z); }
+    /** A place for work that is done over and over: the same one again, else right in front of me, so near that what I break falls into my bag without a step. */
+    static int[] bench(Brain b, long old) {
+        if (b.me.eyesInWater() || !b.me.onGround()) return spot(b);
+        int[] f = Nav.feet(b.me, b.mem); int[] best = null; double bs = 1e9, yaw = Math.toRadians(b.me.yaw());
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            int x = f[0] + dx, y = f[1], z = f[2] + dz; double ex = x + 0.5 - b.me.x(), ez = z + 0.5 - b.me.z(), d = Math.hypot(ex, ez); boolean same = P.pack(x, y, z) == old;
+            if (Math.max(Math.abs(ex), Math.abs(ez)) < 0.85 || d > (same ? 2.3 : 1.75)) continue;
+            Cells.Info i = b.mem.info(x, y, z), under = b.mem.info(x, y - 1, z);
+            if (!b.mem.known(x, y, z) || !i.is(Cells.AIR | Cells.REPLACEABLE) || i.is(Cells.WATER) || !under.is(Cells.FULL) || under.is(Cells.CONTAINER) || b.mem.info(x, y + 1, z).height > 0 || b.occupied(x, y, z) != null || b.kept(x, y, z) && !b.onSite(x, z) || b.hands.support(x, y, z, true) == null) continue;
+            double s = d + (same ? -5 : 0) + 0.6 * (1 - (-Math.sin(yaw) * ex + Math.cos(yaw) * ez) / d);
+            if (s < bs) { bs = s; best = new int[] {x, y, z}; }
+        }
+        return best != null ? best : spot(b);
+    }
     static int[] spot(Brain b) {
         if (b.me.eyesInWater()) return null; // down here nothing can be set up
         int[] f = Nav.feet(b.me, b.mem);
@@ -3256,7 +3270,7 @@ public final class Tasks {
             for (int dy : new int[] {0, -1, 1}) {
                 Cells.Info i = b.mem.info(f[0] + dx, f[1] + dy, f[2] + dz);
                 if (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.CONTAINER)) continue; // never on the lid of a chest
-                if (b.kept(f[0] + dx, f[1] + dy, f[2] + dz) || b.occupied(f[0] + dx, f[1] + dy, f[2] + dz) != null) continue;
+                if (b.kept(f[0] + dx, f[1] + dy, f[2] + dz) && !b.onSite(f[0] + dx, f[2] + dz) || b.occupied(f[0] + dx, f[1] + dy, f[2] + dz) != null) continue;
                 if (b.mem.known(f[0] + dx, f[1] + dy, f[2] + dz) && i.is(Cells.AIR | Cells.REPLACEABLE) && !i.is(Cells.WATER) && (b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).is(Cells.FULL) || b.mem.info(f[0] + dx, f[1] + dy - 1, f[2] + dz).height > 0.8 /* mud, paths, farmland, soul sand */)
                         && b.hands.support(f[0] + dx, f[1] + dy, f[2] + dz, true) != null) return new int[] {f[0] + dx, f[1] + dy, f[2] + dz};
             }

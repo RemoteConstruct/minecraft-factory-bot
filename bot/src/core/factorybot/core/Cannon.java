@@ -16,6 +16,8 @@ public interface Cannon {
     default boolean renewed(String name) { return false; }
     /** The corner written down for it beside the file, x y z, or null. */
     default int[] spot(String name) { return null; }
+    /** His buildings: lowest and highest corner of each, x0 y0 z0 x1 y1 z1. In there nothing is ever dug through. */
+    default List<int[]> sites() { return List.of(); }
     /** Null when a file of this size can be uploaded here, otherwise why not. */
     String tooBig(long bytes);
     /** Items for one block state, null when unknown. */

@@ -42,6 +42,7 @@ public final class Care {
         b.brink.values().removeIf(t -> t <= b.tick); for (long p : b.brink.keySet()) c.points.merge(p, MACHINE, Math::max); // under it there is nothing: another way down
         // the finished room at the portal: out by the door, not through the wall
         if (dim.equals("minecraft:the_nether") && Haven.spot(b) != Long.MIN_VALUE) { long p = Haven.spot(b); c.boxes.add(new Box(P.x(p) - 4, P.y(p) - 1, P.z(p) - 4, P.x(p) + 4, P.y(p) + 4, P.z(p) + 4, STAIRS, "the room at the portal")); }
+        if (b.cannon != null && dim.equals("minecraft:overworld")) for (int[] q : b.cannon.sites()) c.boxes.add(new Box(q[0], q[1], q[2], q[3], q[4], q[5], NEVER + 500, "his building"));
         for (long p : b.leaks) c.points.merge(p, LEAK, Math::max);
         for (long p : b.scaffold) c.points.merge(p, STEP, Double::sum);
         for (Stations.Built s : b.stations.built) if (s.dim.equals(dim) && b.stations.modules.containsKey(s.id)) {

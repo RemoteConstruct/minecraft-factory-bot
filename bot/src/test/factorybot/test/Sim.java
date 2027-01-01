@@ -406,7 +406,7 @@ final class Sim implements WorldEye, Avatar {
     int sinv(int slot) { int s = slot - menu.own; return s < 27 ? s + 9 : s - 27; }
     void openMenu(String kind, int own) { menu = new MenuView(); menu.kind = kind; menu.own = own; menu.title = kind; }
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
-    int deep = 1;
+    int deep = 1; /** The backpack picks up what lies about. */ boolean swallow;
     /** The stonecutter in the backpack; cutInto: what comes out goes back into the backpack, and the slot fills itself. */
     boolean cutter, cutInto; ItemView cutItem = ItemView.EMPTY; String cutTo = "";
     private ItemView cutResult() { var y = cutItem.empty() || cutTo.isEmpty() ? null : bench("minecraft:stonecutter", cutItem.id, null, null, cutTo); return y == null ? ItemView.EMPTY : item(cutTo, (int) y.makes); }
@@ -909,7 +909,7 @@ final class Sim implements WorldEye, Avatar {
                     else if (hollow(m.x, m.y + m.vy + (m.vy > 0 ? 0.25 : 0), m.z)) { m.y += m.vy; m.vx *= 0.98; m.vz *= 0.98; m.vy *= 0.98; } else m.vy = 0;
                 } else if (cells.info(get(P.floor(m.x), P.floor(m.y), P.floor(m.z))).is(Cells.WATER)) { /* things float up, as in the game */ if (cells.info(get(P.floor(m.x), P.floor(m.y + 0.3), P.floor(m.z))).is(Cells.WATER)) m.y += 0.06; }
                 else if (cells.info(get(P.floor(m.x), P.floor(m.y - 0.05), P.floor(m.z))).height <= 0) m.y -= 0.2;
-                if (++m.age > m.delay && Math.abs(m.x - x) < 1.4 && Math.abs(m.z - z) < 1.4 && m.y > y - 0.8 && m.y < y + 2.31 && add(item(m.item, m.count))) m.dead = true;
+                if (++m.age > m.delay && Math.abs(m.x - x) < 1.4 && Math.abs(m.z - z) < 1.4 && m.y > y - 0.8 && m.y < y + 2.31 && (swallow && worn != null ? toPack(item(m.item, m.count)) : add(item(m.item, m.count)))) m.dead = true;
                 continue;
             }
             m.hurt--; m.cd--;
