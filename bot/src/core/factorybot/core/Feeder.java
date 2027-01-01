@@ -678,6 +678,7 @@ public final class Feeder extends Task {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
+    private final Map<String, Integer> madeFor = new HashMap<>();
     private final Set<Long> seen = new HashSet<>(); private final Deque<Map.Entry<String, Integer>> make = new ArrayDeque<>(); private final List<String> cant = new ArrayList<>(); private String making = ""; private boolean counted, emptied; private int restarts; private int empty, jams, buttons, powder;
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
@@ -715,8 +716,11 @@ public final class Feeder extends Task {
                 // before I say there is none: the backpack is on my back, a look costs nothing
                 if (b.me.hasPack() && b.tick - b.packSeen > 300 && packTry < b.tick) { packTry = b.tick + 300; next = 0; phase = 8; b.push(new Tasks.LookInPack(b).within(30), "is it in my backpack?"); return R.RUN; }
                 // none of it lies about, but what it is made of may: a bagful, and of what else has run out a little
+                if (s.placed() > madeFor.getOrDefault(id, Integer.MAX_VALUE)) madeAt.remove(id); // the last batch is built in: the next one
                 if (b.recipes != null && !id.equals(Build.POWDER) && b.tick >= madeAt.getOrDefault(id, 0L)) {
-                    Map<String, Integer> l = left(), st = stock(); make.clear(); cant.clear();
+                    Map<String, Integer> l = new HashMap<>(left()), st = stock(); make.clear(); cant.clear(); madeFor.put(id, s.placed());
+                    // one kind of block and no other: the cannon itself says how many are to come
+                    if (loaded != null && loaded.blocks.stream().map(q -> loaded.palette.get(q[3])).filter(q -> !Schem.air(q)).map(Schem::id).distinct().count() == 1 || l.size() == 1 && l.containsKey(id)) l.merge(id, s.total() - s.placed(), Math::max);
                     make.add(Map.entry(id, Math.max(1, Math.min(l.getOrDefault(id, Math.max(16, s.missingCount())), 64 * Math.max(1, Math.min(27, b.bag.free() - 5))))));
                     l.entrySet().stream().filter(e -> !e.getKey().equals(id) && !e.getKey().equals(Build.POWDER) && st.getOrDefault(e.getKey(), 0) <= 0 && b.tick >= madeAt.getOrDefault(e.getKey(), 0L)).sorted((x, y) -> y.getValue() - x.getValue()).limit(3).forEach(e -> make.add(Map.entry(e.getKey(), Math.min(e.getValue(), 256))));
                     for (var e : make) madeAt.put(e.getKey(), b.tick + 6000);
@@ -726,7 +730,7 @@ public final class Feeder extends Task {
                 // somebody may have put some there in the meantime
                 next = b.tick + 1200; phase = 11; waited = true; reread.clear(); reread.addAll(touching());
                 // and into the others I know near by. No search all round for new ones: that made me build a bridge and take his table down
-                Set<Long> t = touching(); for (Chests.Rec r : b.chests.all.values()) if (r.pos != Chests.PACK && r.dim.equals(b.me.dimension()) && !t.contains(r.pos) && !r.block.startsWith("lootr:") && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 24 && Math.abs(P.y(r.pos) - b.me.y()) < 5 && !b.chests.closed.test(r)) reread.add(r.pos);
+                Set<Long> t = touching(); if (hub == Long.MIN_VALUE) for (Chests.Rec r : b.chests.all.values()) if (r.pos != Chests.PACK && r.dim.equals(b.me.dimension()) && !t.contains(r.pos) && !r.block.startsWith("lootr:") && P.dist(r.pos, b.me.x(), b.me.y(), b.me.z()) < 24 && Math.abs(P.y(r.pos) - b.me.y()) < 5 && !b.chests.closed.test(r)) reread.add(r.pos);
             }
             default -> {
                 int way = runway(); boolean any = !Site.trip(left(), stock(), "", 1).isEmpty(); next = b.tick + 300;
