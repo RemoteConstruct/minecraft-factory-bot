@@ -54,6 +54,7 @@ public final class Orders {
         spec("cannon", "what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "file w");
         spec("farm"); spec("home_bed"); spec("sleep"); spec("shelter"); spec("go_home"); spec("recover_items", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
+        spec("pour", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("need", "!what w", "count i 1 100000");
         spec("sethome"); spec("map"); spec("stop"); spec("pause"); spec("resume"); spec("status");
@@ -166,6 +167,7 @@ public final class Orders {
             case "craft" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "smelt" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "place" -> new Tasks.Place(b, o.s("what"), o.i("x"), o.i("y"), o.i("z"), false);
+            case "pour" -> { String k = o.s("what"); k = k.contains("lava") ? "minecraft:lava_bucket" : "minecraft:water_bucket"; yield new Work.Pour(b, k, o.i("x"), o.i("y"), o.i("z")); }
             case "mine" -> new Tasks.Mine(b, o.i("x"), o.i("y"), o.i("z"));
             case "follow" -> new Tasks.Follow(b, o.s("who"));
             case "idle" -> new Tasks.Idle(b, o.i("seconds", 0));

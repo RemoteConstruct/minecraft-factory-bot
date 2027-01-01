@@ -724,11 +724,19 @@ public final class Brain {
     boolean sited(int x, int y, int z) {
         if (cannon == null || !dim.equals("minecraft:overworld")) return false;
         boolean in = false; for (int[] q : cannon.sites()) in |= x >= q[0] && x <= q[3] && y >= q[1] && y <= q[4] && z >= q[2] && z <= q[5];
-        if (!in || scaffold.contains(P.pack(x, y, z))) return false;
+        if (!in || scaffold.contains(P.pack(x, y, z)) || tick - laid.getOrDefault(P.pack(x, y, z), -99999L) < 6000) return false;
         Cells.Info i = mem.info(x, y, z);
         if (i.height <= 0 || i.id.equals("minecraft:snow") || i.is(Cells.WORKBENCH | Cells.LEAVES)) return false;
         return stack.isEmpty() || !Set.of("mine", "strip", "build_module", "build").contains(stack.peekLast().name);
     }
+    /** What I put down myself a moment ago, to work on it: that I take up again wherever it stands. */
+    final Map<Long, Long> laid = new HashMap<>();
+    void laid(int x, int y, int z) { if (laid.size() > 400) laid.values().removeIf(t -> tick - t > 6000); laid.put(P.pack(x, y, z), tick); }
+    /** The terminal I have left open, because the next thing is most likely done there too. */
+    long keptOpen = Long.MIN_VALUE, keptAt;
+    void shutKept() { if (keptOpen == Long.MIN_VALUE) return; keptOpen = Long.MIN_VALUE; if (me.menu() != null) me.closeMenu(); }
+    /** No window in my way: none at all, or the terminal I keep open. */
+    boolean clearView() { return me.menu() == null || keptOpen != Long.MIN_VALUE; }
     boolean onSite(int x, int z) { if (cannon == null || !dim.equals("minecraft:overworld")) return false; for (int[] q : cannon.sites()) if (x >= q[0] - 2 && x <= q[3] + 2 && z >= q[2] - 2 && z <= q[5] + 2) return true; return false; }
     public final LinkedHashSet<Long> scaffold = new LinkedHashSet<>();
     /** The barrel room, once there is one. */
@@ -1722,6 +1730,10 @@ public final class Brain {
         if (tick < waitUntil) { aliveAt = tick; lookAround(out); return; }
         shutIn();
         Task t = stack.peek();
+        if (keptOpen != Long.MIN_VALUE) {
+            if (me.menu() == null) keptOpen = Long.MIN_VALUE;
+            else if (tick - keptAt > 12 || !(t instanceof Tasks.AtBox) && !Set.of("get", "cannon").contains(t.name)) { shutKept(); waitUntil = Math.max(waitUntil, tick + 4); return; }
+        }
         Task.R r;
         if (t.lost()) { t.note = "that was in " + t.born; nav.stop(); r = Task.R.FAIL; }
         else if (t.refused != null) { t.note = t.refused; r = Task.R.FAIL; }

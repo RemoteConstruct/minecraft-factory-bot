@@ -40,10 +40,10 @@ public interface Cannon {
     record Print(String file, int[] anchor, int turns, boolean placed) {}
     /** Null unless a cannon with a schematic in it is open. */
     default Print print() { return null; }
-    /** Press one of the cannon's buttons: REPLACE_SOLID, SKIP_MISSING, SKIP_BLOCK_ENTITIES, PLAY, PAUSE, STOP. */
+    /** Press one of the cannon's buttons: REPLACE_ANY, SKIP_MISSING, SKIP_BLOCK_ENTITIES, PLAY, PAUSE, STOP. */
     void press(String option, boolean on);
     /** How a schematic meets what stands there, by a line beside the schematics: "clear name" empties the ground for it, "fill name" only closes holes. */
-    default String mode(String file) { return "REPLACE_SOLID"; }
+    default String mode(String file) { return "REPLACE_ANY"; }
 
     enum Do { WAIT, PLAY, FEED, POWDER, CLOSER, DONE, BROKEN }
     /** What a status calls for. */

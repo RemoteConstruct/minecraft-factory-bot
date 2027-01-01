@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.zip.GZIPOutputStream;
 
 /** Behaves like Create's table and cannon as far as a client can tell: same slots, same messages, same pausing rules. */
-final class FakeCannon implements Cannon {
+class FakeCannon implements Cannon {
     final Sim s;
     final Map<String, byte[]> files = new LinkedHashMap<>();
     String state = "STOPPED", msg = "idle", missing = "";

@@ -391,7 +391,7 @@ public final class Build extends Task {
                 for (int s = 0; s < 36; s++) if (b.me.bag().get(s).id.equals(SCHEMATIC)) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; }
                 return R.DONE;
             }
-            if (step[0] < 3) { b.cannon.press(new String[] {"REPLACE_SOLID", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[step[0]], step[0] == 0); step[0]++; return R.RUN; }
+            if (step[0] < 3) { b.cannon.press(new String[] {"REPLACE_ANY", "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[step[0]], step[0] == 0); step[0]++; return R.RUN; }
             loadedOk = true;
             return R.DONE;
         }), "for the build");

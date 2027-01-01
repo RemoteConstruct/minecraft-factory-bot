@@ -678,6 +678,7 @@ public final class Tasks {
             if (work == 0 && carved < 2 && rock(b, x, y, z) && (item.equals("minecraft:furnace") || item.equals("minecraft:crafting_table") || item.equals("minecraft:chest")) && !b.me.openSky()) { carved++; b.push(new Mine(b, x, y, z), "a niche for it"); return R.RUN; }
             if (b.foreign(x, z)) return fail("claimed by " + b.whose(x, z));
             if (work > 0 && i.is(Cells.CONTAINER) && i.id.equals("minecraft:chest") && item.equals(i.id) && !i.prop("type").equals("left") && !i.prop("type").equals("right") && b.chests.get(b.me.dimension(), P.pack(x, y, z)) == null) b.chests.fresh(b.me.dimension(), P.pack(x, y, z), i.id, 27);
+            if (work > 0) b.laid(x, y, z);
             if (b.mem.known(x, y, z) && !i.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER)) return work > 0 ? done("placed " + item) : fail("something is already there: " + i.id);
             if (b.bag.count(item) == 0) return fail("I have no " + item);
             double d = P.dist(P.pack(x, y, z), b.me.x(), b.me.eyeY(), b.me.z());
@@ -2671,6 +2672,10 @@ public final class Tasks {
             int x = P.x(box), y = P.y(box), z = P.z(box);
             MenuView m = b.me.menu();
             // something else is open: the key works only without it
+            if (b.keptOpen != Long.MIN_VALUE && m != null) {
+                if (b.keptOpen != box) { b.shutKept(); wait = b.tick + 6; return false; }
+                b.keptOpen = Long.MIN_VALUE; opened = true; fresh.clear(); wait = b.tick + 3 + b.rnd.nextInt(3); slowly = 0; return false;
+            }
             if (m != null && box == Chests.PACK && !m.pack) { if (b.tick >= wait) { b.me.closeMenu(); wait = b.tick + 6; } return false; }
             if (m != null) {
                 if (!opened) { opened = true; fresh.clear(); wait = b.tick + (swift() ? 4 : 7) + b.rnd.nextInt(swift() ? 3 : 8); return false; }
@@ -2683,6 +2688,8 @@ public final class Tasks {
                 // what it lists now is from before my last click: another look before I write it down
                 if (m.terminal && !calm) { calm = true; slowly = b.tick + 12; return false; }
                 calm = false; loads = 0;
+                // one thing after the other at the same terminal: nobody closes and opens it each time
+                if (m.terminal && !m.pack && box != Chests.PACK && !swift() && (b.hasTask("get") || b.hasTask("cannon"))) { b.keptOpen = box; b.keptAt = b.tick; opened = false; return true; }
                 b.me.closeMenu();
                 wait = b.tick + 5;
                 return true;
@@ -3458,7 +3465,7 @@ public final class Tasks {
         void unreachable(String why) { if (grid != null) { byHand(why); return; } b.avoid.put(box, b.tick + 1200); err = "table: " + why; }
         public void pause() { if (grid != null) { grid.leave(b.me.menu()); grid = null; box = Long.MIN_VALUE; } super.pause(); phase = 0; looked = ending = false; }
         public R tick(Out out) {
-            if (made() >= want && b.me.menu() == null) {
+            if (made() >= want && b.clearView()) {
                 if (placed != Long.MIN_VALUE && b.home != null && b.nearHome(P.x(placed), P.z(placed))) placed = Long.MIN_VALUE; // at home it stays where it is
                 // it stays where it is as long as there is more to make; taken along once I go on (Survival)
                 if (placed != Long.MIN_VALUE) { b.leftTable = placed; b.leftTableAt = b.tick; placed = Long.MIN_VALUE; }
@@ -3472,17 +3479,18 @@ public final class Tasks {
                 box = Long.MIN_VALUE; grid = null; ending = looked = false;
                 return R.RUN;
             }
-            if (!looked && !noTerminal && placed == Long.MIN_VALUE && box == Long.MIN_VALUE && b.me.menu() == null) {
+            if (!looked && !noTerminal && placed == Long.MIN_VALUE && box == Long.MIN_VALUE && b.clearView()) {
                 looked = true;
                 long t = Terminal.pick(b, needs(), m.grid.small());
                 if (t != Long.MIN_VALUE) { b.log("crafting " + m.item + (t == Chests.PACK ? " in my backpack" : " in the terminal at " + P.str(t))); begin(t); grid = new Terminal.Grid(b, this); return R.RUN; }
             }
             // it was left in the terminal to be laid out there, and that came to nothing: into the bag with it after all
-            if (!fetched && box == Long.MIN_VALUE && b.me.menu() == null && Terminal.known(b)) {
+            if (!fetched && box == Long.MIN_VALUE && b.clearView() && Terminal.known(b)) {
                 fetched = true;
                 Map<String, Integer> l = Terminal.lack(b, needs()); l.replaceAll((k, v) -> Math.min(v, b.chests.total(k, b.me.dimension()))); l.values().removeIf(v -> v <= 0);
                 if (!l.isEmpty()) { b.push(new Fetch(b, l).keep(needs().keySet()), "for crafting " + m.item); return R.RUN; }
             }
+            if (b.keptOpen != Long.MIN_VALUE && box == Long.MIN_VALUE) { b.shutKept(); return R.RUN; }
             if (m.grid.small()) {
                 MenuView v = b.me.menu();
                 if (v == null) {

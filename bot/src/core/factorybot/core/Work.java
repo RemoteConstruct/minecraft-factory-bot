@@ -1627,7 +1627,7 @@ public final class Work {
         private final String in, result;
         private final int n, had;
         private int tries;
-        private long wait, since, rubbing = -99;
+        private long wait, since, rubbing = -99; private int turned;
         public Sand(Brain b, String in, String result, int n) { super(b, "polish"); this.in = in; this.result = result; this.n = n; had = b.bag.count(result); note = result; since = b.tick; }
         public void pause() { if (b.me.menu() != null) b.me.closeMenu(); }
         public R tick(Out out) {
@@ -1651,7 +1651,10 @@ public final class Work {
             }
             if (b.me.menu() != null) { if (b.tick >= wait) b.me.closeMenu(); return R.RUN; }
             if (!b.bag.hold(i -> i.id.endsWith("sand_paper"), i -> 0)) return R.RUN;
-            out.look = true; out.yaw = b.me.yaw(); out.pitch = -20;
+            // with a chest, a door or a machine before me the click would go to that: turn until nothing of the kind is there
+            Avatar.Cross c = b.me.cross();
+            if (c != null && c.block() && turned < 40 && b.mem.info(c.x(), c.y(), c.z()).is(Cells.INTERACT | Cells.CONTAINER | Cells.WORKBENCH)) { turned++; out.look = true; out.yaw = b.me.yaw() + 35; out.pitch = -35; return R.RUN; }
+            out.look = true; out.yaw = b.me.yaw(); out.pitch = turned > 0 ? -35 : -20;
             out.useHold = true;
             return R.RUN;
         }
