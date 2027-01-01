@@ -54,6 +54,11 @@ public final class BenchCannon implements Cannon {
         catch (IOException | RuntimeException e) { Bench.LOG.warn("spots.txt: {}", e.toString()); }
         return sites;
     }
+    @Override public String mode(String file) {
+        try { Path f = extra().resolve("spots.txt"); if (Files.isRegularFile(f)) for (String l : Files.readAllLines(f)) { String[] q = l.trim().split("\\s+"); if (q.length == 2 && (q[1].equalsIgnoreCase(file) || (q[1] + ".nbt").equalsIgnoreCase(file))) { if (q[0].equals("clear")) return "REPLACE_EMPTY"; if (q[0].equals("fill")) return "DONT_REPLACE"; } } }
+        catch (IOException | RuntimeException e) { Bench.LOG.warn("spots.txt: {}", e.toString()); }
+        return "REPLACE_SOLID";
+    }
     /** Lines of "name x y z" in spots.txt beside the schematics. */
     @Override public int[] spot(String name) {
         try { Path f = extra().resolve("spots.txt"); if (Files.isRegularFile(f)) for (String l : Files.readAllLines(f)) { String[] q = l.trim().split("\\s+"); if (q.length == 4 && q[0].equalsIgnoreCase(name)) return new int[] {Integer.parseInt(q[1]), Integer.parseInt(q[2]), Integer.parseInt(q[3])}; } }
