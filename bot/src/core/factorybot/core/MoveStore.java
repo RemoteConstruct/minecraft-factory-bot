@@ -35,7 +35,10 @@ public final class MoveStore extends Task {
                 // room in the bag makes every round bigger: my odds and ends wait in the backpack
                 if (b.me.hasPack() && b.bag.free() < 24) b.push(new Tasks.Deposit(b, "junk", 0, Chests.PACK).within(60), "room in my bag");
             }
-            case 1 -> { if (rec(to) == null) return ++stale > 2 ? fail("I cannot open the new store at " + P.str(to)) : retry(to); own = b.me.hasPack() && b.chests.pack() != null ? new HashMap<>(b.chests.pack().items) : new HashMap<>(); if (Chests.terminal(rec(to)) && rec(to).items.keySet().containsAll(rec(from).items.keySet()) && sum(to) >= sum(from)) return fail("that is the same store: both list the same things"); mine.clear(); mine.putAll(bag()); phase = 2; loads = 0; stale = 0; look(from, "looking into the old store"); }
+            case 1 -> { if (rec(to) == null) return ++stale > 2 ? fail("I cannot open the new store at " + P.str(to)) : retry(to); own = b.me.hasPack() && b.chests.pack() != null ? new HashMap<>(b.chests.pack().items) : new HashMap<>();
+                // a load from a move that was broken off: a stack or more of what the old store or the new one holds belongs to them, not to me
+                for (var e : own.entrySet()) if (e.getValue() >= 64 && (rec(from) != null && rec(from).items.containsKey(e.getKey()) || rec(to).items.containsKey(e.getKey()))) { kinds.add(e.getKey()); e.setValue(0); }
+                if (Chests.terminal(rec(to)) && rec(to).items.keySet().containsAll(rec(from).items.keySet()) && sum(to) >= sum(from)) return fail("that is the same store: both list the same things"); mine.clear(); mine.putAll(bag()); phase = 2; loads = 0; stale = 0; look(from, "looking into the old store"); }
             // one bagful, most of a kind first and all of it in a row: the backpack lays eight stacks of a kind into one place. Rubble comes last
             case 2 -> {
                 load.clear(); int room = b.bag.free() - 2;

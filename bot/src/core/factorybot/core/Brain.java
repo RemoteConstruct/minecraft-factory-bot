@@ -1163,7 +1163,7 @@ public final class Brain {
     /** Places of the building that a look all over it did not show: something stands in front. */ Set<Long> hidden = Set.of();
     private boolean forTheBuilding() { for (Task t : stack) if (t instanceof Work.Get g && !plan.on && g.all().stream().allMatch(gunMiss::containsKey)) return true; return false; }
     boolean asked() { return !plan.on && (hasTask("get") || hasTask("cannon") || hasTask("build")); }
-    boolean errand() { return stocking && hasTask("plan") || hasTask("scan_chests") || hasTask("cannon") || !plan.on && hasTask("build"); }
+    boolean errand() { return stocking && hasTask("plan") || hasTask("move_store") || hasTask("scan_chests") || hasTask("cannon") || !plan.on && hasTask("build"); }
     /** The plan has just begun and I still look what is there already. */
     boolean stocking;
     /** No climbing down into caves before this tick. */
