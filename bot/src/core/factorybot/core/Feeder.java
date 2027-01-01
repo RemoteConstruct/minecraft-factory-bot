@@ -360,7 +360,7 @@ public final class Feeder extends Task {
         Schem s = loaded; if (s == null) return false;
         int[] c = print.placed() ? Schem.corner(s.sx, s.sz, print.anchor(), print.turns()) : null;
         need = new TreeMap<>(s.materials(b.cannon::cost, q -> { if (c == null) return true; int[] w = s.world(q, c[0], c[1], c[2], print.turns()); if (b.hidden.contains(P.pack(w[0], w[1], w[2]))) return false; return !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(s.palette.get(q[3]))); }));
-        int shots = s.solid() - (last == null ? 0 : last.shotsLeft()); if (last != null && last.placed() > 0) shots -= last.placed();
+        int shots = s.solid() - (last == null ? 0 : last.shotsLeft()); if (last != null && last.placed() > 0) shots -= last.placed(); if (print.placed() && last != null && last.total() > 0) shots = Math.min(shots, last.total() - last.placed() - last.shotsLeft()); // the cannon has counted what is really missing
         int want = (int) Math.ceil(Math.max(0, shots) / 400.0) + (shots > 0 ? 1 : 0);
         want -= powder; // what lies in the cannon itself
         if (want > 0) need.merge(Build.POWDER, want, Integer::sum);
