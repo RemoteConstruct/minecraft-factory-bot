@@ -378,6 +378,13 @@ public final class Hands {
     private boolean steady(Out out) { return Math.abs(Head.wrap(out.yaw - b.me.yaw())) < 5 && Math.abs(out.pitch - b.me.pitch()) < 5; }
 
     /** Neighbour block and face that something at x y z could be placed against, or null. */
+    /** Something a block can be clicked onto though it does not fill its cell: a cable, a chest, a funnel. */
+    /** Crouching or not while it is laid, whatever it is laid against; and what has to be so before the click. */
+    Boolean crouch; java.util.function.BooleanSupplier gate;
+    static final int LOOSE = -2;
+    boolean grips(Cells.Info n) { return n.height > 0.3f && !n.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER | Cells.LAVA | Cells.DOOR); }
+    /** No whole block beside that spot, only such things. */
+    boolean loose(int x, int y, int z) { boolean any = false; for (int f = 0; f < 6; f++) { int[] d = Avatar.FACE[f]; Cells.Info n = b.mem.info(x - d[0], y - d[1], z - d[2]); if (!b.mem.known(x - d[0], y - d[1], z - d[2])) continue; if (n.is(Cells.FULL) && !n.is(Cells.DOOR) || f == 1 && n.height > 0.8f && n.height < 1.01f && !n.is(Cells.DOOR)) return false; any |= grips(n); } return any; }
     public int[] support(int x, int y, int z, boolean floorOnly) { return support(x, y, z, floorOnly, -1); }
     /** @param only the one side of a neighbour it may be laid against, -1 for any */
     int[] support(int x, int y, int z, boolean floorOnly, int only) {
@@ -389,7 +396,7 @@ public final class Hands {
             int[] d = Avatar.FACE[f];
             int nx = x - d[0], ny = y - d[1], nz = z - d[2];
             Cells.Info n = b.mem.info(nx, ny, nz);
-            if (!(only >= 0 && f != 1 && n.height > 0.5f) && !n.is(Cells.FULL) && !(f == 1 && n.height > 0.8f && n.height < 1.01f) || n.is(Cells.DOOR)) continue;
+            if (!(only >= 0 && f != 1 && n.height > 0.5f) && !(only == LOOSE && grips(n)) && !n.is(Cells.FULL) && !(f == 1 && n.height > 0.8f && n.height < 1.01f) || n.is(Cells.DOOR)) continue;
             double top = f == 1 && n.height > 0 ? n.height - 1 : 0;
             double px = nx + 0.5 + d[0] * 0.5, py = ny + 0.5 + d[1] * 0.5 + top, pz = nz + 0.5 + d[2] * 0.5;
             double ex = a.x() - px, ey = a.eyeY() - py, ez = a.z() - pz;
@@ -427,7 +434,9 @@ public final class Hands {
         out.precise = true;
         b.attend(x + 0.5, y + 0.3, z + 0.5);
         if (!b.bag.hold(what, i -> 0)) return false;
-        if (b.mem.info(s[0], s[1], s[2]).is(Cells.INTERACT)) out.sneak = true;
+        if (b.mem.info(s[0], s[1], s[2]).is(Cells.INTERACT) || only == LOOSE) out.sneak = true;
+        if (crouch != null) out.sneak = crouch;
+        if (gate != null && !gate.getAsBoolean()) return false;
         Avatar.Cross c = a.cross();
         if (b.tick > cool && steady(out) && c != null && c.block() && (c.x() == s[0] && c.y() == s[1] && c.z() == s[2] && c.face() == s[3] || thin && c.x() == x && c.y() == y && c.z() == z)) {
             out.useTap = true;

@@ -74,6 +74,7 @@ final class Body implements Avatar {
     public String effects() { StringJoiner j = new StringJoiner(" "); for (var e : pl().getActiveEffects()) j.add(e.getEffect().unwrapKey().map(k -> k.location().toString()).orElse("?") + ":" + e.getDuration()); return j.toString(); }
     public boolean blinded() { return pl().hasEffect(MobEffects.BLINDNESS) || pl().hasEffect(MobEffects.DARKNESS); }
     public boolean openSky() { return eyes.skyAboveMe(); }
+    @Override public boolean silent() { var c = mc.hasSingleplayerServer() ? null : mc.getConnection(); return c != null && c.getConnection() != null && c.getConnection().getAverageReceivedPackets() < 1.5f; }
     public long dayTime() { return eyes.dayTime(); } public long gameTime() { return eyes.gameTime(); }
     public String dimension() { return eyes.dimension(); } public boolean hasSky() { return eyes.hasSky(); } public boolean raining() { return eyes.raining(); }
     public int attacker() {
@@ -181,7 +182,7 @@ final class Body implements Avatar {
         }
         v.own = own;
         v.carried = view(m.getCarried(), -1);
-        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); if (v.pack) { Packs.cutter(m, v, Body::view); Packs.grid(m, v, Body::view); } for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
+        if (m.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")) { v.kind = "chest"; v.pack = Packs.mine(m); if (v.pack) { Packs.cutter(m, v, Body::view); Packs.grid(m, v, Body::view); Packs.tanks(m, v); } for (int i = 0; i < own; i++) { ItemStack t = m.slots.get(i).getItem(); if (t.getMaxStackSize() > 1 && !t.isEmpty()) v.deep = Math.max(v.deep, m.slots.get(i).getMaxStackSize(t) / t.getMaxStackSize()); } }
         toms = Toms.of(m, toms);
         if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
@@ -199,6 +200,7 @@ final class Body implements Avatar {
         }
         return box && button;
     }
+    @Override public void tank(int index) { if (containerOpen() && mc.getConnection() != null) { Packs.tank(pl().containerMenu, index, mc.getConnection()); newTick(); } }
     private Toms toms;
     /** The terminal that is open now, or null. */
     private Toms shop() { return toms = containerOpen() ? Toms.of(pl().containerMenu, toms) : null; }

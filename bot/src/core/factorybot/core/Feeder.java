@@ -87,6 +87,9 @@ public final class Feeder extends Task {
     private String load; private boolean loadedNew, cleared, right, sentOff; private int stows, tables, writes; private long table = Long.MIN_VALUE;
     /** Load it and go on to print it. */
     private boolean fire; private int firsts;
+    /** Nobody is here and there is more on the list: what waits for parts makes room for the next one, and gets its turn again later. */
+    Feeder relay() { relay = true; return this; }
+    private boolean relay;
     Feeder fire(boolean on) { fire = on; if (on) note = "printing " + load; return this; }
     Feeder load(String file) { if (file != null) { load = file; fix = true; note = "loading " + file; } return this; }
     private R fresh() {
@@ -194,10 +197,11 @@ public final class Feeder extends Task {
     }
     private String finished = "";
     /** What it cannot do comes after it: water, filters, what has to be mine. */
+    private R close(String t) { String n = b.prints.after(); if (!n.isEmpty()) { b.event("print_next", n); b.say.accept(n); } return done(t); }
     private R byHand(String t) {
         String f = plan != null ? plan.file() : print != null ? print.file() : load;
-        if (f != null && !f.isEmpty()) b.printed = f;
-        if (!b.cfg.finishPrints || !Finish.has(b, f)) return done(t);
+        if (f != null && !f.isEmpty()) { b.printed = f; b.prints.finish(f); }
+        if (!b.cfg.finishPrints || !Finish.has(b, f)) return close(t);
         finished = t; b.say.accept(t + ". Now what is left to do by hand");
         b.push(new Finish(b, f), "the cannon is done with it");
         return R.RUN;
@@ -418,16 +422,18 @@ public final class Feeder extends Task {
     }
 
     public R tick(Out out) {
-        if (!finished.isEmpty()) return done(finished);
+        if (!finished.isEmpty()) return close(finished);
         if (b.cannon == null) return fail("Create is not installed");
-        if (cannon != Long.MIN_VALUE && b.mem.known(P.x(cannon), P.y(cannon), P.z(cannon)) && !cell(cannon).id.equals(Build.CANNON) && (phase < 17 || phase > 19)) return fail("the cannon is gone");
+        if (cannon != Long.MIN_VALUE && b.mem.known(P.x(cannon), P.y(cannon), P.z(cannon)) && !cell(cannon).id.equals(Build.CANNON) && (phase < 17 || phase > 19)) { if (b.cannonAt != cannon || backs >= 3) return fail("the cannon is gone"); replace(); return R.RUN; }
         switch (phase) {
             case 0 -> {
                 // his errand, not the big plan: that does not go on by itself afterwards
                 if (b.plan.on) { b.plan.on = false; b.save(); b.say.accept("The big plan is stopped. /bot plan start goes on with it"); }
                 cannon = find();
+                if (cannon == Long.MIN_VALUE && b.cannonAt != Long.MIN_VALUE && b.me.dimension().equals("minecraft:overworld") && backs < 3) { phase = 60; back = 0; return R.RUN; }
                 if (cannon == Long.MIN_VALUE) { if (looks++ < 90) { b.sweep(out, 270, 72, 12); return R.RUN; } return fail("I see no schematicannon within " + NEAR + " blocks. Stand beside it and try again"); }
                 if (b.foreign(P.x(cannon), P.z(cannon))) return fail("that cannon is on land of " + b.whose(P.x(cannon), P.z(cannon)));
+                if (b.cannonAt != cannon && b.me.dimension().equals("minecraft:overworld")) { b.cannonAt = cannon; b.save(); }
                 // from far off I see neither its store nor its chests, and what I do not see I would call missing: first there, then the sums
                 if (!fix && P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) > 16 && walks++ < 2) { b.push(new Tasks.Goto(b, P.x(cannon), P.y(cannon), P.z(cannon), 4).within(240), "over to the cannon"); return R.RUN; }
                 // moving the schematic takes nothing out of a chest, and what I have read once I remember: only new ones are opened
@@ -489,10 +495,10 @@ public final class Feeder extends Task {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (load != null) {
                     // what is being printed comes to its end first, it is never thrown out half done without a word
-                    if (fire && print != null && !print.file().equalsIgnoreCase(load) && (last.state().equals("RUNNING") || last.state().equals("PAUSED") && last.placed() > 0 && last.placed() < last.total())) {
+                    if (fire && !(relay && !last.state().equals("RUNNING")) && print != null && !print.file().equalsIgnoreCase(load) && (last.state().equals("RUNNING") || last.state().equals("PAUSED") && last.placed() > 0 && last.placed() < last.total())) {
                         if (firsts++ > 0) return fail("the cannon is still on " + print.file() + ", " + last.placed() + " of " + last.total() + " blocks, and I cannot get it finished" + (err.isEmpty() ? "" : ": " + err) + ". " + load + " waits. To throw the rest of the old one away: /bot cannon load " + load);
                         b.say.accept("The cannon is still on " + print.file() + ", " + last.percent() + "%. I finish that one first, then " + load); b.event("cannon_first", print.file() + " before " + load);
-                        phase = 1; looks = 0; b.push(new Feeder(b, false), "the old one first"); return R.RUN;
+                        phase = 1; looks = 0; b.push(relay ? new Feeder(b, false).relay() : new Feeder(b, false), "the old one first"); return R.RUN;
                     }
                     if (last.state().equals("RUNNING") && !(print != null && print.file().equalsIgnoreCase(load) && b.cannon.renewed(load))) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
                     if (print == null || !print.file().equalsIgnoreCase(load) || b.cannon.renewed(load)) { if (print != null && print.file().equalsIgnoreCase(load)) b.say.accept("There is a newer " + load + " than the one in the cannon. I put that in, what stands already stays"); phase = 20; return R.RUN; }
@@ -572,6 +578,7 @@ public final class Feeder extends Task {
                             miss.entrySet().stream().sorted((a, c) -> c.getValue() - a.getValue()).limit(12).forEach(e -> b.say.accept("  " + Names.path(e.getKey()).replace('_', ' ') + ": " + Menu.stacks(e.getValue())));
                             if (miss.size() > 12) b.say.accept("  and " + (miss.size() - 12) + " more kinds. The whole list: menu, Build, What it needs");
                         }
+                        if (b.me.hasPack() && !b.chests.tanks().isEmpty()) b.say.accept("  " + b.chests.tanks());
                         if (check) return done(miss.isEmpty() ? t : print.file() + " lies right, " + miss.size() + " things are short");
                         // what can be made of the stores I make, he need not order it piece by piece
                         if (b.recipes != null) miss.forEach((k, v) -> { if (!k.equals(Build.POWDER)) make.add(Map.entry(k, Math.min(v, 512))); }); // a start of each: the cannon begins, and the rest is made while it asks for it
@@ -626,6 +633,9 @@ public final class Feeder extends Task {
                     }), "for the cannon");
                     return R.RUN;
                 }
+                // one or two more of each than it takes: for want of a single slab the whole print stood still
+                Map<String, Integer> over = new HashMap<>(); { Map<String, Integer> have = stock(); for (var e : l.entrySet()) if (!e.getKey().equals(Build.POWDER) && !e.getKey().equals(urgent) && !Work.Get.dear(e.getKey())) { int n = e.getValue() >= 32 ? 2 : 1; if (have.getOrDefault(e.getKey(), 0) >= e.getValue() + 64) over.put(e.getKey(), n); } }
+                over.forEach((k, v) -> l.merge(k, v, Integer::sum));
                 int spare = all >= 10 || b.bag.free() < 8 ? 0 : Math.min(10, stacks(extra())), with = 0; for (int s = 0; s < 36; s++) if (l.containsKey(b.me.bag().get(s).id)) with++;
                 // what I brought along in the backpack goes in first, before I walk again
                 Map<String, Integer> st = stock(), in = packed(l); boolean near = !in.isEmpty() && (urgent.isEmpty() || in.containsKey(urgent)); stow = !near; loads = 0;
@@ -701,14 +711,28 @@ public final class Feeder extends Task {
                 // the stonecutter in the backpack does the lot in one go, and right here
                 Map<String, Integer> lack = Site.minus(left(), stock()); Object[] src = noCut.contains(e.getKey()) || !lack.containsKey(e.getKey()) ? null : PackCut.source(b, e.getKey(), left());
                 if (src != null && (Integer) src[1] >= 8) { noCut.add(e.getKey()); int all = Math.min(lack.get(e.getKey()), (Integer) src[1]); b.push(new PackCut(b, (String) src[0], e.getKey(), all).within(60 + all / 40), "the building lacks it"); if (all < lack.get(e.getKey())) make.addLast(Map.entry(e.getKey(), Math.min(512, lack.get(e.getKey()) - all))); return R.RUN; }
-                makeN = e.getValue(); maker = new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().leave(left()).just(e.getKey(), e.getValue()).least(e.getValue()); b.push(maker.within(600), "the building lacks it");
+                makeN = e.getValue(); maker = new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().leave(left()).just(e.getKey(), e.getValue()).least(e.getValue()).really(guess.getOrDefault(e.getKey(), 0)); guess.remove(e.getKey()); b.push(maker.within(600), "the building lacks it");
             }
             case 11 -> { if (reread.isEmpty()) { phase = 7; next = waited ? b.tick + 1200 : 0; waited = false; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
+            // it stood there and is gone, mostly by my own hand: one out of my bag or the store, or a new one, on the same spot
+            case 60 -> {
+                int x = P.x(b.cannonAt), y = P.y(b.cannonAt), z = P.z(b.cannonAt); backs++; phase = 61;
+                if (!b.mem.known(x, y, z) || P.dist(b.cannonAt, b.me.x(), b.me.y(), b.me.z()) > 40) b.push(new Tasks.Goto(b, x, y, z, 4).within(400), "where the cannon stands");
+            }
+            case 61 -> {
+                int x = P.x(b.cannonAt), y = P.y(b.cannonAt), z = P.z(b.cannonAt); Cells.Info i = b.mem.info(x, y, z);
+                if (i.id.equals(Build.CANNON)) { cannon = b.cannonAt; backs = 0; phase = 0; return R.RUN; }
+                if (!b.mem.known(x, y, z) || i.height > 0 || ++back > 5) { long was = b.cannonAt; b.cannonAt = Long.MIN_VALUE; if (i.height <= 0) b.cannonAt = was; backs = 3; phase = 0; return R.RUN; }
+                if (b.bag.count(Build.CANNON) > 0) { b.push(new Tasks.Place(b, Build.CANNON, x, y, z, true).within(60), "the cannon back on its spot"); return R.RUN; }
+                if (back > 2) return fail("the cannon at " + P.str(b.cannonAt) + " is gone and I get no other: " + err);
+                b.say.accept("The cannon at " + P.str(b.cannonAt) + " is gone. I set another one there");
+                b.push(new Work.Get(b, Map.of(Build.CANNON, 1), true).indoors().within(900), "another cannon");
+            }
             // taken down and set up again: first what is in it, then the block, then all back in
             case 16 -> {
                 if (outs++ > 3) return fail("I do not get the things out of the cannon. Break it and put it back yourself, then /bot cannon");
-                if (b.bag.free() < 5) { b.push(new Tasks.Deposit(b, "junk", 0, null).within(120), "room in the bag"); return R.RUN; }
+                if (b.bag.free() < 7) { b.push(outs < 2 ? new Tasks.Deposit(b, "junk", 0, null).within(120) : new Work.Stow(b).within(240), "room in the bag"); return R.RUN; }
                 boolean[] all = {false};
                 b.push(new Work.Visit(b, "emptying the cannon", cannon, 300, (m, o) -> {
                     if (b.tick < next) return R.RUN;
@@ -728,6 +752,7 @@ public final class Feeder extends Task {
             }
             case 18 -> {
                 if (cell(cannon).id.equals(Build.CANNON)) { phase = 19; back = 0; next = b.tick + 20; return R.RUN; }
+                if (b.bag.count(Build.CANNON) == 0 && b.cannonAt == cannon) { replace(); return R.RUN; } // it is not in my bag: lost
                 if (++back > 5) return fail("I cannot put the cannon back: " + err + ". It and the schematic are in my bag");
                 b.push(new Tasks.Place(b, Build.CANNON, P.x(cannon), P.y(cannon), P.z(cannon), true).within(60), "on the same spot");
             }
@@ -791,12 +816,18 @@ public final class Feeder extends Task {
     private boolean running; private final Map<String, Long> madeAt = new HashMap<>();
     private int outs, back, broke, stuckAt = -1; private boolean cured;
     /** It begins from the start: nothing shot yet, and somebody has to press play. */
+    /** What the cannon lacked when I left it, or ""; and whether I came to an end at all or was only called away. */
+    String waits = ""; boolean over;
+    private int backs;
+    /** Another one on the same spot, and then all from the beginning: a new one holds no schematic. */
+    private void replace() { if (load == null && print != null) load = print.file(); cannon = Long.MIN_VALUE; print = null; last = null; renew = false; afresh(); b.nav.stop(); phase = 60; back = outs = 0; }
     private void afresh() { phase = 7; next = b.tick + 24; started = false; buttons = 3; wasPlaced = -1; again = 2; cured = true; }
     private boolean unread() {
         for (var e : b.mem.notable.long2IntEntrySet()) if (b.mem.cells.info(e.getIntValue()).is(Cells.CONTAINER)) { long p = Chests.canonical(b.mem, e.getLongKey()); if (P.dist(p, b.me.x(), b.me.y(), b.me.z()) <= 48 && !b.foreign(p) && b.chests.get(b.me.dimension(), p) == null) return true; }
         return false;
     }
     private final Map<String, Integer> madeFor = new HashMap<>();
+    /** The cannon asks for it and my own count says it needs none more: so many are really wanted. */ private final Map<String, Integer> guess = new HashMap<>();
     private final Set<Long> seen = new HashSet<>(); private final Deque<Map.Entry<String, Integer>> make = new ArrayDeque<>(); private final List<String> cant = new ArrayList<>(); private String making = ""; private boolean counted, emptied; private int restarts; private int empty, jams, buttons, powder;
     private boolean other(int off) { return off > Math.max(8, loaded == null ? 8 : loaded.solid() / 20) && (total * 2 < off || off * 2 > loaded.solid()); }
     private R oldPlan(int off) {
@@ -847,12 +878,14 @@ public final class Feeder extends Task {
                     Map<String, Integer> l = new HashMap<>(left()), st = stock(); make.clear(); cant.clear(); madeFor.put(id, s.placed());
                     // one kind of block and no other: the cannon itself says how many are to come
                     if (loaded != null && loaded.blocks.stream().map(q -> loaded.palette.get(q[3])).filter(q -> !Schem.air(q)).map(Schem::id).distinct().count() == 1 || l.size() == 1 && l.containsKey(id)) l.merge(id, s.total() - s.placed(), Math::max);
+                    if (!l.containsKey(id)) guess.put(id, Math.max(1, s.missingCount())); else guess.remove(id);
                     make.add(Map.entry(id, Math.max(1, Math.min(l.getOrDefault(id, Math.max(16, s.missingCount())), 64 * Math.max(1, Math.min(27, b.bag.free() - 5))))));
                     l.entrySet().stream().filter(e -> !e.getKey().equals(id) && !e.getKey().equals(Build.POWDER) && st.getOrDefault(e.getKey(), 0) <= 0 && b.tick >= madeAt.getOrDefault(e.getKey(), 0L)).sorted((x, y) -> y.getValue() - x.getValue()).limit(3).forEach(e -> make.add(Map.entry(e.getKey(), Math.min(e.getValue(), 256))));
                     for (var e : make) madeAt.put(e.getKey(), b.tick + 6000);
                     urgent = id; phase = 13; return R.RUN;
                 }
                 if (told.add(id)) { String t = "the cannon needs " + Math.max(1, s.missingCount()) + " " + Names.path(id).replace('_', ' ') + " and there is none in your stores. Put some in, I look again every minute"; b.event("cannon_waiting", t); b.say.accept(t); }
+                if (relay) waits = id; if (relay) return fail("it waits for " + Names.path(id).replace('_', ' '));
                 // somebody may have put some there in the meantime
                 next = b.tick + 1200; phase = 11; waited = true; reread.clear(); reread.addAll(touching());
                 // and into the others I know near by. No search all round for new ones: that made me build a bridge and take his table down

@@ -1,6 +1,6 @@
 package factorybot.core;
 
-import java.util.List;
+import java.util.*;
 
 /** Where a path should end. h must never be larger than the real cost in ticks. */
 public interface Goal {
@@ -17,6 +17,8 @@ public interface Goal {
         if (this instanceof Reach a) return new double[] {a.bx, a.by, a.bz};
         if (this instanceof Face a) return new double[] {a.bx, a.by, a.bz};
         if (this instanceof Under a) return a.g.mid();
+        if (this instanceof Except a) return a.g.mid();
+        if (this instanceof Open a) return a.g.mid();
         if (this instanceof Any a) { double[] low = null; for (Goal g : a.gs) { double[] c = g.mid(); if (c == null) return null; if (low == null || c[1] < low[1]) low = c; } return low; }
         return null;
     }
@@ -52,7 +54,7 @@ public interface Goal {
     record Reach(int bx, int by, int bz, double reach, Remembered w, boolean leafy) implements Goal {
         public Reach(int bx, int by, int bz, double reach, Remembered w) { this(bx, by, bz, reach, w, false); }
         public boolean done(int x, int y, int z) {
-            if (x == bx && z == bz && (y == by || y == by - 1 || y == by + 1)) return false;
+            if (x == bx && z == bz && (y == by || y == by - 1 || y == by + 1) || carries(w, x, y, z)) return false;
             return aim(w, x + 0.5, y + 1.62, z + 0.5, bx, by, bz, reach, leafy, Long.MIN_VALUE) != null;
         }
         public boolean soft() { return true; }
@@ -76,7 +78,7 @@ public interface Goal {
         public boolean done(int x, int y, int z) {
             int[] d = Avatar.FACE[face];
             // never from inside the very cell that is to be filled
-            if (x == bx + d[0] && z == bz + d[2] && (y == by + d[1] || y + 1 == by + d[1])) return false;
+            if (x == bx + d[0] && z == bz + d[2] && (y == by + d[1] || y + 1 == by + d[1]) || carries(w, x, y, z)) return false;
             float g = w.info(x, y - 1, z).height; double eye = y + 1.62 - (g > 0.8f && g < 1 ? 1 - g : 0); // on a field I stand a little lower, and that is just what hides the ground
             return y + 1.62 > over && !not.contains(P.pack(x, y, z)) && spot(x + 0.5, eye, z + 0.5) != null; }
         public boolean soft() { return true; }
@@ -189,5 +191,55 @@ public interface Goal {
             a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
         }
         return a <= b;
+    }
+    /** The same, but not from these cells again. */
+    record But(Goal g, Set<Long> not) implements Goal {
+        public boolean done(int x, int y, int z) { return !not.contains(P.pack(x, y, z)) && g.done(x, y, z); }
+        public double h(int x, int y, int z) { return g.h(x, y, z); }
+        public double extra(int x, int y, int z) { return g.extra(x, y, z); }
+        public boolean soft() { return g.soft(); }
+    }
+    /** A belt carries off whoever stands on it. */
+    static boolean carries(Remembered w, int x, int y, int z) { return w.info(x, y, z).id.equals("create:belt") || w.info(x, y - 1, z).id.equals("create:belt"); }
+    /** The same, but not from the sides where something hid it. */
+    record Except(Goal g, double cx, double cz, List<double[]> shy) implements Goal {
+        private boolean other(int x, int y, int z) {
+            double ax = x + 0.5 - cx, az = z + 0.5 - cz, l = Math.hypot(ax, az);
+            for (double[] q : shy) { double bx = q[0] - cx, bz = q[2] - cz, k = Math.hypot(bx, bz); if (Math.abs(y - q[1]) < 0.9 && (l < 0.3 || k < 0.3 || (ax * bx + az * bz) / (l * k) > 0.75)) return false; }
+            return true;
+        }
+        public boolean done(int x, int y, int z) { return other(x, y, z) && g.done(x, y, z); }
+        public double h(int x, int y, int z) { return g.h(x, y, z); }
+        public double extra(int x, int y, int z) { return g.extra(x, y, z); }
+        public boolean soft() { return g.soft(); }
+    }
+    /** The same, but nowhere that is walled in: between the parts of a machine one drops in and does not get out. */
+    record Open(Goal g, Remembered mem) implements Goal {
+        static final int ROOM = 40;
+        private static boolean free(Remembered m, int x, int y, int z) { Cells.Info i = m.info(x, y, z); return !m.known(x, y, z) || i.height <= 0 && !i.is(Cells.LAVA) || i.is(Cells.DOOR) || i.height <= 0.2f; }
+        private static boolean stand(Remembered m, int x, int y, int z) { Cells.Info f = m.info(x, y - 1, z); return free(m, x, y, z) && free(m, x, y + 1, z) && (!m.known(x, y - 1, z) || f.height > 0 && !f.is(Cells.LAVA) || f.is(Cells.CLIMB) || m.info(x, y, z).is(Cells.CLIMB | Cells.WATER)); }
+        /** From there one walks on, without digging and without a block to stand on. */
+        static boolean out(Remembered m, int x, int y, int z) {
+            Set<Long> seen = new HashSet<>(); ArrayDeque<long[]> q = new ArrayDeque<>(); q.add(new long[] {x, y, z}); seen.add(P.pack(x, y, z));
+            while (!q.isEmpty()) {
+                if (seen.size() >= ROOM) return true;
+                long[] c = q.poll(); int a = (int) c[0], b = (int) c[1], d = (int) c[2];
+                if (!m.known(a, b, d)) return true;
+                if (m.info(a, b, d).is(Cells.CLIMB) && free(m, a, b + 2, d) && seen.add(P.pack(a, b + 1, d))) q.add(new long[] {a, b + 1, d});
+                for (int k = 2; k < 6; k++) {
+                    int nx = a + Avatar.FACE[k][0], nz = d + Avatar.FACE[k][2];
+                    for (int ny = b + 1; ny >= b - 3; ny--) {
+                        if (ny == b + 1 && !free(m, a, b + 2, d) || ny < b && !free(m, nx, b + 1, nz)) continue;
+                        if (stand(m, nx, ny, nz)) { if (seen.add(P.pack(nx, ny, nz))) q.add(new long[] {nx, ny, nz}); break; }
+                        if (!free(m, nx, ny, nz) && ny <= b) break;
+                    }
+                }
+            }
+            return false;
+        }
+        public boolean done(int x, int y, int z) { return g.done(x, y, z) && out(mem, x, y, z); }
+        public double h(int x, int y, int z) { return g.h(x, y, z); }
+        public double extra(int x, int y, int z) { return g.extra(x, y, z); }
+        public boolean soft() { return g.soft(); }
     }
 }

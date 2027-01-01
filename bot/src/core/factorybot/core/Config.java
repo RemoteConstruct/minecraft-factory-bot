@@ -21,7 +21,7 @@ public final class Config {
     /** Use the animals the minimap shows. */ public boolean mapAnimals = true;
     /** With a bed at home: start afresh when starving with nothing to eat anywhere. */ public boolean deathReset = true;
     /** Places chosen by the player, see {@link Places}. */ public int[] homeSpot, oldBase, mineArea, mineDoor, castleSpot; public List<int[]> keepAway = List.of();
-    public boolean serverSleep;
+    public boolean serverSleep, keepPrinting = true;
     /** Parts of names of things that never leave the bag by themselves. */ public List<String> keepOnMe = List.of("portal_gun");
     boolean stays(ItemView i) { if (!i.empty()) for (String w : keepOnMe) if (i.id.contains(w)) return true; return false; }
     public String night = "work", oreSearch = "ask";
@@ -54,6 +54,7 @@ public final class Config {
         k.add(new Key("keep_on_me", "Things that stay on you: never put into a chest or thrown away unless you name them. Names or parts of names with commas between.", () -> String.join(", ", keepOnMe), v -> { List<String> q = new ArrayList<>(); for (String w : v.toLowerCase(Locale.ROOT).split(",")) if (!w.isBlank()) q.add(w.trim().replace(' ', '_')); keepOnMe = q; }));
         k.add(new Key("only_my_storage", "On your orders, take things only from your storage terminal and the chests within 48 blocks of it (and those beside the cannon). false = from any chest it has ever looked into.", () -> "" + myStore, v -> myStore = bool(v)));
         k.add(new Key("finish_prints", "Finish prints by myself: water, filters and whatever else steps.txt says a cannon cannot do.", () -> "" + finishPrints, v -> finishPrints = bool(v)));
+        k.add(new Key("keep_printing", "While a time to leave is set (/bot leave in 2h): print one thing after the other from the list, whatever there is enough for.", () -> "" + keepPrinting, v -> keepPrinting = bool(v)));
         k.add(new Key("auto_gather_for_builds", "Get missing building materials by itself instead of stopping.", () -> "" + autoGather, v -> autoGather = bool(v)));
         k.add(new Key("barrel_room", "Build a room of barrels at home and keep everything in there.", () -> "" + barrelRoom, v -> barrelRoom = bool(v)));
         k.add(new Key("max_furnaces", "Furnaces used side by side for big batches.", () -> "" + maxFurnaces, v -> maxFurnaces = num(v, 1, 16)));

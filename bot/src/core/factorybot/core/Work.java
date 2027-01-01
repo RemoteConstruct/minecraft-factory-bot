@@ -1,6 +1,7 @@
 package factorybot.core;
 
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.function.*;
 
 /** Getting things: runs the resolver's plans, uses and builds stations, keeps the storage. */
@@ -85,7 +86,8 @@ public final class Work {
         private final Map<String, Integer> want;
         private final boolean deliver;
         private Resolver.Plan plan;
-        private boolean planning;
+        private boolean planning; private long planAt;
+        boolean thinks() { return planning; }
         private volatile Object[] ready;
         private Resolver.Act now;
         private int fails, idle, brought;
@@ -104,6 +106,17 @@ public final class Work {
         public Get indoors() { indoors = true; return this; }
         /** When all of it cannot be had: this many, and if not even those, as many as there is stuff for. The goal is a sum with what I own, and somebody may use that up meanwhile. */
         public Get least(int n) { least = n; return this; }
+        /** So many are really wanted, the rest is a round number for next time: not when that eats what there is little of. */
+        public Get really(int n) { really = n; return this; }
+        private int really;
+        private static final Pattern DEAR = Pattern.compile("ender_(pearl|eye)|diamond|emerald|netherite|nether_star|electron_tube|precision|blaze|shulker|amethyst|quartz");
+        static boolean dear(String id) { return DEAR.matcher(Names.path(id)).find(); }
+        private static boolean eats(Resolver.Plan q, Map<String, Integer> ow, String id) {
+            Map<String, Integer> use = new HashMap<>(); Set<String> made = new HashSet<>();
+            for (Resolver.Act a : q.acts) { a.needs().forEach((k, v) -> use.merge(k, v, Integer::sum)); made.add(a.way.out); }
+            for (var e : use.entrySet()) if (!e.getKey().equals(id) && !made.contains(e.getKey()) && (ow.getOrDefault(e.getKey(), 0) < 64 || DEAR.matcher(Names.path(e.getKey())).find())) return true;
+            return false;
+        }
         private int least;
         /** What was wanting for the rest, in parts. */ String lacks = "";
         private boolean fits(Resolver.Plan q) { return q.ok() && !q.acts.isEmpty() && !(indoors && q.acts.stream().anyMatch(Resolver.Act::raw)); }
@@ -213,7 +226,7 @@ public final class Work {
             if (b.bag.free() < 5 && !b.outdoors() && Tasks.Toss.rubble(b).size() >= 3 && b.tick > noToss) { noToss = b.tick + 1200; b.push(new Tasks.Toss(b), "bag is filling up"); return R.RUN; }
             if (plan == null) {
                 if (!planning) {
-                    planning = true;
+                    planning = true; planAt = b.tick;
                     ready = null;
                     b.badWays.forEach((k, v) -> { if (v > b.tick) banned.add(k); });
                     Resolver.World w = b.world(banned);
@@ -227,17 +240,22 @@ public final class Work {
                             // down in the mine: what can be smelted and made from the bag is made there, whatever lies in the chests at home
                             if (q == null || !q.ok() || q.acts.isEmpty() || q.acts.stream().anyMatch(x -> x.way.kind != Resolver.Kind.CRAFT && x.way.kind != Resolver.Kind.SMELT)) q = new Resolver(r, w, ow).plan(wa, ow);
                             Object[] f = least > 0 && wa.size() == 1 && !fits(q) ? fewer(new Resolver(r, w, ow), r, w, wa.keySet().iterator().next(), ow) : null;
+                            if (f == null && really > 0 && really < least && wa.size() == 1) {
+                                String id = wa.keySet().iterator().next(); int base = ow.getOrDefault(id, 0); if (base + really < wa.get(id) && eats(q, ow, id)) { Resolver.Plan z = new Resolver(r, w, ow).plan(new TreeMap<>(Map.of(id, base + really)), new HashMap<>(ow)); if (fits(z)) f = new Object[] {z, base + really, really, "no more than needed, it takes what there is little of"}; }
+                            } else if (f != null && really > 0 && (Integer) f[2] > really) {
+                                String id = wa.keySet().iterator().next(); int base = ow.getOrDefault(id, 0); Resolver.Plan z = new Resolver(r, w, ow).plan(new TreeMap<>(Map.of(id, base + really)), new HashMap<>(ow)); if (fits(z)) { f = new Object[] {z, base + really, really, "no more than needed, there is not much to make it from"}; lacks = ""; }
+                            }
                             ready = f != null ? f : new Object[] {q};
                         }
                         catch (Throwable t) { b.log("resolver failed: " + t); Resolver.Plan p = new Resolver.Plan(); p.impossible.put("plan", "" + t); ready = new Object[] {p}; }
                     });
                 }
-                if (ready == null) { b.rest(out); return R.RUN; }
+                if (ready == null || b.tick - planAt < b.planDelay) { b.rest(out); return R.RUN; }
                 planning = false;
                 plan = (Resolver.Plan) ready[0];
                 if (ready.length > 1) {
                     String id = want.keySet().iterator().next(); int n = (Integer) ready[1];
-                    if (n < want.get(id)) { b.log("get: " + want.get(id) + " " + id + " is more than there is stuff for" + (lacks.isEmpty() ? "" : " (" + lacks + " short)") + ", so " + ready[2] + " of them"); want.put(id, n); hand = Map.of(id, (Integer) ready[2]); least = (Integer) ready[2]; }
+                    if (n < want.get(id)) { b.log(ready.length > 3 ? "get: " + ready[2] + " " + id + ", " + ready[3] : "get: " + want.get(id) + " " + id + " is more than there is stuff for" + (lacks.isEmpty() ? "" : " (" + lacks + " short)") + ", so " + ready[2] + " of them"); want.put(id, n); hand = Map.of(id, (Integer) ready[2]); least = (Integer) ready[2]; }
                 }
                 using.clear(); using.addAll(want.keySet());
                 for (Resolver.Act q : plan.acts) { using.add(q.way.out); using.addAll(q.pick); }
@@ -1263,6 +1281,9 @@ public final class Work {
         private int more;
         /** So many, as long as there are empty ones: no second way for the next bucket. */
         Fill many(int n) { more = n - 1; return this; }
+        /** Not out of the tank in my backpack: that is where it is meant to go. */
+        Fill outside() { packed = 9; return this; }
+        private int packed; private boolean lookedIn;
         public Fill(Brain b, String what) { super(b, "fill"); this.what = what; full = "minecraft:" + what + "_bucket"; had = b.bag.count(full); note = what; }
         /** Can it be got at? Water from above; a bucket takes lava out of a wall as well. */
         private boolean bare(long p, int flag) {
@@ -1276,10 +1297,16 @@ public final class Work {
         public R tick(Out out) {
             boolean below = b.me.dimension().equals("minecraft:the_nether");
             boolean near = b.hasTask("cannon") || b.hasTask("build");
-            if (b.bag.count(full) > had && more > 0 && b.bag.count("minecraft:bucket") > 0) { more--; had = b.bag.count(full); taps = 0; cool = b.tick + 6; return R.RUN; }
+            if (b.bag.count(full) > had && more - (b.bag.count(full) - had) >= 0 && b.bag.count("minecraft:bucket") > 0) { more -= b.bag.count(full) - had; had = b.bag.count(full); taps = 0; cool = b.tick + 6; return R.RUN; }
             if (b.bag.count(full) > had) {
                 if (abroad > 0 && below && back++ < 2) { b.grant(4000); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "home with the lava"); return R.RUN; }
                 return done("filled a bucket with " + what);
+            }
+            // the tank in my backpack comes before any way to a spring
+            if (packed < 2 && abroad == 0 && b.me.hasPack()) {
+                if (b.chests.pack() == null && !lookedIn) { lookedIn = true; b.push(new Tasks.LookInPack(b), "is there " + what + " in it"); return R.RUN; }
+                int in = b.chests.tank(what);
+                if (in > 0) { packed++; b.nav.stop(); spot = Long.MIN_VALUE; there = false; b.push(new PackTank(b, what, Math.min(in, more + 1), false), what + " out of the backpack"); return R.RUN; }
             }
             if (b.bag.count("minecraft:bucket") == 0) return fail("I have no bucket");
             if (abroad > 0 && below && (abroad > 4 || b.me.health() < 9)) { if (back++ < 2) { b.grant(4000); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "out of here"); return R.RUN; } return fail("no lava I could get at in the Nether"); }
@@ -1800,19 +1827,21 @@ public final class Work {
             if (!there) {
                 work = b.tick;
                 boolean till = item.endsWith("_hoe") && face.equals("up");
-                Nav.State s = Tasks.walk(b, out, till ? new Goal.Any(List.of(new Goal.Face(x, y, z, 1, 3.9, b.mem, -999, Set.copyOf(no)), new Goal.At(x, y + 1, z))) : faceIndex() < 0 || y < b.me.y() - 1 ? new Goal.Any(List.of(new Goal.Reach(x, y, z, 3.8, b.mem), new Goal.Reach(x, y, z, 4.2, b.mem))) : new Goal.Face(x, y, z, faceIndex(), 4.35, b.mem, -999, Set.copyOf(no)), new Nav.Style().place(tries > 0));
+                int front = tries + again < 3 ? front() : -1;
+                Nav.State s = Tasks.walk(b, out, front >= 0 ? new Goal.Face(x, y, z, front, 4.1, b.mem, -999, Set.copyOf(no)) : till ? new Goal.Any(List.of(new Goal.Face(x, y, z, 1, 3.9, b.mem, -999, Set.copyOf(no)), new Goal.At(x, y + 1, z))) : faceIndex() < 0 || y < b.me.y() - 1 ? new Goal.Any(List.of(new Goal.But(new Goal.Reach(x, y, z, 3.8, b.mem), Set.copyOf(no)), new Goal.But(new Goal.Reach(x, y, z, 4.2, b.mem), Set.copyOf(no)))) : new Goal.Face(x, y, z, faceIndex(), 4.35, b.mem, -999, Set.copyOf(no)), new Nav.Style().place(tries > 0));
                 if (s == Nav.State.ARRIVED) { there = true; b.nav.stop(); work = b.tick; }
                 if (s == Nav.State.FAILED) { b.nav.stop(); if (++tries > 3) return fail("cannot get to " + x + " " + y + " " + z + ": " + b.nav.why); }
                 return R.RUN;
             }
             if (b.me.menu() != null) { b.me.closeMenu(); return R.RUN; }
-            boolean picky = item.isEmpty() && (b.mem.info(x, y, z).id.equals("create:basin") || b.mem.info(x, y, z).id.equals("create:mechanical_saw"));
-            if (picky && !b.bag.held().empty()) { // whatever is in the hand would become its filter
+            // a bare hand means an empty one: what I hold would go into the basin, the crafter or the filter. A button does not mind
+            if (item.isEmpty() && !b.bag.held().empty() && !switchy()) {
                 for (int s = 0; s < 9; s++) if (b.me.bag().get(s).empty()) { b.me.select(s); return R.RUN; }
-                if (b.bag.free() > 0 && b.bag.count("minecraft:stick") == 0 && ++full < 3) { b.push(new Stow(b), "a free hand"); return R.RUN; }
+                for (int s = 9; s < 36; s++) if (b.me.bag().get(s).empty() && moved++ < 200) { b.bag.holdSlot(s); work = b.tick; return R.RUN; } // the empty place comes to the hotbar, what was there goes up into the bag
+                if (++full < 3) { b.push(new Stow(b), "a free hand"); return R.RUN; }
                 return fail("no empty hand for " + x + " " + y + " " + z);
             }
-            if (item.isEmpty() ? !b.bag.held().empty() && b.bag.held().isBlock : false) { for (int s = 0; s < 9; s++) if (b.me.bag().get(s).empty() || !b.me.bag().get(s).isBlock) { b.me.select(s); break; } }
+            if (item.isEmpty() && !b.bag.held().empty() && b.bag.held().isBlock) { for (int s = 0; s < 9; s++) if (b.me.bag().get(s).empty() || !b.me.bag().get(s).isBlock) { b.me.select(s); break; } }
             if (!item.isEmpty() && !b.bag.hold(i -> i.id.equals(item), i -> 0)) return R.RUN;
             // a wanted face: aim at its middle, else any face in view
             boolean tapped;
@@ -1834,6 +1863,11 @@ public final class Work {
                 if (tapped) { out.useTap = true; cool = b.tick + 15; }
             }
             if (b.bag.held().building || b.bag.held().isBlock) out.sneak = false;
+            if (bow) {
+                out.sneak = true; Avatar.Cross c = b.me.cross(); double[] v = Vision.dir(b.me.yaw(), b.me.pitch());
+                // the very side, crouching for a moment already, and with my face the way the shaft asks for
+                if (++bowed < 4 || tapped && (c == null || c.face() != f || toward >= 2 && v[0] * Avatar.FACE[toward][0] + v[2] * Avatar.FACE[toward][2] < 0.75 * Math.hypot(v[0], v[2]))) { if (tapped) { cool = 0; if (bowed > 60) { bowed = 0; again++; int[] q = Nav.feet(b.me, b.mem); no.add(P.pack(q[0], q[1], q[2])); there = false; if (again > 5) return fail("I do not get to stand on the right side of it"); } } out.useTap = false; tapped = false; }
+            }
             if (tapped) { done++; work = b.tick + 12; }
             else if ((b.tick - work > 120 || b.hands.hidden > 15) && again < 4) { again++; int[] q = Nav.feet(b.me, b.mem); no.add(P.pack(q[0], q[1], q[2])); there = false; tries = Math.max(tries, again); b.nav.stop(); work = b.tick; }
             else if (b.tick - work > 200) return fail("cannot get the crosshair on " + x + " " + y + " " + z);
@@ -1841,7 +1875,13 @@ public final class Work {
         }
         private long cool;
         private final Set<Long> no = new HashSet<>();
-        private int again, full;
+        private int again, full, moved, bowed, toward = -1;
+        private boolean switchy() { String id = b.mem.info(x, y, z).id; return id.endsWith("_button") || id.endsWith("lever"); }
+        /** A button or a lever on a wall is a thin thing: from the side there is hardly anything to hit, so I stand before it. */
+        private int front() { if (!face.isEmpty() || !switchy()) return -1; Cells.Info i = b.mem.info(x, y, z); return i.prop("face").equals("wall") ? List.of("down", "up", "north", "south", "west", "east").indexOf(i.prop("facing")) : i.prop("face").equals("floor") ? 1 : -1; }
+        private boolean bow;
+        /** With a crouch, so that the block does not take what I hold; looking that way, -1 for any. */
+        UseOn crouching(int way) { bow = true; toward = way; return this; }
         private int faceIndex() { return List.of("down", "up", "north", "south", "west", "east").indexOf(face); }
     }
 
@@ -1868,6 +1908,7 @@ public final class Work {
         private int level() { return Math.abs(b.me.y() - y) < 7 ? P.floor(b.me.y()) : y; }
         private boolean risen;
         public R tick(Out out) {
+            if (!begun) { begun = true; if (b.perch != null) { if (b.me.y() > b.perch[1] + 0.9 && Math.hypot(b.me.x() - x, b.me.z() - z) < 9) { from = b.perch; looked = true; risen = true; if (b.me.onGround()) at = view(b.me.x(), b.me.eyeY(), b.me.z()); } b.perch = null; } }
             if (!risen) { risen = true; if (y - b.me.y() > 8 && Tasks.Surface.deep(b)) { b.push(new Tasks.Surface(b).within(500), "up to the machine first"); return R.RUN; } }
             // the bucket is empty and the crosshair was right: it is in, even if I cannot see it from here
             if (only && b.seenNow(P.pack(x, y, z))) { saw = true; wet = full(); return clear(out); }
@@ -2054,7 +2095,11 @@ public final class Work {
         private int[] from;
         private int nudge, before;
         private boolean cleared;
+        /** More to pour close by: I stay up here for that. */
+        Pour then(List<int[]> l) { then = l; return this; }
+        private List<int[]> then = List.of(); private boolean begun;
         private R clear(Out out) {
+            if (!cleared && from != null && b.me.y() > from[1] + 0.9 && b.bag.count(bucket) > 0) for (int[] q : then) if (Math.hypot(q[0] - x, q[2] - z) < 5 && Math.abs(q[1] - y) <= 2) { b.perch = from; b.nav.stop(); return done(note); }
             if (!cleared) { cleared = true; b.push(new StepsDown(b, x, y, z, from), "taking my steps down"); return R.RUN; }
             return done(note);
         }
@@ -2503,6 +2548,7 @@ public final class Work {
         /** The half made part of a sequence; it goes round until it is something else. */
         String half = "";
         String fluid = "";
+        private long settle;
         double pour;
         /** The item for the filter of a saw, "" to clear it, null to leave it alone. */
         String filter;
@@ -2526,7 +2572,9 @@ public final class Work {
         private int seen;
         private boolean upFirst;
         private int hand;
-        private int base = -1, checks; private boolean asked;
+        private int base = -1, checks, laid = -1, purges; private long fired; private boolean asked;
+        /** How much I hold of all that goes into the grid. */
+        private int held() { int n = 0; for (String k : new HashSet<>(cells)) if (!k.isEmpty()) n += b.bag.count(k); return n; }
         /** A found wall has no chest of its own: its work turns up in the store or in a chest beside it, and there I count it. */
         private R wallOut(Out out) {
             String id = expect.keySet().iterator().next();
@@ -2612,11 +2660,18 @@ public final class Work {
                             return R.RUN;
                         }
                         s.fluid = basin() && Math.abs(want - pour) < 1e-3 ? "" : fluid; // of a basin nothing is left when the numbers fit
+                        if (poured > 0 && !basin()) { if (settle == 0) { settle = b.tick + 200; b.nav.stop(); } if (b.tick < settle) return R.RUN; } // until the pump has lifted it into the spout: an empty one tells CreateLazyTick for good that this thing is never filled
                     }
                     phase = 2;
                 }
                 case 2 -> { // inputs, one container at a time
                     if (!cells.isEmpty()) { // one item into each mechanical crafter, then the button
+                        if (fired > 0) { // fired with the wrong things in it: they lie before the wall or went on into the store
+                            if (b.tick < fired) { watch(b, s, out); return R.RUN; }
+                            fired = 0; cellAt = 0; cellTry = -1; laid = -1; int[] q = b.stations.box(s);
+                            b.push(new Tasks.Collect(b, i -> true, 7, 8).at_(P.pack((q[0] + q[3]) / 2, q[1], (q[2] + q[5]) / 2)).within(20), "what came out of it"); return R.RUN;
+                        }
+                        if (laid < 0) { Map<String, Integer> n = new HashMap<>(); for (String k : cells) if (!k.isEmpty()) n.merge(k, 1, Integer::sum); if (bring(b, n, "for " + s.id)) return R.RUN; laid = held(); }
                         while (cellAt < cells.size() && cells.get(cellAt).isEmpty()) cellAt++;
                         if (cellAt < cells.size()) {
                             Stations.Port q = null;
@@ -2628,6 +2683,10 @@ public final class Work {
                             return R.RUN;
                         }
                         if (!b.scaffold.isEmpty() && !down) { down = true; int[] q = b.stations.box(s); b.push(new StepsDown(b, (q[0] + q[3]) / 2, q[1], (q[2] + q[5]) / 2, null), "taking my steps down"); return R.RUN; }
+                        // a crafter that took nothing had something else in it: out with all of it, and once more
+                        if (!pressed && m.wall && m.start != null && laid - held() < cells.stream().filter(k -> !k.isEmpty()).count() && ++purges < 3) {
+                            b.log(s.id + " still holds other things, " + (laid - held()) + " places took what I had for them: emptying it"); fired = b.tick + (long) (m.seconds * 20) + 200; int[] w = b.stations.at(s, m.start[0], m.start[1], m.start[2]); b.push(new UseOn(b, "", w[0], w[1], w[2], "", 1), "emptying it"); return R.RUN;
+                        }
                         if (!pressed && m.start != null) { pressed = true; int[] w = b.stations.at(s, m.start[0], m.start[1], m.start[2]); b.push(new UseOn(b, "", w[0], w[1], w[2], "", 1), "starting it"); return R.RUN; }
                         in.clear();
                     }
@@ -2713,7 +2772,7 @@ public final class Work {
                         for (int x = q[0]; x <= q[3]; x++) for (int y = q[1]; y <= q[4]; y++) for (int z = q[2]; z <= q[5]; z++) if (b.mem.info(x, y, z).id.equals("create:basin")) { b.push(new UseOn(b, "", x, y, z, "", 1), "emptying the basin"); return R.RUN; }
                     }
                     String why = err + (left.isEmpty() ? ", the input was empty" : ", still in the input: " + text(left));
-                    if (s.tested && ++s.stalls >= 2) { s.trouble = why; b.event("station_trouble", s.id + ": " + why); b.save(); }
+                    if (s.tested && ++s.stalls >= 2) { s.trouble = why; s.since = b.tick; b.event("station_trouble", s.id + ": " + why); b.save(); }
                     return fail(s.id + ": " + why);
                 }
             }
@@ -2893,7 +2952,8 @@ public final class Work {
         private int there; private volatile Schem plan; private volatile boolean noPlan;
         public MakeModule(Brain b, Stations.Module m, Integer x, Integer y, Integer z, int turns) { super(b, "build_module"); this.m = m; fx = x; fy = y; fz = z; this.turns = turns; note = m.id; }
         private int swept; private boolean sweeping;
-        public void childDone(Task c, boolean good) { if (c instanceof Own.Take) return; if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
+        private Pour wetLook;
+        public void childDone(Task c, boolean good) { if (c instanceof Own.Take || c == wetLook) return; if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
         private int dug;
         private int[] made; private boolean flatOk;
         private final Set<Long> notHere = new HashSet<>();
@@ -2931,19 +2991,20 @@ public final class Work {
                     if (plan == null && !noPlan) return R.RUN;
                     Schem.Seen v = noPlan ? null : plan.compare(b.mem, fx, fy, fz, turns, (x, y, z) -> true);
                     int solid = noPlan ? 1 : plan.solid();
-                    if (v != null && v.missing() == 0 && v.wrong() == 0 && v.unseen() * 5 > solid * 2 && there <= 4) {
+                    if (v != null && v.wrong() * 10 <= v.right() && v.unseen() * 5 > solid * 2 && there <= 4) {
                         int k = there++; int[] c = plan.box(fx, fy, fz, turns);
                         b.push(new Tasks.Goto(b, k == 2 || k == 3 ? c[3] + 2 : c[0] - 2, null, k >= 3 ? c[5] + 2 : c[2] - 2, 3), "to see what stands there");
                         return R.RUN;
                     }
                     there = -1;
-                    if (v != null && v.wrong() == 0 && v.unseen() * 5 <= solid * 3 && v.right() > 0) {
+                    if (v != null && v.wrong() * 10 <= v.right() && v.unseen() * 5 <= solid * 3 && v.right() > 0) {
                         s = new Stations.Built(); s.id = m.id; s.dim = b.me.dimension(); s.turns = turns; s.x = fx; s.y = fy; s.z = fz;
                         b.log("module: " + m.id + " stands there already, " + v.text()); ok = true; phase = 1;
                         return R.RUN;
                     }
                 }
-                String like = Own.like(m);
+                // the place is given: that very machine is meant, not whatever else would do
+                String like = fx != null ? null : Own.like(m);
                 if (like != null) {
                     for (Stations.Built q : b.stations.built) if (q.id.equals(like) && q.tested && q.trouble.isEmpty() && q.dim.equals(b.me.dimension())) return done("no need for " + m.id + ", one stands here already");
                     if (!looked && !m.testIn.isEmpty() && !m.testOut.isEmpty()) { looked = true; if (Own.find(b, like, Set.of()) != Long.MIN_VALUE) { b.push(new Own.Take(b, like, m.testIn, m.testOut, testRuns()), "there is one here already"); return R.RUN; } }
@@ -3019,6 +3080,11 @@ public final class Work {
                 if (s.after < m.after.size()) {
                     if (swept < 24) { List<int[]> l = Repair.litter(b, s); if (!l.isEmpty()) { if (swept++ == 0) b.log("clearing " + l.size() + " stones out of " + m.id); int[] c = l.get(0); sweeping = true; b.push(new Tasks.Mine(b, c[0], c[1], c[2]).within(70), "that does not belong in the machine"); return R.RUN; } }
                     Stations.Step t = m.after.get(s.after);
+                    if (t.cell && t.use.equals("minecraft:water_bucket") && b.bag.count(t.use) == 0) {
+                        int[] c = b.stations.at(s, t.x, t.y, t.z); boolean known = b.mem.known(c[0], c[1], c[2]);
+                        if (known && b.mem.info(c[0], c[1], c[2]).is(Cells.WATER)) { b.log("the water is in " + m.id + " already"); s.after++; b.save(); return R.RUN; }
+                        if (!known && wetLook == null) { wetLook = new Pour(b, t.use, c[0], c[1], c[2]).look(); b.push(wetLook.within(60), "whether there is water in " + m.id); return R.RUN; }
+                    }
                     if (!t.use.isEmpty() && b.bag.count(t.use) == 0) { if (++tries > 4) return bad("no " + t.use + ": " + childNote); b.push(new Get(b, Map.of(t.use, 1), true), "to start " + m.id); return R.RUN; }
                     int[] w = b.stations.at(s, t.x, t.y, t.z);
                     if (t.cell && t.use.contains("water") && frosts++ < 4) { Task warm = Frost.care(b, w[0], w[1], w[2]); if (warm != null) { b.push(warm, "against the frost in " + m.id); return R.RUN; } }
@@ -3066,6 +3132,6 @@ public final class Work {
             return done(m.id + " works");
         }
         private int testRuns() { int n = 1; for (int v : m.testIn.values()) n = Math.max(n, v); return n; }
-        private R bad(String why) { s.trouble = why; b.save(); b.event("module_trouble", m.id + ": " + why); return fail(m.id + " stands but does not work yet: " + why); }
+        private R bad(String why) { s.trouble = why; s.since = b.tick; if (phase >= 4 && Stations.mine(why)) s.tested = true; b.save(); b.event("module_trouble", m.id + ": " + why); return fail(m.id + " stands but does not work yet: " + why); }
     }
 }

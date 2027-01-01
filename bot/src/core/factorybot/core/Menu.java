@@ -201,8 +201,15 @@ public final class Menu {
             if (o) tip = "Click to open this building"; zone(x, y, w, 58, () -> { tab(1); chosen = n; scroll[1] = 0; spot(n); }); y += 62;
         } else { int bw = (w - 8) / 3; button("create:schematicannon", "Build", x, y, bw, 22, TEXT, "Pick a building", () -> tab(1)); button("minecraft:chest", "Storage", x + bw + 4, y, bw, 22, TEXT, "Everything the bot knows of", () -> tab(2)); button("minecraft:diamond_pickaxe", "Jobs", x + 2 * bw + 8, y, bw, 22, TEXT, "Give it something to do", () -> tab(3)); y += 27; }
         Chests.Rec pk = b.chests.pack();
+        int lw = w; boolean set = b.leaving.on(); frame(x, y, lw, 38, CARD, set ? GOLD : LINE); p.item("minecraft:clock", x + 4, y + 2, 1);
+        text(set ? (b.leaving.quits() ? "Leaves and closes the game in " : "Leaves in ") + b.leaving.countdown() : "Leave by itself", x + 24, y + 6, lw - 26 - (set ? 84 : 132), set ? GOLD : TEXT);
+        if (set) { button("", "+15 min", x + lw - 82, y + 3, 46, 15, TEXT, "A quarter of an hour longer", () -> host.order("leave more 15")); button("", "Off", x + lw - 33, y + 3, 30, 15, BAD, "It stays", () -> host.order("leave off")); }
+        else { int k = 0; for (String s : List.of("1h", "2h", "4h")) button("", s, x + lw - 130 + 26 * k++, y + 3, 24, 15, TEXT, "Leaves the world or server after that time, the normal way", () -> host.order((closes ? "quit in " : "leave in ") + s)); button("", closes ? "+ close" : "leave", x + lw - 51, y + 3, 48, 15, closes ? WARN : DIM, closes ? "It closes the game as well" : "It leaves, the game stays open", () -> closes = !closes); }
+        text("Keep printing my list until then", x + 24, y + 23, lw - 60, DIM); toggle(x + lw - 32, y + 21, b.cfg.keepPrinting, () -> { b.cfg.keepPrinting = !b.cfg.keepPrinting; host.save(); });
+        y += 42;
         if (b.me.hasPack()) text("Backpack: " + (pk == null ? "not looked into yet" : pk.free + " of " + pk.slots + " slots free"), x + 2, y, w, DIM);
     }
+    private boolean closes;
     private static String icon(String task) {
         return switch (task) {
             case "build", "cannon" -> "create:schematicannon"; case "scan_chests", "deposit", "withdraw", "fetch", "haul", "storage", "stow" -> "minecraft:chest"; case "craft", "get", "craft_step" -> "minecraft:crafting_table";
@@ -243,19 +250,52 @@ public final class Menu {
         double f = Math.min((w - 6.0) / q.w, (h - 6.0) / q.h); int dw = Math.max(1, (int) (q.w * f)), dh = Math.max(1, (int) (q.h * f));
         p.image("schem/" + n, q.px, q.w, q.h, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
     }
+    private void pick(String n) { chosen = n; scroll[1] = 0; spot(n); }
+    private int tiles(List<String> names, int x, int y0, int w, int y, int h, boolean tick) {
+        int cw = (w - 8) / 3, i = 0;
+        for (String n : names) {
+            int a = x + i % 3 * (cw + 4), d = y0 + i / 3 * 72; i++;
+            if (d > y + h || d + 68 < y) continue;
+            boolean o = over(a, d, cw, 68); frame(a, d, cw, 68, o ? HOT : CARD, o ? GOLD : LINE); picture(n, a + 3, d + 3, cw - 6, 48); text(nice(n), a + 4, d + 55, cw - (tick ? 18 : 8), tick ? DIM : TEXT);
+            if (tick) p.text("\u2714", a + cw - 11, d + 55, GOOD);
+            zone(a, d, cw, 68, () -> pick(n));
+        }
+        return y0 + (i + 2) / 3 * 72;
+    }
+    /** A row of what is to be printed: its number, why, what it waits for, and the two arrows. The first one with its button. */
+    private void queued(Prints.Row r, int i, int n, int x, int y, int w) {
+        boolean first = i == 0; int h = first ? 46 : 32; if (y > clipEnd || y + h < clipTop) return;
+        frame(x, y, w, h, over(x, y, w, h) ? HOT : CARD, first ? GOLD : LINE);
+        p.text("" + (i + 1), x + 6, y + 6, first ? GOLD : DIM); picture(r.name(), x + 18, y + 3, h - 2, h - 6);
+        int tx = x + 22 + h, tw = w - h - 42; String lacks = b.prints.lacks(r, own());
+        zone(x, y, w, h, () -> pick(r.name()));
+        if (first) { p.text("NEXT", tx, y + 5, GOLD); text(nice(r.name()), tx + 30, y + 5, tw - 30, TEXT); } else text(nice(r.name()), tx, y + 5, tw, TEXT);
+        text(r.why(), tx, y + (first ? 16 : 18), first || lacks.isEmpty() ? tw : tw / 2 - 4, DIM);
+        if (first) {
+            int bw = Math.min(104, tw / 2); text(lacks.isEmpty() ? "ready to print" : lacks, tx, y + 31, tw - bw - 6, lacks.isEmpty() ? GOOD : WARN);
+            boolean at = b.cannon.spot(r.name()) != null;
+            careful("create:schematicannon", "Load and fire", tx + tw - bw, y + 25, bw, 18, "Puts it into the cannon I placed, makes what is missing, presses play and does the last steps by hand", at ? () -> host.order("cannon print " + r.name()) : () -> { pick(r.name()); say("No spot is written down for it: type the corner first"); });
+        } else if (!lacks.isEmpty()) text(lacks, tx + tw / 2, y + 18, tw / 2, WARN);
+        arrow("\u25B2", x + w - 16, y + 3, i > 0 ? () -> b.prints.move(r.name(), -1) : null); arrow("\u25BC", x + w - 16, y + h - 15, i < n - 1 ? () -> b.prints.move(r.name(), 1) : null);
+    }
+    private void arrow(String s, int x, int y, Runnable r) { boolean o = r != null && over(x, y, 13, 12); p.rect(x, y, 13, 12, o ? HOT : 0xFF0D0914); p.text(s, x + 3, y + 2, r == null ? LINE : o ? GOLD : TEXT); zone(x, y, 13, 12, r == null ? () -> { } : r); }
     private void build(int x, int y, int w, int h) {
         if (b.cannon == null) { para("Create is not installed, so there is nothing to build with.", x, y, w, 3, DIM); return; }
         List<String> names = b.cannon.names().stream().filter(q -> !q.startsWith("mod_")).toList(); // the machine parts are the business of the bot
         if (chosen.isEmpty() || !names.contains(chosen)) {
             p.text("Buildings", x, y, GOLD); text("Pick one to see what it takes", x + 60, y, w - 60, DIM); y += 14; h -= 14;
-            begin(x, y, w, h); int cw = (w - 8) / 3, i = 0, y0 = y - scroll[tab];
-            for (String n : names) {
-                int a = x + i % 3 * (cw + 4), d = y0 + i / 3 * 72; i++;
-                if (d > y + h || d + 68 < y) continue;
-                boolean o = over(a, d, cw, 68); frame(a, d, cw, 68, o ? HOT : CARD, o ? GOLD : LINE); picture(n, a + 3, d + 3, cw - 6, 48); text(nice(n), a + 4, d + 55, cw - 8, TEXT);
-                zone(a, d, cw, 68, () -> { chosen = n; scroll[1] = 0; spot(n); });
+            begin(x, y, w, h); int y0 = y - scroll[tab], d = y0;
+            List<Prints.Row> rows = b.prints.rows(), todo = rows.stream().filter(r -> !b.prints.done(r.name())).toList(); Set<String> listed = new HashSet<>(); for (Prints.Row r : rows) listed.add(r.name());
+            if (!todo.isEmpty()) {
+                p.text("Print next", x, d + 2, GOLD); d += 14;
+                for (int i = 0; i < todo.size(); i++) { queued(todo.get(i), i, todo.size(), x, d, w); d += i == 0 ? 50 : 36; }
             }
-            end(x, y, w, h, (i + 2) / 3 * 72);
+            List<String> ready = new ArrayList<>(), others = new ArrayList<>();
+            for (Prints.Row r : rows) if (!todo.contains(r)) ready.add(r.name());
+            for (String n : names) if (!listed.contains(n)) (b.prints.done(n) ? ready : others).add(n);
+            if (!ready.isEmpty()) { p.text("Printed", x, d + 4, GOOD); d = tiles(ready, x, d + 16, w, y, h, true); }
+            if (!others.isEmpty()) { if (d > y0) { p.text("Others", x, d + 4, DIM); d += 16; } d = tiles(others, x, d, w, y, h, false); }
+            end(x, y, w, h, d - y0);
             if (names.isEmpty()) para("The schematics folder is empty.", x, y, w, 2, DIM);
             return;
         }

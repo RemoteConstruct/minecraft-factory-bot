@@ -57,11 +57,15 @@ public interface Avatar {
     /** The line: -1 when nobody can tell, 0 not out, 1 out but not in the water, 2 in the water, 3 something bites. */
     default int fishing() { return -1; }
     void select(int hotbar);
+    /** Hardly anything comes from the server at the moment. */
+    default boolean silent() { return false; }
     MenuView menu();
     void openInventory();
     void closeMenu();
     /** A backpack on my back or in the bag, that opens with a key wherever I stand. */
     default boolean hasPack() { return false; }
+    /** A click on that tank of the open backpack, with the one bucket on the mouse: an empty one comes back full, a full one empty. */
+    default void tank(int index) { }
     /** Press that key. */
     default void openPack() { }
     void click(int slot, int button, Click type);

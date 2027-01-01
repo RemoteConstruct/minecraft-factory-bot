@@ -73,6 +73,7 @@ public final class Complete {
             case "what" -> what(task, word, s);
             case "file" -> rank(s.schematics(), List.of(), word, CAP);
             case "who" -> rank(s.players(), List.of(), word, CAP);
+            case "time" -> { String k = before[before.length - 1]; yield prefix(k.equals("at") ? List.of("23:00", "01:00", "04:00") : k.equals("more") ? List.of("15", "30", "1h") : List.of("30m", "1h", "2h30m", "4h"), word); }
             case "count" -> prefix(task.equals("deposit") ? List.of("0", "1", "8", "16", "32", "64") : COUNTS, word);
             case "x", "y", "z" -> coords(task, arg, before, word, s);
             case "seconds" -> prefix(List.of("60", "300", "600", "1800"), word);
@@ -87,6 +88,8 @@ public final class Complete {
     private static List<String> what(String task, String w, Source s) {
         switch (task) {
             case "gather" -> { List<String> f = new ArrayList<>(s.seen()); if (w.isEmpty()) f.addAll(0, GROUPS.subList(0, 4)); f.addAll(GROUPS); return rank(f, s.blocks(), w, CAP); }
+            case "leave", "quit" -> { return prefix(List.of("in", "at", "now", "off", "more"), w); }
+            case "tank" -> { return prefix(List.of("lava", "water"), w); }
             case "finish" -> { return rank(new ArrayList<>(s.schematics()), List.of(), w, CAP); }
             case "build" -> { List<String> f = new ArrayList<>(s.schematics()); f.addAll(List.of("status", "resume", "anyway", "stop")); return rank(f, List.of(), w, CAP); }
             case "cannon" -> { return prefix(List.of("check", "fix", "load", "print", "verify"), w); }
@@ -159,7 +162,7 @@ public final class Complete {
     /** Fix up or refuse the name in a typed order. Null when fine, otherwise what to tell the player. */
     public static String check(Orders.Order o, Source s) {
         String w = o.s("what");
-        if (w == null || o.task.equals("cannon") || o.task.equals("claim") || o.task.equals("plan") || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
+        if (w == null || o.task.equals("leave") || o.task.equals("quit") || o.task.equals("cannon") || o.task.equals("claim") || o.task.equals("plan") || o.task.equals("deliver") || o.task.equals("where") || o.task.equals("build") || o.task.equals("module") || o.task.equals("deposit") && (w.equals("all") || w.equals("junk"))) return null;
         if (o.task.equals("gather")) {
             if (GROUPS.contains(w) || Names.isGroup(w)) return null;
             List<String> all = s.blocks();

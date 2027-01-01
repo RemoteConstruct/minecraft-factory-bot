@@ -6,7 +6,7 @@ import java.util.*;
 /** What was in each container the last time the bot opened it. */
 public final class Chests {
     public static final class Rec {
-        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1; /** With a stonecutter in it. */ public boolean cutter; /** With a crafting table in it. */ public boolean crafter;
+        /** Stacks to a slot, 1 for anything ordinary. */ public int deep = 1; /** With a stonecutter in it. */ public boolean cutter; /** With a crafting table in it. */ public boolean crafter; /** Tanks in the backpack: thousandths of a bucket of each fluid, and how much more goes in of it ("" for any). */ public final Map<String, Integer> tank = new TreeMap<>(), room = new TreeMap<>();
         public long pos;
         public String dim = "", block = "", title = "", when = "";
         public int slots, free;
@@ -87,10 +87,15 @@ public final class Chests {
     /** What I know to be in my backpack, or null. */
     public Rec pack() { return all.get("worn"); }
 
+    /** Full buckets of it in the tank of my backpack, as far as I have seen. */
+    int tank(String fluid) { Rec r = pack(); return r == null ? 0 : r.tank.getOrDefault(fluid, 0) / 1000; }
+    /** "lava: 20 buckets in the backpack", or empty. */
+    String tanks() { Rec r = pack(); StringJoiner j = new StringJoiner(", "); if (r != null) r.tank.forEach((k, v) -> { if (v >= 1000) j.add(k.replace('_', ' ') + ": " + v / 1000 + (v < 2000 ? " bucket" : " buckets") + " in the backpack"); }); return j.toString(); }
     Runnable sawPack = () -> { };
     public Rec record(String dim, long pos, String block, MenuView m) {
         Rec r = new Rec();
         r.pos = pos; r.dim = dim; r.block = pos == PACK ? WORN : block; r.title = m.title; r.slots = m.own; r.deep = m.pack ? deep(m) : 1; r.cutter = m.pack && m.cutIn >= 0; r.crafter = m.pack && m.grid >= 0;
+        for (MenuView.Tank t : m.tanks) { if (!t.fluid().isEmpty()) r.tank.merge(t.fluid(), t.mb(), Integer::sum); r.room.merge(t.fluid(), t.cap() - t.mb(), Integer::sum); }
         r.when = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         for (int i = 0; i < m.own; i++) {
             ItemView v = m.slots.get(i);
@@ -190,6 +195,8 @@ public final class Chests {
             JsonObject it = new JsonObject();
             r.items.forEach(it::addProperty);
             c.add("items", it);
+            if (!r.tank.isEmpty()) { JsonObject k = new JsonObject(); r.tank.forEach(k::addProperty); c.add("tank", k); }
+            if (!r.room.isEmpty()) { JsonObject k = new JsonObject(); r.room.forEach(k::addProperty); c.add("room", k); }
             a.add(c);
         }
         o.add("containers", a);
@@ -206,6 +213,8 @@ public final class Chests {
             r.slots = c.get("slots").getAsInt(); r.free = c.get("free").getAsInt(); r.when = c.get("seen").getAsString();
             r.supply = c.has("supply"); r.off = c.has("off");
             if (c.has("missed")) { r.missed = c.get("missed").getAsInt(); r.missAt = c.get("miss_at").getAsLong(); }
+            if (c.has("tank")) c.getAsJsonObject("tank").entrySet().forEach(x -> r.tank.put(x.getKey(), x.getValue().getAsInt()));
+            if (c.has("room")) c.getAsJsonObject("room").entrySet().forEach(x -> r.room.put(x.getKey(), x.getValue().getAsInt()));
             c.getAsJsonObject("items").entrySet().forEach(x -> r.items.put(x.getKey(), x.getValue().getAsInt()));
             all.put(key(r.dim, r.pos), r);
         }

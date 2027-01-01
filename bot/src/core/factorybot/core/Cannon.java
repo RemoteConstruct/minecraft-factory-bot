@@ -18,6 +18,10 @@ public interface Cannon {
     default int[] spot(String name) { return null; }
     /** His buildings: lowest and highest corner of each, x0 y0 z0 x1 y1 z1. In there nothing is ever dug through. */
     default List<int[]> sites() { return List.of(); }
+    /** The lines of order.txt: what is to be printed one after the other. */
+    default List<String> order() { return List.of(); }
+    /** Write them back. */
+    default boolean order(List<String> lines) { return false; }
     /** What is still to be done by hand once it is printed, a line each, without the name. */
     default List<String> steps(String name) { return List.of(); }
     /** Null when a file of this size can be uploaded here, otherwise why not. */

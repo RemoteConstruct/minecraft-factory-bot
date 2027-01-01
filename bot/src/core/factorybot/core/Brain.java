@@ -739,16 +739,24 @@ public final class Brain {
     /** What I put down myself a moment ago, to work on it: that I take up again wherever it stands. */
     final Map<Long, Long> laid = new HashMap<>();
     /** The last thing a cannon of his has printed, and what I have set by hand since and cannot see. */
+    public final Prints prints = new Prints(this);
+    /** Where the schematicannon stood last: should it be lost I know where another one belongs. */
+    long cannonAt = Long.MIN_VALUE;
+    public final Leave leaving = new Leave(this);
     public String printed = ""; final Set<String> setByHand = new HashSet<>();
     void laid(int x, int y, int z) { if (laid.size() > 400) laid.values().removeIf(t -> tick - t > 6000); laid.put(P.pack(x, y, z), tick); }
     private static final java.util.regex.Pattern WORKS = java.util.regex.Pattern.compile("[a-z_]*(create|tfmg|mekanism|toms_storage|minecraft)[a-z_]*:([a-z_]*_)?(belt|depot|press|mixer|basin|millstone|crushing_wheel|funnel|chute|hopper|deployer|encased_fan|spout|item_drain|saw|drill|harvester|ejector|mechanical_arm|mechanical_crafter)");
     /** Something that works on things stands within that many blocks. */
     boolean machineBy(int x, int y, int z, int r) { for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) for (int dz = -r; dz <= r; dz++) if (mem.known(x + dx, y + dy, z + dz) && !mem.info(x + dx, y + dy, z + dz).is(Cells.AIR) && WORKS.matcher(mem.info(x + dx, y + dy, z + dz).id).matches()) return true; return stations.inside(dim, x, y, z); }
     /** It fell out of a machine, or it is on the way into one: not mine to take along. */
-    boolean fromMachine(Sighting s) { return machineBy(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z), 3); }
+    /** Where I threw something in, and how long that is to lie there. */ final Map<Long, Long> thrown = new HashMap<>();
+    boolean fromMachine(Sighting s) { for (var e : thrown.entrySet()) if (e.getValue() > tick && P.dist(e.getKey(), s.x, s.y, s.z) < 2) return true; return machineBy(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z), 3); }
     /** The terminal I have left open, because the next thing is most likely done there too. */
     long keptOpen = Long.MIN_VALUE, keptAt;
-    void shutKept() { if (keptOpen == Long.MIN_VALUE) return; keptOpen = Long.MIN_VALUE; if (me.menu() != null) me.closeMenu(); }
+    /** For trying out a slow computer: ticks a plan takes at least. */
+    public int planDelay;
+    /** Ticks it has been open with nobody thinking or reaching for it. */ int keptIdle;
+    void shutKept(String why) { if (keptOpen == Long.MIN_VALUE) return; log("terminal shut: " + why); keptOpen = Long.MIN_VALUE; if (me.menu() != null) me.closeMenu(); }
     /** No window in my way: none at all, or the terminal I keep open. */
     boolean clearView() { return me.menu() == null || keptOpen != Long.MIN_VALUE; }
     boolean onSite(int x, int z) { if (cannon == null || !dim.equals("minecraft:overworld")) return false; for (int[] q : cannon.sites()) if (x >= q[0] - 2 && x <= q[3] + 2 && z >= q[2] - 2 && z <= q[5] + 2) return true; return false; }
@@ -856,6 +864,8 @@ public final class Brain {
                         if (o.has("route") && route.isEmpty()) { JsonObject q = o.getAsJsonObject("route"); routeDim = q.get("dimension").getAsString(); for (JsonElement r : q.getAsJsonArray("at")) route.add(r.getAsLong()); }
                         if (o.has("portals")) for (var e : o.getAsJsonObject("portals").entrySet()) portals.put(e.getKey(), e.getValue().getAsLong());
                         if (o.has("gateways")) rift.read(o.getAsJsonArray("gateways"));
+                        if (o.has("cannon_at")) cannonAt = o.get("cannon_at").getAsLong();
+                        if (o.has("printed")) for (JsonElement e : o.getAsJsonArray("printed")) prints.finished.add(e.getAsString());
                         if (o.has("old_gear")) oldGear = o.getAsJsonObject("old_gear");
                         if (o.has("burrow")) burrow.read(o.getAsJsonArray("burrow"));
                         if (o.has("pits")) for (JsonElement e : o.getAsJsonArray("pits")) pits.add(Pit.from(e.getAsJsonObject()));
@@ -877,6 +887,7 @@ public final class Brain {
         }
         barred.putAll(barredIn.getOrDefault(dim, Map.of()));
         event("entered_world", worldName + " / " + dimension);
+        leaving.load(dir);
     }
     private final ArrayDeque<Long> hiccups = new ArrayDeque<>();
     /** Something in the bot threw outside of a job. One slip is no reason to end a long run: drop the work, let the plan start its step again. False when it keeps happening. */
@@ -910,6 +921,8 @@ public final class Brain {
         if (route.size() > 5 && route.size() < 800) { JsonObject q = new JsonObject(); q.addProperty("dimension", routeDim); JsonArray r = new JsonArray(); route.forEach(r::add); q.add("at", r); o.add("route", q); }
         if (!portals.isEmpty()) { JsonObject q = new JsonObject(); portals.forEach(q::addProperty); o.add("portals", q); }
         if (!rift.rings.isEmpty()) o.add("gateways", rift.json());
+        if (cannonAt != Long.MIN_VALUE) o.addProperty("cannon_at", cannonAt);
+        if (!prints.finished.isEmpty()) { JsonArray k = new JsonArray(); prints.finished.forEach(k::add); o.add("printed", k); }
         if (oldGear != null) o.add("old_gear", oldGear);
         if (burrow.size() > 0) o.add("burrow", burrow.json());
         if (!pits.isEmpty()) { JsonArray q = new JsonArray(); for (Pit p : pits) q.add(p.json()); o.add("pits", q); }
@@ -958,6 +971,7 @@ public final class Brain {
     public void push(Task t, String because) {
         t.side = pushSide;
         Task top = stack.peek();
+        if (top == null) { news = tick; paced = 0; gainAt = tick; aliveAt = tick; } // the time I stood about is not the fault of what comes now
         if (top != null) top.pause();
         if (stack.size() > 40) {
             StringJoiner j = new StringJoiner(" < ");
@@ -1022,7 +1036,8 @@ public final class Brain {
     }
     public void resume() {
         if (run != Run.PAUSED) return;
-        run = Run.RUNNING; woken = true; aliveAt = tick; // the time he had the controls is no time of mine
+        run = Run.RUNNING; woken = true; aliveAt = news = gainAt = tick; // the time he had the controls is no time of mine
+        waitSay = 0;
         pauseWhy = "";
         event("resumed", "");
     }
@@ -1228,6 +1243,7 @@ public final class Brain {
                 if (wasPlan && !plan.steps.isEmpty() && !(plan.on && stack.stream().anyMatch(t -> t instanceof PlanRun))) return plan("start", null);
                 return run == Run.RUNNING ? "I am at it already: " + status() : "there is nothing to go on with, I stand by";
             }
+            case "leave", "quit" -> { return leaving.order(o); }
             case "status" -> { return status(); }
             case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
             case "map" -> { Path f = link.folder(); return f == null || store == null ? "nowhere to put it" : puzzle("asked for") + " pieces of what I remember"; }
@@ -1250,9 +1266,18 @@ public final class Brain {
             case "module" -> { boolean known = false; for (String k : stations.modules.keySet()) known |= k.equalsIgnoreCase(o.s("what")); if (!known) return "I know no module " + o.s("what") + (stations.modules.isEmpty() ? ". No modules file is loaded" : ". There is " + String.join(", ", stations.modules.keySet())) + (stations.problem.isEmpty() ? "" : " (problems: " + stations.problem + ")"); }
             case "build" -> { String r = Build.say(this, o); if (r != null) return r; }
             case "finish" -> { String r = Finish.say(this, o); if (r != null) return r; }
+            case "next" -> {
+                if (cannon == null) return "Create is not installed, so there is no schematicannon";
+                Prints.Row r = prints.next(); if (r == null) return prints.rows().isEmpty() ? "there is no list: order.txt beside the schematics, a line for each" : "everything on the list is printed";
+                if (cannon.spot(r.name()) == null) return r.name() + " comes next, but no spot is written down for it. Load it from the menu with its corner";
+                String l = prints.lacks(r, owned(true)); say.accept("Next: " + r.name().replace('_', ' ') + (l.isEmpty() ? "" : " (" + l + ")")); o.args.put("what", r.name());
+            }
             default -> { }
         }
+        if (leaving.closing()) return "nothing new now, I leave in " + Leave.span(leaving.left()) + ". /bot leave off keeps me here";
         if (o.mode.equals("queue") && !stack.isEmpty()) { queue.add(o); return "queued"; }
+        // while he plays, what comes in by the link lines up behind what waits already: one job does not wipe out the other
+        if (o.mode.equals("replace") && run == Run.PAUSED && !o.id.isEmpty() && !away && !stack.isEmpty() && stack.peekLast().orderId != null && queue.size() < 8) { queue.add(o); if (waitSay >= 0) waitSay = tick + 40; return "waiting behind " + queue.size() + ", the player has the controls"; }
         if (o.mode.equals("replace")) {
             boolean paused = run == Run.PAUSED && !o.id.isEmpty() && !away;
             stop("replaced by " + o.task);
@@ -1264,8 +1289,20 @@ public final class Brain {
         push(t, "ordered");
         if (away && run == Run.PAUSED) { run = Run.RUNNING; pauseWhy = ""; }
         if (run != Run.PAUSED) { run = Run.RUNNING; woken = true; return "started " + t.describe(); }
+        if (!o.id.isEmpty() && waitSay >= 0) waitSay = tick + 40;
         return "waiting, the player has the controls";
     }
+    /** When to tell him, once, that jobs wait for him to let go. -1: told. */
+    private long waitSay;
+    private long lagAt = -99999, clockAt;
+    /** The server hangs or runs slow: it put the clock back, or is silent. */
+    public boolean lagging() { return tick - lagAt < 200; }
+    private void pulse() { long t = me.gameTime(); if (clockAt > 0 && t - clockAt <= -5 || me.silent()) lagAt = tick; clockAt = t; }
+    void stillThere() { aliveAt = tick; }
+    /** Where I stood when a box behind some machine opened at last. */
+    final Map<Long, Long> goodSide = new HashMap<>();
+    /** Every place for that one is shut in, so it has to do. */ Goal shutIn;
+    /** Where I climbed up from for the last pour, while the next one is done from up here as well. */ int[] perch;
 
     /** It was the big plan that the last stop ended, and nothing else was asked of me since. */
     private boolean wasPlan;
@@ -1352,7 +1389,7 @@ public final class Brain {
 
     /** Look and listen. Also runs while the player plays, if allowed, so the bot learns the place. */
     public void perceive(double fovH, double fovV, double renderBlocks) {
-        tick++;
+        tick++; pulse();
         // the player went there himself in between: whatever lay there he has seen, and taken or left
         if (tick % 20 == 0 && run != Run.RUNNING && run != Run.DEAD && !me.dead() && graves.removeIf(g -> !g.moved && g.dim.equals(dim) && P.dist(g.at, me.x(), me.y(), me.z()) < 6)) { log("the player was at the place where I died himself: nothing to fetch there any more"); save(); }
         rift.tick();
@@ -1437,17 +1474,19 @@ public final class Brain {
 
     /** Orders and questions. Runs even when paused or stopped. */
     public void listen(String blocked) {
+        leaving.tick(blocked);
+        if (waitSay > 0 && tick >= waitSay) { if (run == Run.PAUSED && !stack.isEmpty()) { int n = queue.size() + 1; say.accept((n == 1 ? "1 job waits" : n + " jobs wait") + " until you let go of the mouse and keys"); } waitSay = -1; }
         for (String line : link.orders()) {
             if (line.startsWith("#")) { event("note", "orders already in commands.jsonl when the game started were skipped"); continue; }
             try {
                 Orders.Order o = Orders.fromJson(line);
                 if (!cfg.linkCommands) { result(o.id, "rejected", "link_commands is off in the config"); continue; }
-                if (blocked != null && !Set.of("stop", "need", "status", "where").contains(o.task)) { result(o.id, "rejected", blocked); continue; }
+                if (blocked != null && !Set.of("stop", "need", "status", "where", "leave", "quit").contains(o.task)) { result(o.id, "rejected", blocked); continue; }
                 if (run == Run.DEAD && o.task.equals("plan") && "start".equals(o.s("what"))) { plan.on = true; wantLife = true; result(o.id, "done", "getting up again first, then on with the plan"); continue; }
-                if (run == Run.DEAD && !Set.of("need", "status", "where").contains(o.task)) { result(o.id, "rejected", "the player is dead"); continue; }
+                if (run == Run.DEAD && !Set.of("need", "status", "where", "leave", "quit").contains(o.task)) { result(o.id, "rejected", "the player is dead"); continue; }
                 String r;
                 try { r = order(o); } catch (RuntimeException e) { result(o.id, "failed", e.toString()); continue; }
-                boolean job = !Set.of("stop", "pause", "resume", "status", "sethome", "map", "need", "plan", "where").contains(o.task);
+                boolean job = !Set.of("stop", "pause", "resume", "status", "sethome", "map", "need", "plan", "where", "leave", "quit").contains(o.task);
                 result(o.id, job ? "accepted" : "done", r);
             } catch (Orders.Named e) { result(e.id, "rejected", e.getMessage()); }
             catch (Orders.Bad e) { event("bad_order", e.getMessage()); }
@@ -1684,6 +1723,7 @@ public final class Brain {
         try { busy = survival.tick(out); } finally { pushSide = false; }
         if (busy) {
             aliveAt = tick;
+            shutKept(survival.doing.isEmpty() ? "something else comes first" : survival.doing);
             if (!stack.isEmpty() && !interrupted) { stack.peek().pause(); interrupted = true; }
             return;
         }
@@ -1702,7 +1742,9 @@ public final class Brain {
             if (++openFor > 80) { openFor = 0; log("closing the inventory, nobody is using it"); me.closeMenu(); return; }
         }
         if (stack.isEmpty()) {
+            if (leaving.closing()) { push(new Leave.Wind(this), "it is soon time to leave"); return; }
             Orders.Order o = queue.poll();
+            if (o == null && !plan.on) { Task n = leaving.next(); if (n != null) { push(n, "the next on his list"); return; } }
             if (o == null && plan.on && !plan.steps.isEmpty() && recipes != null) { push(new PlanRun(this), "the big plan"); return; }
             if (o == null) { // no job: stand by, still looking after ourselves
                 aliveAt = tick; // standing about with nothing to do is not being stuck: the next order starts fresh
@@ -1735,6 +1777,7 @@ public final class Brain {
             for (int i = 1; i < give && stack.size() > 2; i++) stack.pop().pause();
             stack.peek().deadline = 0;
         }
+        if (tick % 200 == 7) stations.again(tick);
         jobs.tick(stack);
         int lost = barren();
         if (lost > 0) {
@@ -1750,7 +1793,13 @@ public final class Brain {
         Task t = stack.peek();
         if (keptOpen != Long.MIN_VALUE) {
             if (me.menu() == null) keptOpen = Long.MIN_VALUE;
-            else if (tick - keptAt > 12 || !(t instanceof Tasks.AtBox) && !Set.of("get", "cannon").contains(t.name)) { shutKept(); waitUntil = Math.max(waitUntil, tick + 4); return; }
+            else {
+                // working out what comes next may take a slow computer a second or two: that is no reason to shut it and open it again
+                boolean thinks = t instanceof Work.Get g && g.thinks(), at = t instanceof Tasks.AtBox;
+                if (!thinks && !at) keptIdle++;
+                String why = !at && !Set.of("get", "cannon").contains(t.name) ? "next is " + t.name : tick - keptAt > 100 ? (thinks ? "planning" : t.name) + " took " + (tick - keptAt) + " ticks" : keptIdle > 12 ? "nothing to do there for " + keptIdle + " ticks, " + t.name : "";
+                if (!why.isEmpty()) { shutKept(why); waitUntil = Math.max(waitUntil, tick + 4); return; }
+            }
         }
         Task.R r;
         if (t.lost()) { t.note = "that was in " + t.born; nav.stop(); r = Task.R.FAIL; }
@@ -1768,7 +1817,7 @@ public final class Brain {
         if (tick - t.startTick > 900 && !t.name.equals("plan")) log("took " + (tick - t.startTick) / 20 + " s (" + t.active / 20 + " itself): " + t.describe() + (stack.isEmpty() ? "" : " < " + stack.peek().describe()));
         t.pause();
         nav.stop();
-        boolean ok = r == Task.R.DONE;
+        boolean ok = r == Task.R.DONE; if (t instanceof Feeder f) f.over = true;
         jobs.ended(t, ok ? "done" : "failed");
         if (!ok && t.name.equals("way_back")) noClimb = Math.max(noClimb, tick + 2400);
         if (t.orderId != null) {
@@ -1835,7 +1884,7 @@ public final class Brain {
     // --- pacing: always on the move, but nowhere new and nothing gained
     private final Map<Long, Long> trod = new HashMap<>();
     private long news;
-    private int paced;
+    private int paced; private long roundAt;
     private long pacedSum;
     /** How many jobs to give up because we only walk up and down. 0 when all is well. */
     private int pacing(Task t) {
@@ -1845,6 +1894,8 @@ public final class Brain {
         long sum = 0;
         for (ItemView i : me.bag()) sum = sum * 31 + (i.empty() ? 0 : i.id.hashCode() + i.count * 7L);
         if (last == null || sum != pacedSum || me.menu() != null || t.patient() || t instanceof Rise || question != null || hands.gaining() || news == 0) { if (last == null && tick - news > 200) paced = 0; news = tick; pacedSum = sum; return 0; }
+        // between machines it may only look like a way: another one before I give the job up
+        if (tick - news > 500 && tick > roundAt && nav.state == Nav.State.MOVING && onSite(P.floor(me.x()), P.floor(me.z())) && nav.roundMachines()) { roundAt = tick + 1200; news = tick; puzzle("round"); log("no way over these machines: round them"); return 0; }
         if (tick - news < 1200) return 0;
         news = tick;
         return ++paced;
@@ -2066,6 +2117,7 @@ public final class Brain {
             inv.add(j);
         }
         o.add("inventory", inv);
+        if (me.hasPack() && chests.pack() != null && !chests.pack().tank.isEmpty()) { JsonObject k = new JsonObject(); chests.pack().tank.forEach((f, v) -> k.addProperty(f, v / 1000)); o.add("backpack_tank_buckets", k); }
         o.addProperty("free_slots", bag.free());
         JsonArray th = new JsonArray();
         for (Sighting s : vision.sightings.values()) {

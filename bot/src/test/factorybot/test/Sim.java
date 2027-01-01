@@ -224,7 +224,7 @@ final class Sim implements WorldEye, Avatar {
             case "torch" -> { i.kind = "torch"; i.isBlock = true; }
             case "cobblestone", "dirt", "oak_planks" -> { i.building = true; i.isBlock = true; }
             case "gravel", "oak_door" -> i.isBlock = true;
-            case "basic_inventory_hopper", "deployer", "depot", "mechanical_press", "encased_chain_drive", "water_wheel", "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
+            case "glass", "pointed_dripstone", "inventory_cable", "basic_inventory_hopper", "deployer", "mechanical_saw", "depot", "mechanical_press", "encased_chain_drive", "water_wheel", "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
             default -> { String p = Names.path(id); for (String k : new String[] {"pickaxe", "axe", "shovel", "sword", "hoe"}) if (p.endsWith("_" + k)) { i.kind = k; i.max = 1; i.maxDamage = p.startsWith("diamond") ? 1500 : p.startsWith("iron") ? 250 : p.startsWith("stone") ? 130 : 60; i.attack = k.equals("sword") ? 6 : 3; i.attackSpeed = 1.4; break; } if (p.matches(".*_(helmet|chestplate|leggings|boots)")) { i.max = 1; i.maxDamage = 200; } if (p.startsWith("cooked_")) { i.nutrition = 7; i.saturation = 10; } if (p.endsWith("_ore") || p.endsWith("_planks") || p.endsWith("_log") || p.endsWith("_bed") || p.contains("andesite") && !p.contains("alloy")) i.isBlock = true; }
         }
         return i;
@@ -238,6 +238,7 @@ final class Sim implements WorldEye, Avatar {
     int count(String id) { int n = 0; for (ItemView i : inv) if (i.id.equals(id)) n += i.count; return n; }
 
     /** Kinds that are no full block: their boxes inside the cell. */
+    final Map<Long, Integer> eggs = new HashMap<>();
     final Map<Integer, double[][]> shapes = new HashMap<>();
     private double[] shapeBox(int cell, int a, int b, int c, double dx, double dy, double dz) {
         double[] best = null;
@@ -264,7 +265,7 @@ final class Sim implements WorldEye, Avatar {
                 if (q == null || q[0] > 4.5) return true;
                 r[0] = new Cross(true, a, b, c, (int) q[1], 0); bt[0] = q[0]; return false;
             }
-            if (i.height <= 0 && !i.is(Cells.CROP | Cells.LIGHT) && !i.id.contains("kelp") && !i.id.contains("peony") && !i.id.contains("sugar_cane") && !i.id.contains("short_grass") && !i.id.contains("snow") && !i.id.contains("berry") || i.is(Cells.LAVA)) return true;
+            if (i.height <= 0 && !shapes.containsKey(get(a, b, c)) && !i.is(Cells.CROP | Cells.LIGHT) && !i.id.contains("kelp") && !i.id.contains("peony") && !i.id.contains("sugar_cane") && !i.id.contains("short_grass") && !i.id.contains("snow") && !i.id.contains("berry") || i.is(Cells.LAVA)) return true;
             double[] h = shapes.containsKey(get(a, b, c)) ? shapeBox(get(a, b, c), a, b, c, d[0], d[1], d[2]) : hitBox(a, b, c, a + 1, b + (i.id.endsWith(":snow") ? Integer.parseInt(i.state.replaceAll("\\D", "")) / 8.0 : i.height > 0 ? i.height : 0.9), c + 1, x, eyeY(), z, d[0], d[1], d[2]);
             if (h == null || h[0] > 4.5) return true;
             r[0] = new Cross(true, a, b, c, (int) h[1], 0); bt[0] = h[0];
@@ -380,7 +381,7 @@ final class Sim implements WorldEye, Avatar {
         if (menu == null) return null;
         if (term != Long.MIN_VALUE) return terminal();
         rows(); MenuView m = new MenuView();
-        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack) m.deep = deep; if (m.pack && cutter) { m.cutIn = 900; m.cutOut = 901; m.cutItem = cutItem; m.cutResult = cutResult(); }
+        m.kind = menu.kind; m.own = menu.own; m.title = menu.title; m.carried = carried; m.terminal = rows && menu.kind.equals("chest"); m.pack = inPack && open == worn; if (m.pack && tankCap > 0) m.tanks.add(new MenuView.Tank(tankMb > 0 ? tankOf : "", tankMb, tankCap, 3)); if (m.pack) m.deep = deep; if (m.pack && cutter) { m.cutIn = 900; m.cutOut = 901; m.cutItem = cutItem; m.cutResult = cutResult(); }
         for (int i = 0; i < m.own; i++) m.slots.add(copy(raw(i), i));
         for (int s = 0; s < 36; s++) { int inS = s < 27 ? s + 9 : s - 27; m.mine[inS] = m.own + s; m.slots.add(copy(inv[inS], m.own + s)); }
         if (m.pack && crafter) { m.grid = m.slots.size(); m.at = new int[10]; ItemView[] g = grid; grid = nine; m.slots.add(copy(result(), m.grid)); grid = g; for (int i = 0; i < 9; i++) m.slots.add(copy(nine[i], m.grid + 1 + i)); }
@@ -404,6 +405,7 @@ final class Sim implements WorldEye, Avatar {
     }
     ItemView raw(int i) { return grid != null ? i == 0 ? result() : i <= grid.length ? grid[i - 1] : ItemView.EMPTY : open[i]; }
     int sinv(int slot) { int s = slot - menu.own; return s < 27 ? s + 9 : s - 27; }
+    /** Until then the server answers nothing. */ long hangs; int lost; public boolean silent() { return game < hangs; }
     void openMenu(String kind, int own) { menu = new MenuView(); menu.kind = kind; menu.own = own; menu.title = kind; }
     public void openInventory() { openMenu("inventory", 9); grid = new ItemView[4]; Arrays.fill(grid, ItemView.EMPTY); }
     int deep = 1; /** The backpack picks up what lies about. */ boolean swallow;
@@ -417,6 +419,14 @@ final class Sim implements WorldEye, Avatar {
     }
     private boolean join(int slot, ItemView v) { for (int i = 0; i < worn.length; i++) if (!worn[i].empty() && worn[i].id.equals(v.id) && worn[i].count + v.count <= worn[i].max * deep) { worn[i] = copy(with(worn[i], worn[i].count + v.count), i); inv[sinv(slot)] = ItemView.EMPTY; return true; } return false; }
     ItemView[] worn; int packs; private boolean inPack;
+    /** The tank in the backpack, as the mod does it: one bucket on the mouse, filled if it can be, else emptied. */
+    String tankOf = "lava"; int tankMb, tankCap, tankClicks;
+    public void tank(int i) {
+        if (menu == null || !inPack || i != 3 || carried.count != 1) return;
+        tankClicks++;
+        if (carried.id.equals("minecraft:bucket") && tankMb >= 1000) { tankMb -= 1000; carried = item("minecraft:" + tankOf + "_bucket", 1); }
+        else if (carried.id.matches("minecraft:(lava|water)_bucket") && tankCap - tankMb >= 1000 && (tankMb == 0 || carried.id.equals("minecraft:" + tankOf + "_bucket"))) { tankOf = carried.id.contains("lava") ? "lava" : "water"; tankMb += 1000; carried = item("minecraft:bucket", 1); }
+    }
     public boolean hasPack() { return worn != null; }
     public void openPack() { if (worn == null || menu != null) return; packs++; open = worn; openMenu("chest", worn.length); inPack = true; }
     public void closeMenu() {
@@ -487,7 +497,7 @@ final class Sim implements WorldEye, Avatar {
         }
         if (type == Click.THROW && button == 0 && slot >= menu.own && !v.empty()) { // one, forward: onto a millstone if we look at one
             Cross q0 = cross(); String one = v.id; inv[sinv(slot)] = with(v, v.count - 1);
-            if (q0 != null && q0.block() && cells.info(get(q0.x(), q0.y(), q0.z())).id.equals("create:millstone") && Math.hypot(q0.x() + 0.5 - x, q0.z() + 0.5 - z) < 1.6) milled.merge(one, 1, Integer::sum); else drop(P.floor(x), P.floor(y), P.floor(z), one, 1);
+            if (q0 != null && q0.block() && cells.info(get(q0.x(), q0.y(), q0.z())).id.equals("create:millstone") && Math.hypot(q0.x() + 0.5 - x, q0.z() + 0.5 - z) < 1.6) milled.merge(one, 1, Integer::sum); else { double q = Math.toRadians(yaw), pt = Math.toRadians(pitch); Mob m = mob("item", x, y + 1.32, z); m.vx = -Math.sin(q) * Math.cos(pt) * 0.3; m.vz = Math.cos(q) * Math.cos(pt) * 0.3; m.vy = 0.1 - Math.sin(pt) * 0.3; m.delay = 40; m.item = one; m.count = 1; }
             return;
         }
         if (type == Click.THROW) { if (slot >= menu.own && !v.empty()) { double q = Math.toRadians(yaw), pt = Math.toRadians(pitch); Mob m = mob("item", x, y + 1.32, z); m.vx = -Math.sin(q) * Math.cos(pt) * 0.3; m.vz = Math.cos(q) * Math.cos(pt) * 0.3; m.vy = 0.1 - Math.sin(pt) * 0.3; m.delay = 40; m.item = v.id; m.count = v.count; tossed += v.count; inv[sinv(slot)] = ItemView.EMPTY; } return; }
@@ -504,7 +514,7 @@ final class Sim implements WorldEye, Avatar {
             return;
         }
         if (button == 1) {
-            if (carried.empty()) return;
+            if (carried.empty() || noParts) return;
             if (v.empty()) { put(slot, with(carried, 1)); carried = with(carried, carried.count - 1); }
             else if (v.id.equals(carried.id) && v.count < v.max) { put(slot, with(v, v.count + 1)); carried = with(carried, carried.count - 1); }
             else if (!v.id.equals(carried.id)) { ItemView c = with(carried, carried.count); carried = with(v, v.count); put(slot, c); } // as in the game: the two change places
@@ -655,6 +665,10 @@ final class Sim implements WorldEye, Avatar {
             if (!Double.isNaN(at[0]) && floatable(at[0], at[1], at[2])) { mob("minecraft:boat", at[0], at[1], at[2]).hp = 5; inv[sel] = with(inv[sel], inv[sel].count - 1); boats++; }
             return;
         }
+        if (out.useTap && silent()) { lost++; return; }
+        if (out.useTap && inv[sel].id.equals("minecraft:egg") && (c == null || !c.block() || !in(c.x(), c.y(), c.z()).is(Cells.INTERACT))) {
+            inv[sel] = with(inv[sel], inv[sel].count - 1); double[] v = Vision.dir(yaw, pitch); VoxelRay.cast(x, eyeY(), z, v[0], v[1], v[2], 5, (ax, ay, az, q) -> { if (in(ax, ay, az).height > 0) return false; eggs.merge(P.pack(ax, ay, az), 1, Integer::sum); return true; }); return;
+        }
         if (out.useTap && inv[sel].id.equals("minecraft:fishing_rod")) {
             if (line > 0) { if (line == 3) { add(item("minecraft:cod", 1)); caught++; } line = 0; }
             else { double[] d = Vision.dir(yaw, pitch); boolean[] hit = {false}; VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 9, (a, b, q, t) -> { if (get(a, b, q) == WATER) { hit[0] = true; return false; } return in(a, b, q).height <= 0; }); line = 1; lineT = hit[0] ? 0 : -9999; }
@@ -718,10 +732,12 @@ final class Sim implements WorldEye, Avatar {
                 int[] f = FACE[c.face()];
                 if (in(c.x(), c.y(), c.z()).is(Cells.REPLACEABLE) && in(c.x(), c.y(), c.z()).height <= 0) f = new int[] {0, 0, 0};
                 int bx = c.x() + f[0], by = c.y() + f[1], bz = c.z() + f[2];
+                // over a depot it hangs two above and looks down
+                boolean hung = inv[sel].id.equals("create:deployer") && c.face() == 1 && in(c.x(), c.y(), c.z()).id.equals("create:depot"); if (hung) by = c.y() + 2;
                 Cells.Info at = in(bx, by, bz);
                 String id = inv[sel].id;
                 int b = id.equals("minecraft:composter") ? composter(0) : id.equals("minecraft:wheat_seeds") ? reg("minecraft:wheat[age=0]", Cells.CROP, 0, 0, "", false) : id.equals("minecraft:oak_log") ? LOG : id.matches("minecraft:stripped_oak_(log|wood)") ? STRIPPED : id.equals("minecraft:oak_sapling") ? SAPLING : block(id.equals("minecraft:chest") ? "minecraft:chest[facing=north,type=single]" : id);
-                if (looked && id.matches("toms_storage:.*hopper|create:deployer")) { double[] v = Vision.dir(yaw, pitch); int g = c.face() ^ 1; if (id.endsWith("deployer")) { double best = -1; for (int k = 0; k < 6; k++) { double q = -(FACE[k][0] * v[0] + FACE[k][1] * v[1] + FACE[k][2] * v[2]); if (q > best) { best = q; g = k; } } if (out.sneak) g ^= 1; } String w = id + "[facing=" + List.of("down", "up", "north", "south", "west", "east").get(g) + "]"; b = ids.containsKey(w) ? ids.get(w) : reg(w, Cells.FULL | Cells.MACHINE, 1, 1, "axe", false); }
+                if (looked && id.matches("toms_storage:.*hopper|create:(deployer|mechanical_saw)")) { double[] v = Vision.dir(yaw, pitch); int g = c.face() ^ 1; if (hung) g = 0; else if (id.startsWith("create:")) { double best = -1; for (int k = 0; k < 6; k++) { double q = -(FACE[k][0] * v[0] + FACE[k][1] * v[1] + FACE[k][2] * v[2]); if (q > best) { best = q; g = k; } } if (out.sneak) g ^= 1; } String w = id + "[facing=" + List.of("down", "up", "north", "south", "west", "east").get(g) + "]"; b = ids.containsKey(w) ? ids.get(w) : reg(w, Cells.FULL | Cells.MACHINE, 1, 1, "axe", false); }
                 if (looked && id.matches("create:(mechanical_press|encased_chain_drive|water_wheel)")) { boolean ew = Math.abs(Math.sin(Math.toRadians(yaw))) > 0.7071 ^ laidWays == crooked; String w = id + (id.endsWith("drive") ? "[axis=" + (ew ? "x" : "z") + "]" : "[facing=" + (ew ? "east" : "south") + "]"); laidWays++; b = ids.containsKey(w) ? ids.get(w) : reg(w, id.endsWith("drive") ? Cells.FULL | Cells.OPAQUE | Cells.MACHINE : Cells.PARTIAL | Cells.MACHINE, 1, 1, "axe", false); }
                 if (b == LOG || b == STRIPPED || b == CASING) logsLaid++;
                 boolean solid = cells.info(b).height > 0;
@@ -803,9 +819,11 @@ final class Sim implements WorldEye, Avatar {
     /** For richer worlds: what blocks give, what animals give, what an oven does. */
     final Map<Integer, String> drops = new HashMap<>(); final Map<String, String[]> loot = new HashMap<>(); final Map<String, String> ovens = new HashMap<>(); boolean rich;
     int tossed; int polish; String onBoard = "";
+    /** Blocks that stand higher in the way than they look. */ final Map<Integer, Double> tall = new HashMap<>();
+    /** A terminal that lets nobody part a stack. */ boolean noParts;
     boolean free(double px, double py, double pz) {
         for (int bx = P.floor(px - 0.3); bx <= P.floor(px + 0.2999999); bx++) for (int bz = P.floor(pz - 0.3); bz <= P.floor(pz + 0.2999999); bz++)
-            for (int by = P.floor(py) - 1; by <= P.floor(py + 1.7999); by++) { double t = top(bx, by, bz); if (t > 0 && by < py + 1.8 - 1e-7 && by + t > py + 1e-7) return false; }
+            for (int by = P.floor(py) - 1; by <= P.floor(py + 1.7999); by++) { double t = tall.containsKey(get(bx, by, bz)) ? tall.get(get(bx, by, bz)) : top(bx, by, bz); if (t > 0 && by < py + 1.8 - 1e-7 && by + t > py + 1e-7) return false; }
         return true;
     }
     /** One ring of Oldworld Gateways as its classes do it: the pull, the glass tunnel, and where it throws one out. */

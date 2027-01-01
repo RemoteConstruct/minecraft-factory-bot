@@ -59,6 +59,14 @@ public final class BenchCannon implements Cannon {
         catch (IOException | RuntimeException e) { Bench.LOG.warn("spots.txt: {}", e.toString()); }
         return "REPLACE_ANY";
     }
+    @Override public List<String> order() {
+        try { Path f = extra().resolve("order.txt"); if (Files.isRegularFile(f)) return Files.readAllLines(f); } catch (IOException | RuntimeException e) { Bench.LOG.warn("order.txt: {}", e.toString()); }
+        return List.of();
+    }
+    @Override public boolean order(List<String> lines) {
+        try { Path f = extra().resolve("order.txt"), t = extra().resolve("order.txt.new"); Files.write(t, lines); Files.move(t, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING); return true; }
+        catch (IOException | RuntimeException e) { Bench.LOG.warn("order.txt: {}", e.toString()); return false; }
+    }
     /** Lines of "name step..." in steps.txt beside the schematics. */
     @Override public List<String> steps(String name) {
         List<String> r = new ArrayList<>();

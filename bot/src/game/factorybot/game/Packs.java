@@ -64,6 +64,23 @@ final class Packs {
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) { ungrid = true; FactoryBot.LOG.warn("[bot] I cannot work the crafting table in the backpack", e); return false; }
     }
+    private static boolean untank;
+    /** The tanks built into the open backpack. */
+    static void tanks(Object menu, factorybot.core.MenuView v) {
+        if (untank) return;
+        try {
+            for (var e : ((java.util.Map<?, ?>) menu.getClass().getMethod("getUpgradeContainers").invoke(menu)).entrySet()) if (e.getValue().getClass().getSimpleName().equals("TankUpgradeContainer")) {
+                Object c = e.getValue(); var f = (net.neoforged.neoforge.fluids.FluidStack) c.getClass().getMethod("getContents").invoke(c);
+                v.tanks.add(new factorybot.core.MenuView.Tank(f.isEmpty() ? "" : BuiltInRegistries.FLUID.getKey(f.getFluid()).getPath(), f.getAmount(), (Integer) c.getClass().getMethod("getTankCapacity").invoke(c), (Integer) e.getKey()));
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) { untank = true; FactoryBot.LOG.warn("[bot] I cannot read the tank in the backpack", e); }
+    }
+    /** What the screen sends when the tank is clicked; the game answers only with one bucket, or none, on the mouse. */
+    static void tank(net.minecraft.world.inventory.AbstractContainerMenu menu, int index, net.minecraft.client.multiplayer.ClientPacketListener to) {
+        if (untank || menu.getCarried().getCount() != 1) return;
+        try { to.send((net.minecraft.network.protocol.common.custom.CustomPacketPayload) Class.forName("net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankClickPayload").getConstructor(int.class).newInstance(index)); }
+        catch (ReflectiveOperationException | RuntimeException | LinkageError e) { untank = true; FactoryBot.LOG.warn("[bot] I cannot work the tank in the backpack", e); }
+    }
     private static boolean uncut;
     static void cutter(Object menu, factorybot.core.MenuView v, java.util.function.BiFunction<ItemStack, Integer, factorybot.core.ItemView> view) {
         if (uncut) return;

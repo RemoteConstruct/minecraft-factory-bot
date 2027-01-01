@@ -75,6 +75,7 @@ public final class FactoryBot implements factorybot.shell.Live {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        if (brain != null && brain.leaving.on() && brain.run != Brain.Run.STOPPED && !brain.plan.on) System.setProperty("factorybot.timer", "1");
         for (Object h : hooks) NeoForge.EVENT_BUS.unregister(h);
         if (brain != null && !worldKey.isEmpty() && brain.run == Brain.Run.RUNNING && brain.plan.on) { System.setProperty("factorybot.carry", speed.wanted() + " " + control.holding()); if (mc.hasSingleplayerServer() && !body.dead()) { body.release(); mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); } }
         try { restoreGrab(); left(); lastRan = 0; focus(false); if (mc != null) control.release(mc); } catch (Throwable t) { LOG.warn("Factory Bot end", t); }
@@ -89,7 +90,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> { guard("menu", this::lift); guard("tick", this::pre); });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { post(); guard("menu", this::lower); });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { bright.tick(Minecraft.getInstance(), cfg.fullbright); } catch (Throwable t) { cfg.fullbright = false; LOG.warn("Factory Bot: no full brightness", t); } });
-        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { control.tick(Minecraft.getInstance(), cfg.linkDir); } catch (Throwable t) { LOG.warn("Factory Bot control", t); } });
+        on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { if (brain != null && !closed) { brain.leaving.tick(blocked); } if (brain != null && brain.leaving.go > 0) { int g = brain.leaving.go; brain.leaving.go = 0; control.goodbye(Minecraft.getInstance(), g == 2); } control.tick(Minecraft.getInstance(), cfg.linkDir); } catch (Throwable t) { LOG.warn("Factory Bot control", t); } });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { if (recorder.on() && brain != null && mc.player != null && blocked == null) try { recorder.tick(mc, body, brain); } catch (Throwable t) { LOG.warn("Factory Bot recorder", t); } });
         on(EventPriority.NORMAL, RenderGuiEvent.Post.class, e -> { if (recorder.on()) recorder.draw(e.getGuiGraphics(), mc); });
         on(EventPriority.NORMAL, ClientChatEvent.class, e -> { if (recorder.on()) recorder.event("say", e.getMessage()); });
@@ -226,7 +227,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         if (!in) { if (!worldKey.isEmpty()) left(); brain.listen(blocked); return; }
         brain.multiplayer = !mc.hasSingleplayerServer(); brain.hardcore = eyes.hardcore();
         String w = worldName(), key = w + "|" + eyes.dimension();
-        if (!key.equals(worldKey)) { body.release(); brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; }
+        if (!key.equals(worldKey)) { body.release(); brain.enter(FMLPaths.GAMEDIR.get().resolve("factorybot").resolve("memory").resolve(w), w, eyes.dimension()); worldKey = key; if (System.getProperty("factorybot.timer") != null || brain.leaving.on() && mc.player.tickCount > 100) { System.clearProperty("factorybot.timer"); if (brain.leaving.on() && brain.run == Brain.Run.STOPPED) brain.run = Brain.Run.RUNNING; } }
         if (menuWanted && mc.screen == null && lifted == null) { menuWanted = false; openMenu(); }
         loadBook();
         watchModules();
@@ -249,7 +250,7 @@ public final class FactoryBot implements factorybot.shell.Live {
             rebuildTick();
             brain.perceive(Math.min(150, h * 1.25), v, mc.options.getEffectiveRenderDistance() * 16);
         }
-        if (brain.run == Brain.Run.PAUSED && (cfg.autoResumeSeconds > 0 || control.holding()) && brain.pauseWhy.startsWith("you") && mc.screen == null && System.currentTimeMillis() - lastInput > (cfg.autoResumeSeconds > 0 ? cfg.autoResumeSeconds : 40) * 1000L) { brain.resume(); say("Carrying on."); }
+        if (brain.run == Brain.Run.PAUSED && (cfg.autoResumeSeconds > 0 || control.holding() || brain.leaving.goesOn()) && brain.pauseWhy.startsWith("you") && mc.screen == null && System.currentTimeMillis() - lastInput > (cfg.autoResumeSeconds > 0 ? cfg.autoResumeSeconds : brain.leaving.goesOn() ? 90 : 40) * 1000L) { brain.resume(); say("Carrying on."); }
         brain.listen(null);
         boolean ownScreen = mc.screen == null || mc.screen instanceof AbstractContainerScreen<?> || body.sleeping();
         if (brain.run != Brain.Run.RUNNING || !ownScreen || mc.getOverlay() != null) { letGo(); return; }
@@ -633,7 +634,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         }
         try {
             Orders.Order o = Orders.fromChat(line);
-            boolean harmless = Set.of("stop", "status", "need").contains(o.task);
+            boolean harmless = Set.of("stop", "status", "need", "leave", "quit").contains(o.task);
             if (blocked != null && !harmless) { say("I will not act here: " + blocked + "."); return; }
             String odd = Complete.check(o, lists);
             if (odd != null) { say(odd); return; }

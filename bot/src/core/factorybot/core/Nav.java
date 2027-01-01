@@ -39,6 +39,20 @@ public final class Nav {
     private int recoverDir;
     private final Map<Long, Long> bad = new HashMap<>();
     private final Set<Long> ways = new HashSet<>();
+    /** Places on top of or between parts of a machine that turned out to be no way at all, and until when I go round them. */
+    private final Map<Long, Long> odd = new HashMap<>();
+    /** Up and down and no nearer: over the wheels and shafts here I do not get, whatever the plan says. Round them, or over a step of my own. False when there is nothing of the kind near. */
+    boolean roundMachines() {
+        int mx = P.floor(b.me.x()), my = P.floor(b.me.y()), mz = P.floor(b.me.z()); boolean any = false;
+        for (int x = mx - 5; x <= mx + 5; x++) for (int z = mz - 5; z <= mz + 5; z++) for (int y = my - 2; y <= my + 4; y++) {
+            Cells.Info in = b.mem.info(x, y, z), on = b.mem.info(x, y - 1, z);
+            if (in.height >= 1 || !(in.height > 0 && part(in) || on.height > 0 && part(on))) continue;
+            any |= odd.put(P.pack(x, y, z), b.tick + 2400) == null;
+        }
+        if (any) stop();
+        return any;
+    }
+    private static boolean part(Cells.Info i) { return i.id.startsWith("create") && !i.id.endsWith("_casing") && !i.id.endsWith("item_vault") && (i.height < 1 || !i.is(Cells.FULL) || i.id.matches(".*(wheel|cog|shaft|belt|gear|crafter|saw|fan|mixer|press).*")); }
     private long newAt;
     private long useCooldown, placeSince, aliveAt;
     private double ax, ay, az;
@@ -209,6 +223,7 @@ public final class Nav {
         for (int i = 1; i < t.length; i++) by.put(cs.info(i), t[i]);
         o.digCost = i -> by.getOrDefault(i, -1.0);
         for (var e : bad.entrySet()) o.badSpots.put((long) e.getKey(), 60.0);
+        odd.values().removeIf(v -> v < b.tick); for (long p : odd.keySet()) o.badSpots.put(p, 400.0);
         b.rift.keepOff(o.badSpots);
         // when the world runs fast every tenth of a second of thinking is a long stand still: half a way sooner is better than the whole one later
         // down here what I have not seen is rock, not air: else every way looks short and open, and falls through with the first block I take out
@@ -230,6 +245,9 @@ public final class Nav {
         if (g instanceof Goal.Reach r) return new Goal.Reach(r.bx(), r.by(), r.bz(), r.reach(), snap);
         if (g instanceof Goal.Face f) return new Goal.Face(f.bx(), f.by(), f.bz(), f.face(), f.reach(), snap, f.over(), f.not());
         if (g instanceof Goal.Under u) return new Goal.Under(freeze(u.g(), snap), u.top());
+        if (g instanceof Goal.Open o) return new Goal.Open(freeze(o.g(), snap), snap);
+        if (g instanceof Goal.But u) return new Goal.But(freeze(u.g(), snap), u.not());
+        if (g instanceof Goal.Except e) return new Goal.Except(freeze(e.g(), snap), e.cx(), e.cz(), java.util.List.copyOf(e.shy()));
         if (g instanceof Goal.Any a) return new Goal.Any(a.gs().stream().map(x -> freeze(x, snap)).toList());
         return g;
     }
@@ -369,6 +387,9 @@ public final class Nav {
         if (g instanceof Goal.Face q) return q.spot(a.x(), a.eyeY(), a.z()) != null;
         if (g instanceof Goal.At q) return P.floor(a.x()) == q.gx() && P.floor(a.z()) == q.gz() && Math.hypot(q.gx() + 0.5 - a.x(), q.gz() + 0.5 - a.z()) < 0.25;
         if (g instanceof Goal.Under u) return inSight(u.g());
+        if (g instanceof Goal.Except e) return inSight(e.g());
+        if (g instanceof Goal.Open o) return inSight(o.g());
+        if (g instanceof Goal.But u) { int[] f = feet(a, b.mem); return !u.not().contains(P.pack(f[0], f[1], f[2])) && inSight(u.g()); }
         if (g instanceof Goal.Any y) { for (Goal x : y.gs()) if (inSight(x)) return true; return false; }
         return true;
     }

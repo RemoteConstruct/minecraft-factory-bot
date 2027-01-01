@@ -41,12 +41,17 @@ public final class Own {
     }
     /** The nearest one of that kind which is no part of a module. */
     static long find(Brain b, String kind, Set<Long> not) {
-        long[] r = {Long.MIN_VALUE}; double[] d = {REACH};
+        long[] r = {Long.MIN_VALUE}, hand = {Long.MIN_VALUE}; double[] d = {REACH}, dh = {REACH};
         b.scanNear(i -> i.id.equals(PRESS) || i.id.equals(MIXER), REACH, (p, q) -> {
             long bowl = P.add(p, 0, -2, 0);
-            if (q < d[0] && !not.contains(bowl) && stands(b, kind, bowl) && !module(b, p) && !b.foreign(P.x(p), P.z(p))) { d[0] = q; r[0] = bowl; }
+            if (q < d[0] && !not.contains(bowl) && stands(b, kind, bowl) && !module(b, p) && !b.foreign(P.x(p), P.z(p))) { if (cranked(b, bowl)) { if (q < dh[0]) { dh[0] = q; hand[0] = bowl; } } else { d[0] = q; r[0] = bowl; } }
         });
-        return r[0];
+        return r[0] != Long.MIN_VALUE ? r[0] : hand[0]; // one he has to crank only when nothing else stands
+    }
+    /** Nothing but a hand crank drives it. */
+    static boolean cranked(Brain b, long bowl) {
+        boolean crank = false; for (int f = 0; f < 6; f++) { int[] v = Avatar.FACE[f]; String id = b.mem.info(P.x(bowl) + v[0], P.y(bowl) + 2 + v[1], P.z(bowl) + v[2]).id; if (id.equals("create:hand_crank")) crank = true; else if (id.matches("create:.*(shaft|cogwheel|gearbox|chain_drive|water_wheel|clutch|gearshift|motor|belt|engine|windmill).*")) return false; }
+        return crank;
     }
     private static boolean module(Brain b, long p) {
         for (Stations.Built q : b.stations.built) if (q.dim.equals(b.me.dimension()) && b.stations.modules.containsKey(q.id) && (!hand(b.stations.modules.get(q.id)) || planned(b.stations.modules.get(q.id)))) { int[] w = b.stations.box(q); if (P.x(p) >= w[0] && P.x(p) <= w[3] && P.y(p) >= w[1] && P.y(p) <= w[4] && P.z(p) >= w[2] && P.z(p) <= w[5]) return true; }
@@ -69,7 +74,7 @@ public final class Own {
                 }
                 case 1 -> {
                     if (!ok) return fail("nothing to try it with: " + why);
-                    s = new Stations.Built(); s.id = kind; s.dim = b.me.dimension(); s.x = P.x(p); s.y = P.y(p); s.z = P.z(p);
+                    s = new Stations.Built(); s.id = kind; s.dim = b.me.dimension(); s.x = P.x(p); s.y = P.y(p); s.z = P.z(p); s.cranked = cranked(b, p);
                     phase = 2; ok = false; b.push(new Run(b, s, in, res, runs), "trying the one that stands here");
                 }
                 default -> {
@@ -111,7 +116,9 @@ public final class Own {
             if (gained() > 0) return done("made " + gained() + " " + String.join(", ", res.keySet()) + " by hand");
             return fail(err.isEmpty() ? "it gave nothing" : err);
         }
+        private boolean asked;
         public R tick(Out out) {
+            if (!asked && !mine) { asked = true; if (s.cranked = cranked(b, bowl)) b.say.accept("There is only a press with a hand crank. Turn the crank at " + P.str(head) + " while I lay the things under it, please"); }
             if (tries > 6) return end();
             if (P.dist(bowl, b.me.x(), b.me.y(), b.me.z()) < 24 && b.mem.known(bx, by, bz) && b.mem.known(bx, by + 2, bz) && !stands(b, kind, bowl)) { if (!mine || Own.at(b, bowl, 0).equals("minecraft:air")) b.stations.built.remove(s); b.save(); err = "it does not stand there any more"; return end(); }
             if ((phase == 0 || phase == 1 && !basin && split == null) && b.tick >= wait && !belt()) return R.RUN;

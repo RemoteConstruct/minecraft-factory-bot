@@ -14,6 +14,12 @@ public final class Tasks {
             if (t != null && Sail.worth(b, t[0], t[1])) { b.nav.stop(); b.push(new Sail(b, t[0], t[1], null).within(420), "that is a long way over water"); return Nav.State.MOVING; }
         }
         if (!s.flee && !s.underground && !s.brief) { Rift.Ring r = b.rift.shortcut(g); if (r != null) { b.nav.stop(); b.push(new Rift.Through(b, r).within(420), "the gateway is much shorter"); return Nav.State.MOVING; } }
+        // on his building site: no standing place inside a machine from which there is no way out again, as long as there is another
+        if (!s.flee && !s.underground && !(g instanceof Goal.Away) && b.onSite(P.floor(b.me.x()), P.floor(b.me.z())) && !g.equals(b.shutIn) && Goal.Open.out(b.mem, P.floor(b.me.x()), P.floor(b.me.y() + 0.01), P.floor(b.me.z()))) {
+            b.nav.go(new Goal.Open(g, b.mem), s); Nav.State r = b.nav.tick(out);
+            if (r == Nav.State.FAILED) { b.shutIn = g; b.nav.stop(); return Nav.State.MOVING; }
+            return r;
+        }
         b.nav.go(g, s);
         return b.nav.tick(out);
     }
@@ -205,11 +211,18 @@ public final class Tasks {
         private int downs;
         public Goto(Brain b, int x, Integer y, int z, double r) {
             super(b, "goto");
-            goal = y == null ? new Goal.Column(x, z, Math.max(1, r)) : r <= 0.5 ? new Goal.At(x, y, z) : new Goal.Near(x, y, z, r);
+            goal = y == null ? new Goal.Column(x, z, Math.max(1, r)) : r <= 0.5 ? new Goal.At(x, b.mem.known(x, y, z) && b.mem.info(x, y, z).is(Cells.FULL) && b.mem.info(x, y + 1, z).height <= 0 && b.mem.info(x, y + 2, z).height <= 0 ? y + 1 : y, z) : new Goal.Near(x, y, z, r);
             deepY = y;
             to = x + " " + (y == null ? "~" : y) + " " + z;
             note = "to " + to;
             at(x + 0.5, y == null ? b.me.y() : y + 0.5, z + 0.5);
+        }
+        private int took; private final Set<Long> steps = new HashSet<>();
+        /** In his building no block of mine stays behind, as far as I get at it from here. */
+        private long mine(Brain b) {
+            int fx = P.floor(b.me.x()), fy = P.floor(b.me.y() - 0.1), fz = P.floor(b.me.z()); if (b.scaffold.isEmpty() || !b.onSite(fx, fz) || b.hasTask("pour") || b.hasTask("build") || b.hasTask("finish")) return Long.MIN_VALUE;
+            for (long p : b.scaffold) if (!steps.contains(p) && b.mem.info(P.x(p), P.y(p), P.z(p)).is(Cells.FULL) && b.bag.free() > 0 && !(P.x(p) == fx && P.z(p) == fz && P.y(p) <= fy) && Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), P.x(p), P.y(p), P.z(p), 4.2)) return p;
+            return Long.MIN_VALUE;
         }
         /** Something worth stopping for on the way. */
         Predicate<Cells.Info> stopOn;
@@ -221,7 +234,7 @@ public final class Tasks {
             if (goal instanceof Goal.Column && !up && target != null && Surface.deep(b) && b.me.onGround() && Math.hypot(target[0] - b.me.x(), target[2] - b.me.z()) > 40 && !b.hasTask("surface") && !b.hasTask("way_back") && !b.hasTask("stairs")) { up = true; b.nav.stop(); b.push(new Surface(b), "up before the long walk"); return R.RUN; }
             if (deepY != null && downs < 2 && b.me.onGround() && Descend.fits(b, P.floor(target[0]), deepY, P.floor(target[2]))) { downs++; b.nav.stop(); b.push(new Descend(b, P.floor(target[0]), deepY, P.floor(target[2])).within(420), "it is far below me"); return R.RUN; }
             Nav.State s = walk(b, out, goal, through(b, tries));
-            if (s == Nav.State.ARRIVED) return done("arrived at " + to);
+            if (s == Nav.State.ARRIVED) { long p = mine(b); if (p != Long.MIN_VALUE && took++ < 8) { b.nav.stop(); steps.add(p); b.push(new Mine(b, P.x(p), P.y(p), P.z(p)).within(12), "my own step goes again"); return R.RUN; } return done("arrived at " + to); }
             if (s == Nav.State.FAILED) {
                 if (++tries >= 3) return fail(b.nav.why);
                 b.nav.stop();
@@ -636,6 +649,8 @@ public final class Tasks {
             if (b.foreign(x, z)) return fail("claimed by " + b.whose(x, z));
             if (b.mem.known(x, y, z) && !i.is(Cells.AIR) && b.sited(x, y, z)) return fail("it is part of his building, I leave it");
             if (b.mem.known(x, y, z) && (i.is(Cells.AIR) || i.is(Cells.WATER) && i.height <= 0)) return done("broken");
+            // a machine or a piece of one is not broken with a full bag: it would lie there until it is gone
+            if (made(i.id) && !room(i.id)) { if (full++ < 2) { b.nav.stop(); b.push(new Work.Stow(b).within(240), "room in the bag first"); return R.RUN; } return fail("my bag is full, so I do not break the " + Names.path(i.id).replace('_', ' ')); }
             if (b.me.inWater() && !b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 5 && b.hands.perch(out, x, y, z)) { b.nav.stop(); return R.RUN; }
             // one stalk among many: the others are in front of it, so right into its place and straight down
             if (i.is(Cells.CROP) && there && !into && work > 20 && b.hands.idle() > 15) { into = true; there = false; work = 0; }
@@ -658,7 +673,9 @@ public final class Tasks {
             if (s == Nav.State.FAILED) { if (++tries > 2) return fail(b.nav.why); b.nav.stop(); }
             return R.RUN;
         }
-        private int blind;
+        private int blind, full;
+        private static boolean made(String id) { return id.contains(":") && !id.startsWith("minecraft:") && (id.startsWith("create") || id.startsWith("toms_storage:")) && !Names.natural(id); }
+        private boolean room(String id) { if (b.bag.free() > 0) return true; for (ItemView v : b.me.bag()) if (v.id.equals(id) && v.count < v.max) return true; return false; }
         private boolean there, into;
         public void pause() { there = false; }
     }
@@ -674,15 +691,79 @@ public final class Tasks {
         private static final java.util.regex.Pattern CLICKED = java.util.regex.Pattern.compile("minecraft:hopper|toms_storage:.*hopper.*"), LOOKED = java.util.regex.Pattern.compile("create:(deployer|mechanical_press|mechanical_saw|(andesite|brass)_funnel)");
         /** The way it is to look, -1 for any; the side of a neighbour it has to be laid against for that. */
         private int way = -1, only = -1;
+        private boolean drop;
+        private static final java.util.regex.Pattern DEPOT = java.util.regex.Pattern.compile("create:(deployer|mechanical_press|mechanical_mixer)");
         /** Why it cannot be laid so that it looks that way, or null. */
         static String cannot(Brain b, String item, int x, int y, int z, String face) {
-            int f = SIDE.indexOf(face); if (f < 0) return null;
+            int f = SIDE.indexOf(face.split("/")[0]); if (f < 0) return null;
             int[] d = Avatar.FACE[f];
             if (CLICKED.matcher(item).matches()) { if (f == 1) return "it never looks up"; Cells.Info n = b.mem.info(x + d[0], y + d[1], z + d[2]); return !b.mem.known(x + d[0], y + d[1], z + d[2]) || n.height > 0.5f ? null : "nothing stands " + face + " of it to lay it against"; }
-            if (LOOKED.matcher(item).matches()) return f < 2 ? "I can only set it to look sideways" : null;
+            if (LOOKED.matcher(item).matches()) return null;
             return "I do not know how to set " + Names.path(item).replace('_', ' ') + " so that it looks " + face;
         }
-        Place facing(String face) { way = SIDE.indexOf(face); if (way >= 0 && CLICKED.matcher(item).matches()) { only = way ^ 1; way = -1; } return this; }
+        /** Only from the block above it. */
+        Place hanging() { only = 0; return this; }
+        /** "up/north": its front up, set by somebody who looks north, which turns the shaft. */
+        Place facing(String face) { String[] q = face.split("/"); way = SIDE.indexOf(q[0]); toward = q.length > 1 ? SIDE.indexOf(q[1]) : -1; if (way >= 0 && CLICKED.matcher(item).matches()) { only = way ^ 1; way = -1; } return this; }
+        private int toward = -1, still; private boolean bend, wasBent, propped; private final Set<Long> poor = new HashSet<>();
+        private boolean upright() { return way == 0 || way == 1; }
+        /** The side of a neighbour which, clicked with the eye there, makes it look up or down. It looks back at me, and the other way when I crouch. -1: none. Sets bend. */
+        private int steep(double ex, double ey, double ez, double reach, boolean known) {
+            int best = -1; boolean bow = false; double bl = reach;
+            for (int f = 0; f < 6; f++) {
+                int[] d = Avatar.FACE[f]; int nx = x - d[0], ny = y - d[1], nz = z - d[2]; Cells.Info n = b.mem.info(nx, ny, nz);
+                if (!b.mem.known(nx, ny, nz) || !b.hands.grips(n) || f == 1 && n.height > 1.01f) continue;
+                double px = nx + 0.5 + d[0] * 0.5, py = f == 1 ? ny + n.height : ny + 0.5 + d[1] * 0.5, pz = nz + 0.5 + d[2] * 0.5, lx = px - ex, ly = py - ey, lz = pz - ez, l = Math.sqrt(lx * lx + ly * ly + lz * lz);
+                if (-(lx * d[0] + ly * d[1] + lz * d[2]) <= 0.02 || l > bl || Math.abs(ly) < 1.15 * Math.max(Math.abs(lx), Math.abs(lz)) + 0.05) continue;
+                boolean low = ly < 0 == (way == 0);
+                if (!low && n.is(Cells.INTERACT)) continue; // it would open, or take what I hold
+                if (toward >= 2) { int[] w = Avatar.FACE[toward]; double in = lx * w[0] + lz * w[2]; if (in < 1.2 * Math.abs(w[0] != 0 ? lz : lx) + 0.05) continue; }
+                if (!Goal.open(b.mem, ex, ey, ez, px + d[0] * 0.01, py + d[1] * 0.01, pz + d[2] * 0.01, nx, ny, nz)) continue;
+                best = f; bow = low; bl = l;
+            }
+            if (known) bend = bow;
+            return best;
+        }
+        /** The way I look this very moment does it. */
+        private boolean aimed() {
+            double[] v = Vision.dir(b.me.yaw(), b.me.pitch()); if (Math.abs(v[1]) <= 1.02 * Math.max(Math.abs(v[0]), Math.abs(v[2]))) return false;
+            if (v[1] < 0 == (way == 0) != bend) return false;
+            if (toward >= 2) { int[] w = Avatar.FACE[toward]; return v[0] * w[0] + v[2] * w[2] > 1.05 * Math.abs(w[0] != 0 ? v[2] : v[0]); }
+            return true;
+        }
+        /** Front up or down: it depends on where I stand, how steeply I look and whether I crouch. */
+        private R upright(Out out) {
+            if (b.me.menu() != null) { b.me.closeMenu(); return R.RUN; }
+            int f = b.nav.state == Nav.State.MOVING && !b.me.onGround() ? -1 : steep(b.me.x(), b.me.eyeY(), b.me.z(), b.me.reach() - 0.1, true);
+            if (f >= 0 && b.occupied(x, y, z) == null) {
+                b.nav.stop(); still = bend == wasBent ? still + 1 : 0; wasBent = bend;
+                b.hands.crouch = bend; b.hands.gate = () -> still > 2 && aimed();
+                b.hands.place(out, x, y, z, v -> v.id.equals(item), false, f);
+                out.sneak = bend; b.hands.crouch = null; b.hands.gate = null;
+                if (++work > 120) { work = 0; poor.add(P.pack(P.floor(b.me.x()), P.floor(b.me.y() + 0.01), P.floor(b.me.z()))); if (++tries > 4) return fail("I cannot aim so that it looks " + SIDE.get(way)); }
+                return R.RUN;
+            }
+            List<Goal> gs = new ArrayList<>(); boolean b0 = bend;
+            for (int dy = -4; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int cx = x + dx, cy = y + dy, cz = z + dz; if (dx == 0 && dz == 0 && dy <= 0 && dy > -2 || poor.contains(P.pack(cx, cy, cz))) continue;
+                if (b.mem.info(cx, cy, cz).is(Cells.FULL) || b.mem.info(cx, cy + 1, cz).height > 0) continue;
+                Cells.Info u = b.mem.info(cx, cy - 1, cz); if (b.mem.known(cx, cy - 1, cz) && u.height <= 0) continue;
+                for (double eye : new double[] {1.62, 1.27}) { int g = steep(cx + 0.5, cy + eye, cz + 0.5, b.me.reach() - 0.3, true); if (g >= 0 && bend == eye < 1.5) { gs.add(new Goal.At(cx, cy, cz)); break; } }
+            }
+            bend = b0;
+            if (gs.isEmpty()) {
+                if (P.dist(P.pack(x, y, z), b.me.x(), b.me.eyeY(), b.me.z()) < 7 && peek < 15) { peek++; out.lookAt(b.me, x + 0.5, y, z + 0.5); return R.RUN; }
+                if (peek == 0 && ++peeked < 200) { Nav.State s = walk(b, out, new Goal.Near(x, y, z, 3), travel(b)); if (s == Nav.State.MOVING) return R.RUN; b.nav.stop(); peek = 1; return R.RUN; }
+                // nothing beside it that can be clicked like that: a block below it for the while
+                if (!propped && b.mem.known(x, y - 1, z) && b.mem.info(x, y - 1, z).is(Cells.AIR) && b.bag.countBuilding() > 0) { propped = true; prop = P.pack(x, y - 1, z); peek = 0; b.push(new Place(b, b.bag.building(), x, y - 1, z, false), "something to lay it against"); return R.RUN; }
+                return fail("nowhere to stand from where it would look " + SIDE.get(way));
+            }
+            Nav.State s = walk(b, out, new Goal.Any(gs), travel(b));
+            if (s == Nav.State.ARRIVED) { poor.add(P.pack(P.floor(b.me.x()), P.floor(b.me.y() + 0.01), P.floor(b.me.z()))); b.nav.stop(); if (++tries > 8) return fail("nowhere to stand from where it would look " + SIDE.get(way)); }
+            if (s == Nav.State.FAILED) { String t = b.nav.why; b.nav.stop(); if (++tries > 4) return fail(t); }
+            return R.RUN;
+        }
+        private long prop = Long.MIN_VALUE; private boolean gone;
         /** From where I stand it comes out looking the way it should. */
         private boolean right() {
             if (way < 0) return true;
@@ -691,9 +772,21 @@ public final class Tasks {
             if (b.mem.info(s[0], s[1], s[2]).is(Cells.INTERACT)) in = -in; // crouching turns it round
             return in > 0.3 && in * 0.9 > Math.abs(ly) && in * 0.9 > Math.abs(w[0] != 0 ? lz : lx);
         }
+        /** With the eye there a side of a neighbour is to be seen, and I look the way that makes it face as wanted. */
+        private boolean looks(double ex, double ey, double ez) {
+            int[] w = Avatar.FACE[way];
+            for (int f = 0; f < 6; f++) {
+                int[] d = Avatar.FACE[f]; int nx = x - d[0], ny = y - d[1], nz = z - d[2]; Cells.Info n = b.mem.info(nx, ny, nz); if (!b.mem.known(nx, ny, nz) || !b.hands.grips(n) || n.is(Cells.INTERACT)) continue;
+                double px = nx + 0.5 + d[0] * 0.5, py = ny + 0.5 + d[1] * 0.5, pz = nz + 0.5 + d[2] * 0.5, lx = px - ex, ly = py - ey, lz = pz - ez, in = -(lx * w[0] + lz * w[2]);
+                if (Math.sqrt(lx * lx + ly * ly + lz * lz) > b.me.reach() - 0.3 || -(lx * d[0] + ly * d[1] + lz * d[2]) <= 0.02) continue;
+                if (in > 0.3 && in * 0.85 > Math.abs(ly) && in * 0.85 > Math.abs(w[0] != 0 ? lz : lx) && Goal.open(b.mem, ex, ey, ez, px + d[0] * 0.01, py + d[1] * 0.01, pz + d[2] * 0.01, nx, ny, nz)) return true;
+            }
+            return false;
+        }
         public Place(Brain b, String item, int x, int y, int z, boolean floorOnly) {
             super(b, "place"); this.item = item; this.x = x; this.y = y; this.z = z; this.floorOnly = floorOnly;
             note = item; at(P.pack(x, y, z));
+            if (item.endsWith("pointed_dripstone") && b.mem.info(x, y + 1, z).is(Cells.FULL)) only = 0;
         }
         public R tick(Out out) {
             Cells.Info i = b.mem.info(x, y, z);
@@ -702,8 +795,17 @@ public final class Tasks {
             if (b.foreign(x, z)) return fail("claimed by " + b.whose(x, z));
             if (work > 0 && i.is(Cells.CONTAINER) && i.id.equals("minecraft:chest") && item.equals(i.id) && !i.prop("type").equals("left") && !i.prop("type").equals("right") && b.chests.get(b.me.dimension(), P.pack(x, y, z)) == null) b.chests.fresh(b.me.dimension(), P.pack(x, y, z), i.id, 27);
             if (work > 0) b.laid(x, y, z);
-            if (b.mem.known(x, y, z) && !i.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER)) return work > 0 ? done("placed " + item) : fail("something is already there: " + i.id);
+            if (b.mem.known(x, y, z) && !i.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER)) {
+                if (work > 0 && prop != Long.MIN_VALUE && !gone) { gone = true; b.laid(P.x(prop), P.y(prop), P.z(prop)); b.push(new Mine(b, P.x(prop), P.y(prop), P.z(prop)), "the block it was laid against"); return R.RUN; }
+                return work > 0 || drop ? done("placed " + item) : fail("something is already there: " + i.id);
+            }
             if (b.bag.count(item) == 0) return fail("I have no " + item);
+            // over a depot or a belt: that one is clicked from above, crouching, and the thing hangs two above it looking down
+            if (way == 0 && DEPOT.matcher(item).matches() && b.mem.info(x, y - 2, z).id.matches("create:(depot|belt)") && b.mem.info(x, y - 1, z).is(Cells.AIR)) {
+                if (drop && ++tries > 2) return fail("clicking the " + Names.path(b.mem.info(x, y - 2, z).id) + " below it does not hang it there");
+                drop = true; b.push(new Work.UseOn(b, item, x, y - 2, z, "up", 1).crouching(toward), "it hangs over that"); return R.RUN;
+            }
+            if (upright()) return upright(out);
             double d = P.dist(P.pack(x, y, z), b.me.x(), b.me.eyeY(), b.me.z());
             boolean inside = Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 0.8 && y - b.me.y() > -0.9 && y - b.me.y() < 1.8;
             boolean seed = floorOnly && (item.endsWith("_seeds") || item.equals("minecraft:carrot") || item.equals("minecraft:potato"));
@@ -715,6 +817,8 @@ public final class Tasks {
                 if (s != Nav.State.MOVING) b.nav.stop();
                 return R.RUN;
             }
+            // only cables or chests beside it: against those then, crouching, so that none opens
+            if (!floorOnly && only < 0) only = b.hands.loose(x, y, z) ? Hands.LOOSE : -1;
             boolean within = d < b.me.reach() && b.hands.support(x, y, z, floorOnly, only) != null && right();
             // half way through a jump is no moment to stop climbing
             if (within && work == 0 && !b.me.onGround() && !b.me.inWater() && !b.me.climbing() && b.nav.state == Nav.State.MOVING) { b.nav.tick(out); return R.RUN; }
@@ -746,12 +850,16 @@ public final class Tasks {
                 if (floorOnly && f != 1 || only >= 0 && f != only) continue;
                 int[] q = Avatar.FACE[f];
                 Cells.Info n = b.mem.info(x - q[0], y - q[1], z - q[2]);
-                if (n.is(Cells.FULL) && !n.is(Cells.DOOR) || only >= 0 && n.height > 0.5f || f == 1 && (!b.mem.known(x, y - 1, z) || n.height > 0.8f)) gs.add(new Goal.Face(x - q[0], y - q[1], z - q[2], f, 3.9, b.mem, -999));
+                if (n.is(Cells.FULL) && !n.is(Cells.DOOR) || only >= 0 && n.height > 0.5f || only == Hands.LOOSE && b.hands.grips(n) || f == 1 && (!b.mem.known(x, y - 1, z) || n.height > 0.8f)) gs.add(new Goal.Face(x - q[0], y - q[1], z - q[2], f, 3.9, b.mem, -999));
             }
             if (seed) gs.add(new Goal.At(x, y, z)); // among tall wheat only from right on top of it
             if (way >= 0) {
                 gs.clear(); int[] w = Avatar.FACE[way]; int fy = P.floor(b.me.y() + 0.01);
                 for (int k = tries == 0 ? 2 : 3; k <= 3; k++) for (int dy = -1; dy <= 1; dy++) gs.add(new Goal.At(x + w[0] * k, (Math.abs(fy - y) <= 3 ? fy : y) + dy, z + w[2] * k));
+                // and every other place from which a side of a neighbour can be clicked while I look the right way: over a lever, past a burner, from a step up
+                List<Goal> more = new ArrayList<>();
+                for (int k = 1; k <= 4; k++) for (int q = -2; q <= 2; q++) for (int dy = -4; dy <= 2; dy++) { int cx = x + w[0] * k + w[2] * q, cy = y + dy, cz = z + w[2] * k + w[0] * q; if (!b.mem.known(cx, cy, cz) || b.mem.info(cx, cy, cz).height > 0 || b.mem.info(cx, cy + 1, cz).height > 0 || b.mem.info(cx, cy - 1, cz).height <= 0 || poor.contains(P.pack(cx, cy, cz))) continue; if (looks(cx + 0.5, cy + 1.62, cz + 0.5)) more.add(new Goal.At(cx, cy, cz)); }
+                if (!more.isEmpty()) gs = more;
             }
             if ((gs.isEmpty() || !b.mem.known(x, y - 1, z)) && d < 7 && peek < 15) { peek++; out.lookAt(b.me, x + 0.5, y, z + 0.5); return R.RUN; } // have a look at the spot first
             Nav.State s = walk(b, out, gs.isEmpty() || tries > 2 && way < 0 ? new Goal.Near(x, y, z, tries == 0 ? 3 : 2) : new Goal.Any(gs), travel(b));
@@ -2694,16 +2802,17 @@ public final class Tasks {
         /** @return RUN while busy inside, DONE to close and move on. */
         abstract R inside(MenuView m, Out out);
         abstract void unreachable(String why);
-        public void pause() { if (b.me.menu() != null) b.me.closeMenu(); opened = false; there = false; b.nav.stop(); }
+        /** At the end of a job the terminal may be left open for the next one; whoever interrupts me shuts it himself. */
+        public void pause() { if (b.me.menu() != null && b.keptOpen == Long.MIN_VALUE) b.me.closeMenu(); opened = false; there = false; b.nav.stop(); }
         private final Set<Long> granted = new HashSet<>();
-        protected void begin(long p) { double way = p == Chests.PACK ? 0 : P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = 0; opened = false; calm = false; loads = 0; there = false; b.nav.stop(); if (p != Chests.PACK) at(p); }
+        protected void begin(long p) { double way = p == Chests.PACK ? 0 : P.dist(p, b.me.x(), b.me.y(), b.me.z()); if (way > 60 && granted.add(p)) b.grant((int) (way * 7)); box = p; clicks = tries = walkFails = near = slow = 0; shy.clear(); opened = false; calm = false; loads = 0; there = false; b.nav.stop(); if (p != Chests.PACK) at(p); }
         /** True when finished with this box. */
         protected boolean run(Out out) {
             int x = P.x(box), y = P.y(box), z = P.z(box);
             MenuView m = b.me.menu();
             // something else is open: the key works only without it
             if (b.keptOpen != Long.MIN_VALUE && m != null) {
-                if (b.keptOpen != box) { b.shutKept(); wait = b.tick + 6; return false; }
+                if (b.keptOpen != box) { b.shutKept("next is another chest, " + name); wait = b.tick + 6; return false; }
                 b.keptOpen = Long.MIN_VALUE; opened = true; fresh.clear(); wait = b.tick + 3 + b.rnd.nextInt(3); slowly = 0; return false;
             }
             if (m != null && box == Chests.PACK && !m.pack) { if (b.tick >= wait) { b.me.closeMenu(); wait = b.tick + 6; } return false; }
@@ -2719,7 +2828,7 @@ public final class Tasks {
                 if (m.terminal && !calm) { calm = true; slowly = b.tick + 12; return false; }
                 calm = false; loads = 0;
                 // one thing after the other at the same terminal: nobody closes and opens it each time
-                if (m.terminal && !m.pack && box != Chests.PACK && !swift() && (b.hasTask("get") || b.hasTask("cannon"))) { b.keptOpen = box; b.keptAt = b.tick; opened = false; return true; }
+                if (m.terminal && !m.pack && box != Chests.PACK && !swift() && (b.hasTask("get") || b.hasTask("cannon"))) { b.keptOpen = box; b.keptAt = b.tick; b.keptIdle = 0; opened = false; return true; }
                 b.me.closeMenu();
                 wait = b.tick + 5;
                 return true;
@@ -2743,14 +2852,17 @@ public final class Tasks {
                 b.push(new Descend(b, x + 1, y, z).within(420), "down to the chest"); return false;
             }
             // buried, or under our own feet: walking round it for ever helps nobody
-            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && ++near > 200) { if (freeUp()) return false; if (near == 201 || near == 301) { Avatar.Cross q = b.me.cross(); b.log("not open yet: " + b.mem.info(x, y, z).id + " " + x + " " + y + " " + z + " from " + String.format(Locale.ROOT, "%.2f %.2f %.2f", b.me.x(), b.me.y(), b.me.z()) + ", there " + there + ", clicks " + clicks + ", way " + b.nav.state + " " + b.nav.why + ", crosshair " + (q == null ? "nothing" : q.block() ? b.mem.info(q.x(), q.y(), q.z()).id + " " + q.x() + " " + q.y() + " " + q.z() : "a creature") + ", holding " + b.bag.held().id + ", from the other side then"); there = false; back = true; b.nav.stop(); } if (near > 400) { unreachable("I cannot get at it"); return true; } }
+            if (b.me.onGround() && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 7 && (slow == 0 || b.tick >= wait) && (b.nav.state != Nav.State.MOVING || there || b.tick % 3 == 0) && ++near > 200) { if (freeUp()) return false; if (near == 201 || near == 301) { Avatar.Cross q = b.me.cross(); b.log("not open yet: " + b.mem.info(x, y, z).id + " " + x + " " + y + " " + z + " from " + String.format(Locale.ROOT, "%.2f %.2f %.2f", b.me.x(), b.me.y(), b.me.z()) + ", there " + there + ", clicks " + clicks + ", way " + b.nav.state + " " + b.nav.why + ", crosshair " + (q == null ? "nothing" : q.block() ? b.mem.info(q.x(), q.y(), q.z()).id + " " + q.x() + " " + q.y() + " " + q.z() : "a creature") + ", holding " + b.bag.held().id + ", from the other side then"); there = false; back = true; b.nav.stop(); } if (near > 400) { unreachable("I cannot get at it"); return true; } }
             if (there && b.me.y() > y + 0.3 && Math.hypot(x + 0.5 - b.me.x(), z + 0.5 - b.me.z()) < 1.0) there = false;
             if (there && !Goal.canReach(b.mem, b.me.x(), b.me.eyeY(), b.me.z(), x, y, z, b.me.reach() - 0.3)) there = false;
+            if (there && slow > 0 && b.tick < wait) { b.nav.stop(); b.rest(out); aliveNow(); return false; }
             if (there) {
                 // something in the line of sight, or on the lid: what am I looking at? Out of the way with it
                 long bar = Long.MIN_VALUE;
                 Avatar.Cross c = b.me.cross();
-                if (c != null && c.block() && !(c.x() == x && c.y() == y && c.z() == z) && Math.hypot(c.x() + 0.5 - b.me.x(), c.z() + 0.5 - b.me.z()) < 4.5 && P.dist(P.pack(c.x(), c.y(), c.z()), x + 0.5, y + 0.5, z + 0.5) < 4.5) { if (++barred > 25) bar = P.pack(c.x(), c.y(), c.z()); }
+                if (c != null && c.block() && !(c.x() == x && c.y() == y && c.z() == z) && Math.hypot(c.x() + 0.5 - b.me.x(), c.z() + 0.5 - b.me.z()) < 4.5 && P.dist(P.pack(c.x(), c.y(), c.z()), x + 0.5, y + 0.5, z + 0.5) < 4.5) { if (++barred > 25 || barred > 10 && shy.size() < 7 && hidden(b.mem.info(c.x(), c.y(), c.z()), P.pack(c.x(), c.y(), c.z()))) bar = P.pack(c.x(), c.y(), c.z()); }
+                // a part of a machine that stays where it is hides it from here: another side then
+                if (bar != Long.MIN_VALUE && hidden(b.mem.info(P.x(bar), P.y(bar), P.z(bar)), bar) && shy.size() < 7) { b.log(b.mem.info(P.x(bar), P.y(bar), P.z(bar)).id + " at " + P.str(bar) + " hides " + P.str(box) + " from here, another side"); shy.add(new double[] {b.me.x(), b.me.y(), b.me.z()}); b.goodSide.remove(box); b.hands.hidden = 0; barred = near = blind = 0; there = false; b.nav.stop(); return false; }
                 else if (clicks > 0 && b.mem.info(x, y, z).id.contains("chest") && b.mem.info(x, y + 1, z).is(Cells.OPAQUE)) bar = P.pack(x, y + 1, z);
                 if (bar != Long.MIN_VALUE && cleared < 5) {
                     Cells.Info q = b.mem.info(P.x(bar), P.y(bar), P.z(bar));
@@ -2764,7 +2876,10 @@ public final class Tasks {
                         return false;
                     }
                 }
-                if (b.hands.click(out, x, y, z)) { wait = b.tick + 30; if (++clicks > 3) { if (b.chests.get(b.me.dimension(), box) == null && b.mem.info(x, y, z).is(Cells.CONTAINER) && b.mem.info(x, y + 1, z).height <= 0 && !b.stations.inside(b.me.dimension(), x, y, z)) b.refused(x, z); unreachable("it will not open"); return true; } }
+                if (b.hands.click(out, x, y, z)) { if (!shy.isEmpty()) b.goodSide.put(box, P.pack(P.floor(b.me.x()), P.floor(b.me.y() + 0.01), P.floor(b.me.z()))); wait = b.tick + 30;
+                    // the server hangs, or is only slow: that is no reason to run to another one. Wait, and click again
+                    if (clicks >= 2 && (b.lagging() ? slow < 12 : slow < 1)) { slow++; wait = b.tick + 100; if (slow == 1) b.log("it does not open yet" + (b.lagging() ? ", the server lags" : "") + ", I wait for it"); return false; }
+                    if (++clicks > 3) { if (b.chests.get(b.me.dimension(), box) == null && b.mem.info(x, y, z).is(Cells.CONTAINER) && b.mem.info(x, y + 1, z).height <= 0 && !b.stations.inside(b.me.dimension(), x, y, z)) b.refused(x, z); unreachable("it will not open"); return true; } }
                 else if (b.tick - lastTry > 200 || b.hands.hidden > 15) { b.hands.hidden = 0; lastTry = b.tick; there = false; back = true; if (++tries > 3) { unreachable("cannot get the crosshair on it"); return true; } }
                 return false;
             }
@@ -2781,7 +2896,10 @@ public final class Tasks {
             Goal to = new Goal.Reach(x, y, z, 3.6, b.mem);
             // in the barrel room: to the one spot from which all of them can be opened
             if (tries == 0 && walkFails == 0 && b.room != null && b.room.has(b.me.dimension(), box)) to = new Goal.Near(b.room.x, b.room.y, b.room.z, 0);
-            Nav.State s = walk(b, out, tries > 0 && walkFails == 0 ? new Goal.Under(to, y) : to, travel(b));
+            Long good = shy.isEmpty() && walkFails == 0 ? b.goodSide.get(box) : null;
+            if (good != null) to = new Goal.At(P.x(good), P.y(good), P.z(good));
+            if (!shy.isEmpty()) to = new Goal.Except(new Goal.Reach(x, y, z, 4.2, b.mem), x + 0.5, z + 0.5, shy);
+            Nav.State s = walk(b, out, tries > 0 && walkFails == 0 && shy.isEmpty() ? new Goal.Under(to, y) : to, travel(b));
             if (s == Nav.State.FAILED) { b.nav.stop(); if (++walkFails > 1) { if (freeUp()) return false; unreachable(b.nav.why.isEmpty() ? "no way to it" : b.nav.why); return true; } }
             if (s == Nav.State.ARRIVED) {
                 b.nav.stop(); there = true;
@@ -2790,8 +2908,12 @@ public final class Tasks {
             }
             return false;
         }
+        /** From where I stood when something hid it that is to stay. */
+        private final List<double[]> shy = new ArrayList<>();
+        private boolean hidden(Cells.Info q, long p) { return q.is(Cells.MACHINE | Cells.CONTAINER) || q.id.startsWith("create:") || b.stations.inside(b.me.dimension(), P.x(p), P.y(p), P.z(p)); }
+        private void aliveNow() { b.stillThere(); }
         private boolean there, back; private long dug = Long.MIN_VALUE;
-        private int blind, barred, cleared;
+        private int blind, barred, cleared, slow;
         private int near;
         private long lastTry = b.tick;
     }
@@ -3001,7 +3123,7 @@ public final class Tasks {
             return R.RUN;
         }
         private void finish(MenuView m) { MenuView now = b.me.menu(); b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, now != null ? now : m); stall = 0; }
-        void unreachable(String why) { skip.add(box); b.missed(box); }
+        void unreachable(String why) { b.log("could not open " + P.str(box) + ": " + why); skip.add(box); b.missed(box); }
         public void pause() { super.pause(); split = null; }
         public R tick(Out out) {
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }
@@ -3043,6 +3165,8 @@ public final class Tasks {
         /** Leave this container alone. */
         Withdraw not(long pos) { if (pos != Long.MIN_VALUE) skip.add(pos); return this; }
         public Withdraw(Brain b, String id, int n, Long pos) { super(b, "withdraw"); this.id = id; this.n = left = Math.max(1, n); fixed = pos; note = n + " " + id; }
+        /** What I held of it before; when nothing of it came into my bag, whole stacks instead of parted ones. */
+        private int held = -1, none; private long looked;
         R inside(MenuView m, Out out) {
             brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
@@ -3064,7 +3188,7 @@ public final class Tasks {
                 return R.DONE;
             }
             ItemView i = m.slots.get(slot);
-            if (i.count <= left || left >= i.max && i.count > i.max) { b.me.click(slot, 0, Avatar.Click.QUICK); left -= Math.min(i.count, i.max); }
+            if (i.count <= left || left >= i.max && i.count > i.max || none > 0) { b.me.click(slot, 0, Avatar.Click.QUICK); left -= Math.min(i.count, i.max); }
             else {
                 int to = -1;
                 for (int s = 35; s >= 0; s--) if (b.me.bag().get(s).empty()) { to = m.mine[s]; break; }
@@ -3074,7 +3198,7 @@ public final class Tasks {
             }
             return R.RUN;
         }
-        void unreachable(String why) { skip.add(box); b.missed(box); }
+        void unreachable(String why) { b.log("could not open " + P.str(box) + ": " + why); skip.add(box); b.missed(box); }
         public void pause() { super.pause(); split = null; }
         private int shortcuts, count = -1;
         /** A tree or a rock on the way may be a good deal closer than the chest. */
@@ -3090,7 +3214,16 @@ public final class Tasks {
         public R tick(Out out) {
             if (box != Long.MIN_VALUE && b.tick % 40 == 0 && near(box)) return R.RUN;
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }
+            if (left <= 0 && b.bag.count(id) <= held) {
+                // it looked as if I had taken it, and there is none of it in my bag
+                if (looked == 0) looked = b.tick + 30;
+                if (b.tick < looked) return R.RUN;
+                looked = 0; b.log("the " + id + " did not come into my bag");
+                if (++none > 2) return fail("it does not come out of there: " + n + " " + id);
+                left = n; return R.RUN;
+            }
             if (left <= 0) return done("took " + n + " " + id);
+            if (held < 0) held = b.bag.count(id);
             if (b.bag.free() == 0 && (room >= 4 || low() < 0)) return fail("bag is full");
             if (fixed != null) { if (skip.contains(fixed)) return fail("could not get " + left + " more " + id + " from there"); begin(fixed); return R.RUN; }
             Chests.Rec c = b.chests.with(id, b.me.dimension(), b.me.x(), b.me.y(), b.me.z(), skip);
@@ -3164,7 +3297,7 @@ public final class Tasks {
             finish(m);
             return R.DONE;
         }
-        void unreachable(String why) { skip.add(box); b.missed(box); note = why; }
+        void unreachable(String why) { b.log("could not open " + P.str(box) + ": " + why); skip.add(box); b.missed(box); note = why; }
         public void pause() { super.pause(); split = null; dropped = false; }
         public R tick(Out out) {
             if (box != Long.MIN_VALUE) { if (run(out)) box = Long.MIN_VALUE; return R.RUN; }
@@ -3480,7 +3613,7 @@ public final class Tasks {
             if (phase == 0) { phase = 1; next = b.tick + 4; return R.RUN; }
             if (!ready) { phase = 0; return R.RUN; }
             ItemView r = v.slots.get(0);
-            if (r.empty()) { if (++waits > 12) { err = "the game does not accept recipe " + m.recipe; waits = 0; return R.DONE; } return R.RUN; }
+            if (r.empty()) { if (++waits > (b.lagging() ? 80 : 12)) { err = "the game does not accept recipe " + m.recipe; waits = 0; return R.DONE; } return R.RUN; }
             if (!r.id.equals(m.item) && ++waits < 8) return R.RUN; // the last pieces are still on their way out: a button for a moment, not bricks
             if (!r.id.equals(m.item)) { waits = 0; if (b.recipes.pack != null) b.recipes.pack.unfit(m.recipe, m.item, m.pick); err = "that made " + r.id + " instead of " + m.item; return R.DONE; }
             waits = 0;
@@ -3522,7 +3655,7 @@ public final class Tasks {
                 Map<String, Integer> l = Terminal.lack(b, needs()); l.replaceAll((k, v) -> Math.min(v, b.chests.total(k, b.me.dimension()))); l.values().removeIf(v -> v <= 0);
                 if (!l.isEmpty()) { b.push(new Fetch(b, l).keep(needs().keySet()), "for crafting " + m.item); return R.RUN; }
             }
-            if (b.keptOpen != Long.MIN_VALUE && box == Long.MIN_VALUE) { b.shutKept(); return R.RUN; }
+            if (b.keptOpen != Long.MIN_VALUE && box == Long.MIN_VALUE) { b.shutKept("next is " + m.item + ", not at the terminal"); return R.RUN; }
             if (m.grid.small()) {
                 MenuView v = b.me.menu();
                 if (v == null) {

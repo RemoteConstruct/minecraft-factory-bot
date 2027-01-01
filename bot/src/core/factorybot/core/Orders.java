@@ -38,7 +38,7 @@ public final class Orders {
         spec("move_store", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("craft", "!what w", "count i 1 2304");
         spec("smelt", "!what w", "count i 1 64");
-        spec("place", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
+        spec("place", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "face w");
         spec("mine", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("follow", "!who w");
         spec("idle", "seconds i 0 7200");
@@ -51,7 +51,8 @@ public final class Orders {
         spec("plan", "what w", "step w");
         spec("claim", "what w", "radius i 0 8");
         spec("build", "!what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "rotation i 0 270");
-        spec("finish", "what w");
+        spec("finish", "what w"); spec("next");
+        spec("tank", "!what w", "count i 1 64");
         spec("cannon", "what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "file w");
         spec("farm"); spec("home_bed"); spec("sleep"); spec("shelter"); spec("go_home"); spec("recover_items", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
@@ -60,6 +61,7 @@ public final class Orders {
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("need", "!what w", "count i 1 100000");
         spec("sethome"); spec("map"); spec("stop"); spec("pause"); spec("resume"); spec("status");
+        spec("leave", "what w", "time w", "minutes i 1 1440", "quit w"); spec("quit", "what w", "time w", "minutes i 1 1440");
     }
     /** Argument names in the order they are typed, empty for unknown tasks. */
     public static List<String> argNames(String task) { List<Arg> l = SPEC.get(task); return l == null ? List.of() : l.stream().map(Arg::name).toList(); }
@@ -97,10 +99,11 @@ public final class Orders {
             if (!MODES.contains(o.mode)) throw new Bad("mode must be replace, push or queue");
             JsonObject a = !j.has("args") ? new JsonObject() : j.get("args").isJsonObject() ? j.getAsJsonObject("args") : null;
             if (a == null) throw new Bad("args must be an object");
-            for (String k : a.keySet()) {
+            for (String key : a.keySet()) {
+                String k = key.equals("facing") && !a.has("face") ? "face" : key;
                 Arg s = spec.stream().filter(x -> x.name.equals(k)).findFirst().orElseThrow(() -> new Bad("unknown argument " + k.replaceAll("[^A-Za-z0-9_]", "?") + " for " + o.task));
-                if (!a.get(k).isJsonPrimitive()) throw new Bad(k + " must be a plain value");
-                String v = a.get(k).getAsString();
+                if (!a.get(key).isJsonPrimitive()) throw new Bad(k + " must be a plain value");
+                String v = a.get(key).getAsString();
                 if (s.type == 'i' && v.endsWith(".0")) v = v.substring(0, v.length() - 2);
                 o.args.put(k, value(s, v));
             }
@@ -146,6 +149,7 @@ public final class Orders {
         List<Arg> spec = SPEC.get(o.task);
         if (spec == null) throw new Bad("I do not know \"" + p[0] + "\". Try: " + String.join(", ", SPEC.keySet()));
         List<Arg> order = spec;
+        if (Set.of("leave", "quit").contains(o.task) && p.length > 3) p = new String[] {p[0], p[1], String.join("", Arrays.copyOfRange(p, 2, p.length))}; // in 2h 30m
         if (o.task.equals("goto") && p.length == 3) order = List.of(spec.get(0), spec.get(2)); // goto x z
         if (o.task.equals("cannon") && p.length == 3 && !p[2].matches("-?\\d+")) order = List.of(spec.get(0), spec.get(4)); // cannon print name
         if (p.length - 1 > order.size()) throw new Bad("too many words for " + o.task);
@@ -163,6 +167,8 @@ public final class Orders {
             case "gather" -> Tasks.gather(b, o.s("what"), null, o.i("count", 16));
             case "hunt" -> new Tasks.Hunt(b, o.i("count", 3));
             case "finish" -> Finish.make(b, o);
+            case "next" -> new Feeder(b, false).load(o.s("what")).fire(true);
+            case "tank" -> new PackTank.Up(b, Names.path(o.s("what")).replace("_bucket", ""), o.i("count", 1));
             case "cannon" -> "verify".equals(o.s("what")) ? Inspect.make(b, o) : new Feeder(b, "check".equals(o.s("what"))).at_("fix".equals(o.s("what")), o.i("x") == null || o.i("y") == null || o.i("z") == null ? null : new int[] {o.i("x"), o.i("y"), o.i("z")}).load(Set.of("load", "print").contains("" + o.s("what")) ? o.s("file") == null ? "" : o.s("file") : null).fire("print".equals(o.s("what")));
             case "scan_chests" -> new Tasks.ScanChests(b, o.i("radius", 48));
             case "deposit" -> new Tasks.Deposit(b, o.s("what"), o.i("count", 0), pos);
@@ -170,7 +176,7 @@ public final class Orders {
             case "move_store" -> new MoveStore(b, pos);
             case "craft" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "smelt" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
-            case "place" -> new Tasks.Place(b, o.s("what"), o.i("x"), o.i("y"), o.i("z"), false);
+            case "place" -> new Tasks.Place(b, o.s("what"), o.i("x"), o.i("y"), o.i("z"), false).facing(o.s("face") == null ? "" : o.s("face"));
             case "use" -> new Work.UseOn(b, Set.of("hand", "nothing", "empty").contains(o.s("what")) || o.s("what").endsWith(":hand") ? "" : o.s("what").contains(":") ? o.s("what") : "minecraft:" + o.s("what"), o.i("x"), o.i("y"), o.i("z"), o.s("face") == null ? "" : o.s("face"), o.i("times", 1));
             case "pour" -> { String k = o.s("what"); k = k.contains("lava") ? "minecraft:lava_bucket" : "minecraft:water_bucket"; yield new Work.Pour(b, k, o.i("x"), o.i("y"), o.i("z")); }
             case "mine" -> new Tasks.Mine(b, o.i("x"), o.i("y"), o.i("z"));

@@ -178,6 +178,7 @@ public final class PathSearch {
         if (o.wetCost > 0 && wet(w.info(x, y, z))) c += o.wetCost;
         if (w.info(x, y, z).id.endsWith("bubble_column")) c += 120; // it pulls down
         if (w.info(x, y, z).is(Cells.CROP)) c += 6; // do not trample fields
+        if (Goal.carries(w, x, y, z)) c += 10; // it carries me off
         if (o.avoidDark) { int l = w.light(x, y, z); if (l >= 0 && l < 4) c += 2; }
         if (!o.badSpots.isEmpty()) c += o.badSpots.get(P.pack(x, y, z));
         return c;

@@ -37,6 +37,33 @@ final class Control {
     void hold(Minecraft mc) { if (!hold) { was = mc.options.pauseOnLostFocus; hold = true; } }
     /** Puts the player's own setting back. */
     void release(Minecraft mc) { if (hold) { hold = false; mc.options.pauseOnLostFocus = was; } }
+    /** Should the game hang on its way out, its process is ended a minute after the world is gone and saved. Before that never. */
+    private static void halt(Minecraft mc) {
+        Thread t = new Thread(() -> {
+            long out = 0;
+            try {
+                while (true) {
+                    Thread.sleep(1000);
+                    boolean gone = mc.level == null && mc.getSingleplayerServer() == null;
+                    if (!gone) out = 0; else if (out == 0) out = System.nanoTime(); else if (System.nanoTime() - out > 63_000_000_000L) break;
+                }
+            } catch (InterruptedException e) { return; }
+            FactoryBot.LOG.warn("Factory Bot: the game did not close by itself within a minute, ending it");
+            try { Thread.sleep(300); } catch (InterruptedException e) { /* now then */ }
+            Runtime.getRuntime().halt(0);
+        }, "factorybot-goodbye");
+        t.setDaemon(true); t.start();
+    }
+    /** He set a time for it, on any world or server: the same way as the button in the pause menu, and closing the game as the button on the title. */
+    void goodbye(Minecraft mc, boolean close) {
+        FactoryBot.LOG.info("Factory Bot: it is time, leaving{}", close ? " and closing the game" : "");
+        if (close) { quit = true; calm = 0; halt(mc); }
+        if (mc.level == null) return;
+        boolean own = mc.isLocalServer(); var d = mc.getCurrentServer();
+        release(mc); mc.level.disconnect();
+        if (own) mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel"))); else mc.disconnect();
+        TitleScreen t = new TitleScreen(); mc.setScreen(own || d == null || d.isRealm() ? t : new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(t));
+    }
     private void leave(Minecraft mc) {
         release(mc);
         mc.level.disconnect();

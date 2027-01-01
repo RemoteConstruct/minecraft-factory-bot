@@ -52,9 +52,11 @@ public final class Stations implements Resolver.Ready {
     }
     /** One that stands. x y z is its lowest corner. */
     public static final class Built {
-        public String id = "", dim = "", trouble = "";
+        public String id = "", dim = "", trouble = ""; /** When I noticed it. Not saved. */ long since = -1;
         public int x, y, z, turns;
         public boolean tested;
+        /** Only a hand crank turns it, and that one he has to turn. */
+        public boolean cranked;
         /** Batches in a row that went wrong; not saved. */
         public int stalls;
         /** When the chest of a farm was emptied last. Not saved. */
@@ -145,7 +147,7 @@ public final class Stations implements Resolver.Ready {
     public Built find(String station, String heat, Set<String> fluids) {
         Built r = null, by = null;
         boolean cold = heat.isEmpty() || heat.equals("none");
-        for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.station.contains(station) && m.heats(heat) && m.flows(fluids)) { if (Own.hand(m)) { if (by == null || !cold && !m.heat.equals("none")) by = b; continue; } if (!cold || m.heat.equals("none")) return b; if (r == null) r = b; } }
+        for (Built b : built) { Module m = modules.get(b.id); if (m != null && b.tested && b.trouble.isEmpty() && b.dim.equals(dim) && m.station.contains(station) && m.heats(heat) && m.flows(fluids)) { if (Own.hand(m)) { if (by == null || by.cranked && !b.cranked || by.cranked == b.cranked && !cold && !m.heat.equals("none")) by = b; continue; } if (!cold || m.heat.equals("none")) return b; if (r == null) r = b; } }
         return r == null ? by : r; // one that is fed by hand only when there is no other; a heated one also does cold work, but needs no fuel then
     }
     /** The generator that can make this. */
@@ -175,11 +177,17 @@ public final class Stations implements Resolver.Ready {
 
     public JsonArray toJson() {
         JsonArray a = new JsonArray();
-        for (Built b : built) { if (b.id.equals(Wall.ID)) continue; JsonObject o = new JsonObject(); o.addProperty("id", b.id); o.addProperty("dimension", b.dim); o.addProperty("x", b.x); o.addProperty("y", b.y); o.addProperty("z", b.z); o.addProperty("turns", b.turns); o.addProperty("tested", b.tested); o.addProperty("after", b.after); o.addProperty("trouble", b.trouble); o.addProperty("fluid", b.fluid); if (b.lever) o.addProperty("lever", true); a.add(o); }
+        for (Built b : built) { if (b.id.equals(Wall.ID)) continue; JsonObject o = new JsonObject(); o.addProperty("id", b.id); if (b.cranked) o.addProperty("cranked", true); o.addProperty("dimension", b.dim); o.addProperty("x", b.x); o.addProperty("y", b.y); o.addProperty("z", b.z); o.addProperty("turns", b.turns); o.addProperty("tested", b.tested); o.addProperty("after", b.after); o.addProperty("trouble", b.trouble); o.addProperty("fluid", b.fluid); if (b.lever) o.addProperty("lever", true); a.add(o); }
         return a;
+    }
+    /** Not the machine's fault: I did not get at something or did not hit it. */
+    static boolean mine(String why) { return why.matches("(?s).*(I cannot get at it|cannot get (to|at|the crosshair)|no way (there|to)|it took too long|it keeps closing|stuck: nothing happened|a clear look).*"); }
+    /** What went wrong by my own clumsiness is worth another try after ten minutes, and with a new build of me at once. */
+    void again(long tick) {
+        for (Built b : built) if (!b.trouble.isEmpty() && mine(b.trouble) && (b.since < 0 || tick - b.since > 12000 || tick < b.since)) { b.trouble = ""; b.stalls = 0; b.tested = true; b.since = tick; }
     }
     public void fromJson(JsonArray a) {
         built.clear();
-        for (JsonElement e : a) { JsonObject o = e.getAsJsonObject(); Built b = new Built(); b.id = o.get("id").getAsString(); b.dim = o.get("dimension").getAsString(); b.x = o.get("x").getAsInt(); b.y = o.get("y").getAsInt(); b.z = o.get("z").getAsInt(); b.turns = o.get("turns").getAsInt(); b.tested = o.get("tested").getAsBoolean(); b.after = o.get("after").getAsInt(); b.trouble = str(o, "trouble", ""); b.fluid = str(o, "fluid", ""); b.lever = o.has("lever") && o.get("lever").getAsBoolean(); built.add(b); }
+        for (JsonElement e : a) { JsonObject o = e.getAsJsonObject(); Built b = new Built(); b.id = o.get("id").getAsString(); b.cranked = o.has("cranked"); b.dim = o.get("dimension").getAsString(); b.x = o.get("x").getAsInt(); b.y = o.get("y").getAsInt(); b.z = o.get("z").getAsInt(); b.turns = o.get("turns").getAsInt(); b.tested = o.get("tested").getAsBoolean(); b.after = o.get("after").getAsInt(); b.trouble = str(o, "trouble", ""); b.fluid = str(o, "fluid", ""); b.lever = o.has("lever") && o.get("lever").getAsBoolean(); built.add(b); }
     }
 }
