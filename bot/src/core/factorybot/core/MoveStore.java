@@ -28,8 +28,8 @@ public final class MoveStore extends Task {
             case 0 -> {
                 if (to == null) return fail("say where the new store is: /bot move_store x y z");
                 Chests.Rec best = null; for (Chests.Rec r : b.chests.all.values()) if (r.pos != Chests.PACK && r.pos != to && r.dim.equals(b.me.dimension()) && Chests.terminal(r) && !r.items.isEmpty() && (best == null || r.items.size() > best.items.size())) best = r;
-                if (best == null) return fail("I know no storage terminal with anything in it. Scan it first");
-                from = best.pos; phase = 1;
+                if (best == null && !(b.me.hasPack() && b.chests.get(b.me.dimension(), to) != null)) return fail("I know no storage terminal with anything in it. Scan it first");
+                from = best == null ? Long.MIN_VALUE : best.pos; phase = 1;
                 if (b.me.hasPack()) b.push(new Tasks.LookInPack(b).within(30), "what is in my backpack");
                 look(to, "looking into the new store");
                 // room in the bag makes every round bigger: my odds and ends wait in the backpack
@@ -38,7 +38,7 @@ public final class MoveStore extends Task {
             case 1 -> { if (rec(to) == null) return ++stale > 2 ? fail("I cannot open the new store at " + P.str(to)) : retry(to); own = b.me.hasPack() && b.chests.pack() != null ? new HashMap<>(b.chests.pack().items) : new HashMap<>();
                 // a load from a move that was broken off: what the old store or the new one holds too belongs to them, not to me
                 for (var e : own.entrySet()) if (e.getValue() > 0 && (rec(from) != null && rec(from).items.containsKey(e.getKey()) || rec(to).items.containsKey(e.getKey()))) { kinds.add(e.getKey()); e.setValue(0); }
-                if (Chests.terminal(rec(to)) && rec(to).items.keySet().containsAll(rec(from).items.keySet()) && sum(to) >= sum(from)) return fail("that is the same store: both list the same things"); mine.clear(); mine.putAll(bag()); phase = 2; loads = 0; stale = 0; look(from, "looking into the old store"); }
+                if (rec(from) != null && Chests.terminal(rec(to)) && rec(to).items.keySet().containsAll(rec(from).items.keySet()) && sum(to) >= sum(from)) return fail("that is the same store: both list the same things"); mine.clear(); mine.putAll(bag()); loads = 0; stale = 0; count(); if (packed.values().stream().mapToInt(i -> i).sum() >= 256 || rec(from) == null) { phase = 7; return R.RUN; } phase = 2; look(from, "looking into the old store"); }
             // one bagful, most of a kind first and all of it in a row: the backpack lays eight stacks of a kind into one place. Rubble comes last
             case 2 -> {
                 load.clear(); int room = b.bag.free() - 2;
@@ -64,7 +64,7 @@ public final class MoveStore extends Task {
             case 5 -> { Set<String> ids = new HashSet<>(); for (String k : bag().keySet()) if (extra(k) > 0 && kinds.contains(k)) ids.add(k); before = total(ids); if (ids.isEmpty()) { phase = 7; return R.RUN; } phase = 6; load.clear(); for (String k : ids) load.put(k, extra(k)); if (!over().isEmpty()) { b.push(new Tasks.Deposit(b, "the store", 0, to).these(over()).leave(mine), "into the new store"); return R.RUN; } for (String k : ids) if (mine.getOrDefault(k, 0) > 0) { b.push(new Tasks.Deposit(b, k, extra(k), to), "into the new store"); ids.remove(k); break; } if (!ids.isEmpty()) b.push(new Tasks.Deposit(b, "the store", 0, to).these(ids), "into the new store"); }
             case 6 -> { int d = before - total(load.keySet()); moved += Math.max(0, d); if (d <= 0) { if (++stale > 3) return fail("the new store takes nothing more. " + moved + " things are over there, the rest of this load is in my bag and backpack"); } else stale = 0; phase = 5; }
             case 7 -> {
-                count(); if (packed.isEmpty()) { trips++; phase = 2; loads = 0; load.clear(); look(from, "looking into the old store"); return R.RUN; }
+                count(); if (packed.isEmpty()) { trips++; if (rec(from) == null || rec(from).items.isEmpty()) { phase = 9; return R.RUN; } phase = 2; loads = 0; load.clear(); look(from, "looking into the old store"); return R.RUN; }
                 int room = b.bag.free() - 2; load.clear(); for (var e : packed.entrySet()) { int n = Math.min(e.getValue(), room * 64); if (n <= 0) break; load.put(e.getKey(), n); room -= (n + 63) / 64; }
                 if (load.isEmpty()) return fail("no free slot in my bag to unpack with");
                 was = bag(); phase = 8; b.push(new Tasks.Fetch(b, load).just(Chests.PACK).keep(load.keySet()), "out of the backpack");
