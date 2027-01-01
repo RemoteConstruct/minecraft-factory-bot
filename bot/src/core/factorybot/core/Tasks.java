@@ -2627,6 +2627,7 @@ public final class Tasks {
          */
         final boolean along(MenuView m) {
             Chests.Rec r = b.chests.all.values().stream().filter(c -> c.pos == box && c.dim.equals(b.me.dimension())).findFirst().orElse(null);
+            if (m.terminal || b.asked() || b.errand()) return false; // a store of his is where things belong, and on a job for him only what the job needs comes along
             if (box == Chests.PACK || more_ >= 30 || b.home == null || !b.home.dim().equals(b.me.dimension()) || b.bag.free() < 6 || Math.hypot(P.x(box) - P.x(b.home.pos()), P.z(box) - P.z(b.home.pos())) < 40 && Math.abs(P.y(box) - P.y(b.home.pos())) < 16) return false;
             if (r != null && (b.chests.machine.test(r) || b.chests.closed.test(r) || r.block != null && r.block.startsWith("lootr:"))) return false;
             if (b.doing(OUT)) return false;
