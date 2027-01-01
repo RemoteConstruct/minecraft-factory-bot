@@ -1606,7 +1606,7 @@ public final class Survival {
             b.push(new Tasks.Deposit(b, "spare", 0, null).within(120), "one accident must not cost everything");
             return;
         }
-        if (b.bag.free() <= 1 && !b.hasTask("deposit") && !b.hasTask("throw_away") && b.tick - lastToss > 600 && !b.outdoors() && Tasks.Toss.rubble(b).size() >= (b.me.openSky() ? 3 : 1)) { lastToss = b.tick; b.push(new Tasks.Toss(b), "bag is full of rubble"); return; }
+        if (b.bag.free() <= 1 && !b.hasTask("move_store") && !b.hasTask("deposit") && !b.hasTask("throw_away") && b.tick - lastToss > 600 && !b.outdoors() && Tasks.Toss.rubble(b).size() >= (b.me.openSky() ? 3 : 1)) { lastToss = b.tick; b.push(new Tasks.Toss(b), "bag is full of rubble"); return; }
         boolean below = a.hasSky() && !a.openSky() && a.dayTime() > 12000 && a.dayTime() < 23000 && !b.nightWork(); // no walk home through the night for that
         // a backpack: once a look into it, and with a full bag what I need not have at hand goes in there, wherever I am
         if (a.hasPack() && a.menu() == null && a.onGround() && !b.threats.busy() && !b.hasTask("deposit") && !b.hasTask("backpack") && b.tick > b.packAt && b.chestOff.getOrDefault(Chests.PACK, 0L) <= b.tick) {
