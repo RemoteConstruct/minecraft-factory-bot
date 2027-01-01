@@ -224,7 +224,7 @@ final class Sim implements WorldEye, Avatar {
             case "torch" -> { i.kind = "torch"; i.isBlock = true; }
             case "cobblestone", "dirt", "oak_planks" -> { i.building = true; i.isBlock = true; }
             case "gravel", "oak_door" -> i.isBlock = true;
-            case "deployer", "depot", "mechanical_press", "encased_chain_drive", "water_wheel", "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
+            case "basic_inventory_hopper", "deployer", "depot", "mechanical_press", "encased_chain_drive", "water_wheel", "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
             default -> { String p = Names.path(id); for (String k : new String[] {"pickaxe", "axe", "shovel", "sword", "hoe"}) if (p.endsWith("_" + k)) { i.kind = k; i.max = 1; i.maxDamage = p.startsWith("diamond") ? 1500 : p.startsWith("iron") ? 250 : p.startsWith("stone") ? 130 : 60; i.attack = k.equals("sword") ? 6 : 3; i.attackSpeed = 1.4; break; } if (p.matches(".*_(helmet|chestplate|leggings|boots)")) { i.max = 1; i.maxDamage = 200; } if (p.startsWith("cooked_")) { i.nutrition = 7; i.saturation = 10; } if (p.endsWith("_ore") || p.endsWith("_planks") || p.endsWith("_log") || p.endsWith("_bed") || p.contains("andesite") && !p.contains("alloy")) i.isBlock = true; }
         }
         return i;
@@ -462,9 +462,11 @@ final class Sim implements WorldEye, Avatar {
         carried = with(carried, left); benchResult();
         return true;
     }
+    ItemView emitItem = ItemView.EMPTY; int emitCount = 1; boolean emitLess; public int[] emitter() { return menu != null && menu.kind.equals("emitter") ? new int[] {emitCount, emitLess ? 1 : 0} : null; } public boolean setEmitter(int n, boolean l) { emitCount = n; emitLess = l; return true; }
     public void click(int slot, int button, Click type) {
         if (menu != null && menu.kind.equals("chipped")) { chipSlot = slot >= 0 ? sinv(slot) : -1; return; }
         if (menu != null && term != Long.MIN_VALUE) { termClick(slot, button, type); return; }
+        if (menu != null && menu.kind.equals("emitter") && slot == 0) { emitItem = open[0] = carried.empty() ? ItemView.EMPTY : copy(with(carried, 1), 0); return; }
         benchResult();
         if (menu != null && type == Click.QUICK && (menu.kind.equals("stonecutter") && slot == 1 || menu.kind.equals("smithing") && slot == 3)) {
             while (!open[slot].empty() && add(with(open[slot], open[slot].count))) { for (int i = 0; i < slot; i++) open[i] = with(open[i], open[i].count - 1); benchResult(); }
@@ -708,6 +710,7 @@ final class Sim implements WorldEye, Avatar {
                 else if (cells.info(cell).id.equals("minecraft:stonecutter")) { open = new ItemView[] {ItemView.EMPTY, ItemView.EMPTY}; chosen = ""; openMenu("stonecutter", 2); }
                 else if (cells.info(cell).id.equals("minecraft:smithing_table")) { open = new ItemView[] {ItemView.EMPTY, ItemView.EMPTY, ItemView.EMPTY, ItemView.EMPTY}; openMenu("smithing", 4); }
                 else if (cells.info(cell).id.equals("chipped:mason_table")) { chosen = ""; openMenu("chipped", 0); }
+                else if (cells.info(cell).id.equals("toms_storage:level_emitter")) { open = new ItemView[] {emitItem}; openMenu("emitter", 1); }
                 else if (cell == TABLE) { openMenu("crafting", 10); grid = new ItemView[9]; Arrays.fill(grid, ItemView.EMPTY); }
                 else if (cell == FURNACE || blast != 0 && cell == blast) { long fp = P.pack(c.x(), c.y(), c.z()); if (boxes.containsKey(fp) && boxes.get(fp).length != 3) boxes.remove(fp); open = boxes.computeIfAbsent(P.pack(c.x(), c.y(), c.z()), k -> { ItemView[] a = new ItemView[3]; Arrays.fill(a, ItemView.EMPTY); return a; }); openMenu("furnace", 3); }
                 else if (cell == BED && dayTime() > 12542) sleeping = true;
@@ -718,6 +721,7 @@ final class Sim implements WorldEye, Avatar {
                 Cells.Info at = in(bx, by, bz);
                 String id = inv[sel].id;
                 int b = id.equals("minecraft:composter") ? composter(0) : id.equals("minecraft:wheat_seeds") ? reg("minecraft:wheat[age=0]", Cells.CROP, 0, 0, "", false) : id.equals("minecraft:oak_log") ? LOG : id.matches("minecraft:stripped_oak_(log|wood)") ? STRIPPED : id.equals("minecraft:oak_sapling") ? SAPLING : block(id.equals("minecraft:chest") ? "minecraft:chest[facing=north,type=single]" : id);
+                if (looked && id.matches("toms_storage:.*hopper|create:deployer")) { double[] v = Vision.dir(yaw, pitch); int g = c.face() ^ 1; if (id.endsWith("deployer")) { double best = -1; for (int k = 0; k < 6; k++) { double q = -(FACE[k][0] * v[0] + FACE[k][1] * v[1] + FACE[k][2] * v[2]); if (q > best) { best = q; g = k; } } if (out.sneak) g ^= 1; } String w = id + "[facing=" + List.of("down", "up", "north", "south", "west", "east").get(g) + "]"; b = ids.containsKey(w) ? ids.get(w) : reg(w, Cells.FULL | Cells.MACHINE, 1, 1, "axe", false); }
                 if (looked && id.matches("create:(mechanical_press|encased_chain_drive|water_wheel)")) { boolean ew = Math.abs(Math.sin(Math.toRadians(yaw))) > 0.7071 ^ laidWays == crooked; String w = id + (id.endsWith("drive") ? "[axis=" + (ew ? "x" : "z") + "]" : "[facing=" + (ew ? "east" : "south") + "]"); laidWays++; b = ids.containsKey(w) ? ids.get(w) : reg(w, id.endsWith("drive") ? Cells.FULL | Cells.OPAQUE | Cells.MACHINE : Cells.PARTIAL | Cells.MACHINE, 1, 1, "axe", false); }
                 if (b == LOG || b == STRIPPED || b == CASING) logsLaid++;
                 boolean solid = cells.info(b).height > 0;

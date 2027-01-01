@@ -5,7 +5,7 @@ import java.util.*;
 /**
  * What a cannon leaves to do by hand once a building is printed: water into the wheels, a filter on a hopper, a machine that has to be set by a player.
  * The steps stand in steps.txt beside the schematics, one a line: "name pour water x y z", "name use item x y z face", "name place item x y z",
- * "name emitter item count more|less x y z" (a level emitter of Tom's storage), "name redo item x y z facing" (broken and placed again), "name break x y z", "name tell words for the player". Any of them may end in "from x y z": where to stand for it.
+ * "name emitter item count more|less x y z" (a level emitter of Tom's storage), "name module id x y z rotation" (one of my machines that has been printed there), "name redo item x y z facing" (broken and placed again), "name break x y z", "name tell words for the player". Any of them may end in "from x y z": where to stand for it.
  */
 final class Finish extends Task {
     private record Step(String kind, String item, int x, int y, int z, String face, int[] from, String line) {}
@@ -36,6 +36,7 @@ final class Finish extends Task {
             case "break" -> new Step(k, "", n(q, 1), n(q, 2), n(q, 3), "", from, l);
             case "pour" -> new Step(k, q[1].contains("lava") ? "minecraft:lava_bucket" : "minecraft:water_bucket", n(q, 2), n(q, 3), n(q, 4), "", from, l);
             case "emitter" -> { if (!q[3].equals("more") && !q[3].equals("less") || n(q, 2) < 0) throw new IllegalArgumentException("more or less"); yield new Step(k, q[1].contains(":") ? q[1] : "minecraft:" + q[1], n(q, 4), n(q, 5), n(q, 6), q[2] + " " + q[3], from, l); }
+            case "module" -> new Step(k, q[1], n(q, 2), n(q, 3), n(q, 4), q.length > 5 ? "" + n(q, 5) : "0", from, l);
             case "use", "place", "redo" -> new Step(k, q[1].equals("hand") ? "" : q[1].contains(":") ? q[1] : "minecraft:" + q[1], n(q, 2), n(q, 3), n(q, 4), q.length > 5 ? q[5].toLowerCase(Locale.ROOT) : "", from, l);
             default -> throw new IllegalArgumentException("no such step");
         };
@@ -45,6 +46,7 @@ final class Finish extends Task {
     private String key(Step s) { return file + "|" + s.line; }
     /** It is so already, as far as I have seen. */
     private boolean so(Step s) {
+        if (s.kind.equals("module")) { for (Stations.Built q : b.stations.built) if (q.id.equalsIgnoreCase(s.item) && q.tested && q.trouble.isEmpty() && q.dim.equals(b.me.dimension()) && q.x == s.x && q.y == s.y && q.z == s.z) return true; return false; }
         if (!b.mem.known(s.x, s.y, s.z)) return false;
         Cells.Info i = b.mem.info(s.x, s.y, s.z);
         return switch (s.kind) {
@@ -66,7 +68,7 @@ final class Finish extends Task {
             if (b.tick < t[0]) return R.RUN;
             int[] is = b.me.emitter(); if (is == null) return R.DONE;
             boolean item = !m.slots.isEmpty() && m.slots.get(0).id.equals(s.item) && !m.slots.get(0).empty();
-            if (item && is[0] == want && is[1] == (less ? 1 : 0) && m.carried.empty()) { set = true; stage = 0; return R.DONE; }
+            if (item && is[0] == want && is[1] == (less ? 1 : 0) && m.carried.empty()) { if (clicks[0] == 0) { set = true; stage = 0; } return R.DONE; }
             t[0] = b.tick + 6;
             if (!m.carried.empty() && !m.carried.id.equals(s.item) || ++clicks[0] > 14) return R.DONE;
             // the item on the mouse, a click on the filter, and back where it came from: the filter takes nothing
@@ -109,7 +111,7 @@ final class Finish extends Task {
         }
         if (!ok) return miss(s, why);
         // all the water on one way: as many buckets as I have
-        if (!s.item.isEmpty() && b.bag.count(s.item) == 0 && !s.kind.equals("redo")) {
+        if (!s.item.isEmpty() && b.bag.count(s.item) == 0 && !s.kind.equals("redo") && !s.kind.equals("module")) {
             if (fetched++ > 1) return miss(s, "no " + Names.path(s.item).replace('_', ' '));
             int n = 0;
             for (Step q : steps.subList(at, steps.size())) if (q.item.equals(s.item) && !so(q)) n++;
@@ -119,11 +121,14 @@ final class Finish extends Task {
         }
         if ((s.kind.equals("redo") || s.kind.equals("place")) && !s.face.isEmpty() && stage == 0) { String no = Tasks.Place.cannot(b, s.item, s.x, s.y, s.z, s.face); if (no != null) return miss(s, no + ". I left it as it is"); }
         if (s.from != null && !stood) { stood = true; b.push(new Tasks.Goto(b, s.from[0], s.from[1], s.from[2], 0.5), "where that is done from"); return R.RUN; }
+        Stations.Module mod = null;
+        if (s.kind.equals("module")) { for (Stations.Module k : b.stations.modules.values()) if (k.id.equalsIgnoreCase(s.item)) mod = k; if (mod == null) return miss(s, "I do not know that machine"); }
         began = true;
         switch (s.kind) {
             case "pour" -> b.push(new Work.Pour(b, s.item, s.x, s.y, s.z), "to finish " + file);
             case "use" -> b.push(new Work.UseOn(b, s.item, s.x, s.y, s.z, s.face, 1), "to finish " + file);
             case "place" -> b.push(new Tasks.Place(b, s.item, s.x, s.y, s.z, false).facing(s.face), "to finish " + file);
+            case "module" -> b.push(new Work.MakeModule(b, mod, s.x, s.y, s.z, Math.floorMod(Integer.parseInt(s.face) / 90, 4)), "to finish " + file);
             case "emitter" -> emitter(s);
             case "break" -> { b.laid(s.x, s.y, s.z); b.push(new Tasks.Mine(b, s.x, s.y, s.z), "to finish " + file); }
             case "redo" -> {

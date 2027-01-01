@@ -2890,6 +2890,7 @@ public final class Work {
         private String childNote = "";
         /** Before a second one is built: does what stands here already do the work? */
         private boolean looked;
+        private int there; private volatile Schem plan; private volatile boolean noPlan;
         public MakeModule(Brain b, Stations.Module m, Integer x, Integer y, Integer z, int turns) { super(b, "build_module"); this.m = m; fx = x; fy = y; fz = z; this.turns = turns; note = m.id; }
         private int swept; private boolean sweeping;
         public void childDone(Task c, boolean good) { if (c instanceof Own.Take) return; if (sweeping) { sweeping = false; return; } ok = good; childNote = c.note; if (c.name.equals("flatten")) flatOk = good; }
@@ -2924,6 +2925,24 @@ public final class Work {
             if (phase == 0) {
                 for (Stations.Built q : List.copyOf(b.stations.built)) if (q.id.equals(m.id) && q.dim.equals(b.me.dimension())) { int[] w = b.stations.at(q, m.output.get(0).x, m.output.get(0).y, m.output.get(0).z); if (b.mem.known(w[0], w[1], w[2]) && b.mem.info(w[0], w[1], w[2]).is(Cells.AIR | Cells.REPLACEABLE)) b.stations.lost(q.dim, w[0], w[1], w[2]); }
                 for (Stations.Built q : b.stations.built) if (q.id.equals(m.id) && q.dim.equals(b.me.dimension())) { if (q.tested && q.trouble.isEmpty()) return done(m.id + " already stands"); s = q; q.trouble = ""; phase = 3; return R.RUN; }
+                // the place is given and it stands there already (the big cannon printed it, or somebody laid it): it is mine from now on, nothing to build
+                if (fx != null && there >= 0 && b.cannon != null) {
+                    if (there == 0) { there = 1; b.pool.execute(() -> { try { plan = Schem.read(b.cannon.read(m.schematic)); } catch (Exception e) { noPlan = true; } }); return R.RUN; }
+                    if (plan == null && !noPlan) return R.RUN;
+                    Schem.Seen v = noPlan ? null : plan.compare(b.mem, fx, fy, fz, turns, (x, y, z) -> true);
+                    int solid = noPlan ? 1 : plan.solid();
+                    if (v != null && v.missing() == 0 && v.wrong() == 0 && v.unseen() * 5 > solid * 2 && there <= 4) {
+                        int k = there++; int[] c = plan.box(fx, fy, fz, turns);
+                        b.push(new Tasks.Goto(b, k == 2 || k == 3 ? c[3] + 2 : c[0] - 2, null, k >= 3 ? c[5] + 2 : c[2] - 2, 3), "to see what stands there");
+                        return R.RUN;
+                    }
+                    there = -1;
+                    if (v != null && v.wrong() == 0 && v.unseen() * 5 <= solid * 3 && v.right() > 0) {
+                        s = new Stations.Built(); s.id = m.id; s.dim = b.me.dimension(); s.turns = turns; s.x = fx; s.y = fy; s.z = fz;
+                        b.log("module: " + m.id + " stands there already, " + v.text()); ok = true; phase = 1;
+                        return R.RUN;
+                    }
+                }
                 String like = Own.like(m);
                 if (like != null) {
                     for (Stations.Built q : b.stations.built) if (q.id.equals(like) && q.tested && q.trouble.isEmpty() && q.dim.equals(b.me.dimension())) return done("no need for " + m.id + ", one stands here already");

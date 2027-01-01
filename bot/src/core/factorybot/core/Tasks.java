@@ -751,7 +751,7 @@ public final class Tasks {
             if (seed) gs.add(new Goal.At(x, y, z)); // among tall wheat only from right on top of it
             if (way >= 0) {
                 gs.clear(); int[] w = Avatar.FACE[way]; int fy = P.floor(b.me.y() + 0.01);
-                for (int k = 2; k <= 3; k++) for (int dy = -1; dy <= 1; dy++) gs.add(new Goal.At(x + w[0] * k, (Math.abs(fy - y) <= 3 ? fy : y) + dy, z + w[2] * k));
+                for (int k = tries == 0 ? 2 : 3; k <= 3; k++) for (int dy = -1; dy <= 1; dy++) gs.add(new Goal.At(x + w[0] * k, (Math.abs(fy - y) <= 3 ? fy : y) + dy, z + w[2] * k));
             }
             if ((gs.isEmpty() || !b.mem.known(x, y - 1, z)) && d < 7 && peek < 15) { peek++; out.lookAt(b.me, x + 0.5, y, z + 0.5); return R.RUN; } // have a look at the spot first
             Nav.State s = walk(b, out, gs.isEmpty() || tries > 2 && way < 0 ? new Goal.Near(x, y, z, tries == 0 ? 3 : 2) : new Goal.Any(gs), travel(b));
