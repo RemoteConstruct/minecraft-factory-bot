@@ -40,6 +40,7 @@ final class FakeCannon implements Cannon {
     ItemView[] slots(long p) { if (s.boxes.containsKey(p) && s.boxes.get(p).length != 5) s.boxes.remove(p); return s.boxes.computeIfAbsent(p, k -> { ItemView[] a = new ItemView[5]; Arrays.fill(a, ItemView.EMPTY); return a; }); }
     long cannonAt() { if (was != Long.MIN_VALUE && s.cells.info(s.get(P.x(was), P.y(was), P.z(was))).id.equals("create:schematicannon")) return was; for (var e : s.blocks.entrySet()) if (s.cells.info(e.getValue()).id.equals("create:schematicannon")) return was = e.getKey(); return Long.MIN_VALUE; }
     boolean take(long c, String id) {
+        for (int[] f : Avatar.FACE) if (s.cells.info(s.get(P.x(c) + f[0], P.y(c) + f[1], P.z(c) + f[2])).id.endsWith(":inventory_connector")) for (var e : s.boxes.entrySet()) if (s.get(P.x(e.getKey()), P.y(e.getKey()), P.z(e.getKey())) == s.CTERM) { ItemView[] b = e.getValue(); for (int i = 0; i < b.length; i++) if (b[i] != null && b[i].id.equals(id) && !b[i].empty()) { b[i] = Sim.with(b[i], b[i].count - 1); return true; } }
         for (int[] f : Avatar.FACE) { ItemView[] b = s.get(P.x(c) + f[0], P.y(c) + f[1], P.z(c) + f[2]) == s.CHEST ? s.boxes.get(P.add(c, f[0], f[1], f[2])) : null; if (b != null) for (int i = 0; i < b.length; i++) if (b[i].id.equals(id) && !b[i].empty()) { b[i] = Sim.with(b[i], b[i].count - 1); return true; } }
         return false;
     }

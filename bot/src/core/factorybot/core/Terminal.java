@@ -6,7 +6,7 @@ import java.util.*;
  * Crafting where the things lie: a storage terminal with a crafting grid of its own (Tom's crafting terminal) lists the whole store and has
  * the nine squares below it. What the plan needs stays in the store until it is laid out, and what is over goes back there.
  */
-final class Terminal {
+public final class Terminal {
     private Terminal() {}
     /** As far as I go for it when something I need lies in there, and as a mere table. */
     private static final double FAR = 64, TABLE = 48;
@@ -20,7 +20,9 @@ final class Terminal {
     /** Have I ever looked into one here? Without that nothing changes in how I craft. */
     static boolean known(Brain b) { if (pack(b)) return true; for (Chests.Rec r : b.chests.all.values()) if (is(r.block) && r.dim.equals(b.me.dimension())) return true; return false; }
     /** My backpack has a crafting table in it, and that one works. */
-    static boolean pack(Brain b) { Chests.Rec p = b.me.hasPack() ? b.chests.pack() : null; return p != null && p.crafter && b.gridFails < 3; }
+    /** Off for now: on his server the squares did not do what they were told (crafting tables, comparator). */
+    public static boolean PACKGRID = false;
+    static boolean pack(Brain b) { if (!PACKGRID) return false; Chests.Rec p = b.me.hasPack() ? b.chests.pack() : null; return p != null && p.crafter && b.gridFails < 3; }
     /** What of this is not in my bag. */
     static Map<String, Integer> lack(Brain b, Map<String, Integer> need) {
         Map<String, Integer> l = new LinkedHashMap<>();

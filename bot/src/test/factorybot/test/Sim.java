@@ -70,6 +70,7 @@ final class Sim implements WorldEye, Avatar {
         LAVA = reg("minecraft:lava", Cells.LAVA | Cells.LIGHT | Cells.REPLACEABLE, 0, 100, "", false);
         CHEST = reg("minecraft:chest[facing=north,type=single]", Cells.PARTIAL | Cells.CONTAINER | Cells.INTERACT, 0.875, 2.5, "axe", false);
         BARREL = reg("minecraft:barrel", F | Cells.CONTAINER | Cells.INTERACT, 1, 2.5, "axe", false);
+        reg("toms_storage:inventory_connector", Cells.FULL, 1, 2, "", false);
         CTERM = reg("toms_storage:crafting_terminal[facing=north]", Cells.PARTIAL | Cells.CONTAINER | Cells.INTERACT, 1, 2, "", false);
         TABLE = reg("minecraft:crafting_table", F | Cells.WORKBENCH | Cells.INTERACT, 1, 2.5, "axe", false);
         FURNACE = reg("minecraft:furnace", F | Cells.FURNACE | Cells.INTERACT, 1, 3.5, "pickaxe", true);

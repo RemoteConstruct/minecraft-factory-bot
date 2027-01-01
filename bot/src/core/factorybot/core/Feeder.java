@@ -175,6 +175,12 @@ public final class Feeder extends Task {
     /** The cannon takes out of every chest that touches it, not only out of the one I fill. */
     private Set<Long> touching() {
         Set<Long> l = new LinkedHashSet<>();
+        // set against the connector of a whole store: it draws on all of that, and the terminal is where I see it and put things in
+        boolean near = P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) <= 24, tap = false;
+        for (int[] f : Avatar.FACE) tap |= cell(P.add(cannon, f[0], f[1], f[2])).id.endsWith(":inventory_connector");
+        if (near || tap) hub = Long.MIN_VALUE;
+        if (tap) { double[] d = {16}; for (var e : b.mem.notable.long2IntEntrySet()) { long p = e.getLongKey(); if (!b.mem.cells.info(e.getIntValue()).id.endsWith("_terminal")) continue; double q = Math.hypot(Math.hypot(P.x(p) - P.x(cannon), P.y(p) - P.y(cannon)), P.z(p) - P.z(cannon)); if (q < d[0]) { d[0] = q; hub = p; } } }
+        if (hub != Long.MIN_VALUE) return stood = Set.of(hub);
         for (int[] f : Avatar.FACE) { long p = P.add(cannon, f[0], f[1], f[2]); if (box(cell(p)) && !b.foreign(P.x(p), P.z(p))) l.add(Chests.canonical(b.mem, p)); }
         // from far off I do not see them any more, they still stand there
         if (P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) > 24) { if (l.size() < stood.size()) return stood; } else stood = l;
@@ -182,6 +188,8 @@ public final class Feeder extends Task {
     }
     /** How many of a thing lie where the cannon itself gets at them. */
     private int lies(String id) { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.items.getOrDefault(id, 0); } return n; }
+    /** The terminal of the store the cannon draws on, when it stands against its connector. */
+    private long hub = Long.MIN_VALUE;
     private Set<Long> stood = Set.of(); private boolean came;
     private final Deque<Long> reread = new ArrayDeque<>(); private int again, wasPlaced = -1;
     private void open(long p) { b.push(new Work.Visit(b, "looking into the chest beside the cannon", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, cell(p).id, m); return R.DONE; }), "for the cannon"); }
@@ -307,10 +315,10 @@ public final class Feeder extends Task {
     }
     /** For how many blocks what lies in the chests is enough. */
     private int runway() { int n = 0; for (int k = 150; k <= 4800; k *= 2) { Map<String, Integer> w = soon(k); if (w == null) return 0; if (w.entrySet().stream().anyMatch(e -> !e.getKey().equals(Build.POWDER) && e.getValue() > lies(e.getKey()))) break; n = k; } return n; }
-    private int room() { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.free; } return n; }
+    private int room() { int n = 0; if (hub != Long.MIN_VALUE) return b.chests.get(b.me.dimension(), hub) == null ? 0 : 54; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.free; } return n; }
     /** What lies in the chests and is not wanted there: all the cannon never asks for again, and what is beyond the next few thousand blocks. */
     private Map<String, Integer> extra() {
-        Map<String, Integer> w = soon(3000), all = soon(1000000), m = new HashMap<>(); if (w == null || running && pace == 0) return m;
+        Map<String, Integer> w = soon(3000), all = soon(1000000), m = new HashMap<>(); if (w == null || running && pace == 0 || hub != Long.MIN_VALUE) return m;
         for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) c.items.forEach((k, v) -> m.merge(k, v, Integer::sum)); }
         m.remove(Build.POWDER); m.replaceAll((k, v) -> v - w.getOrDefault(k, 0)); m.values().removeIf(v -> v <= 0);
         m.replaceAll((k, v) -> all.containsKey(k) ? v : v + NEVER); return m;
@@ -529,6 +537,7 @@ public final class Feeder extends Task {
             case 27 -> {
                 Map<String, Integer> put = new LinkedHashMap<>(); before.forEach((k, v) -> { int n = Math.min(b.bag.count(k), trip.getOrDefault(k, 0) - (v - b.bag.count(k))); if (n > 0) put.put(k, n); });
                 if (put.isEmpty() || round.isEmpty()) { phase = 6; return R.RUN; }
+                if (hub != Long.MIN_VALUE) { round.clear(); b.push(new Tasks.Deposit(b, "the load", 0, hub).these(put.keySet()), "for the cannon"); return R.RUN; }
                 b.push(new Work.Feed(b, round.poll(), put, null).some().out(extra, trip.keySet(), (k, v) -> { outs_.add(k); if (fed.containsKey(k)) fed.merge(k, -Math.min(v, fed.get(k)), Integer::sum); }), "for the cannon");
             }
             case 25 -> {
@@ -672,11 +681,11 @@ public final class Feeder extends Task {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }
         note = "keeping the cannon filled, " + s.placed() + "/" + Math.max(s.total(), s.placed()) + " blocks";
-        total = s.total(); running = s.state().equals("RUNNING");
+        if (s.total() > 0) total = s.total(); running = s.state().equals("RUNNING");
         if (s.placed() != wasPlaced) { int w = wasPlaced; wasPlaced = s.placed(); used(w, wasPlaced); progressAt = b.tick; again = 0; }
         next = 0;
         switch (Cannon.react(s, started)) {
-            case DONE -> { String t = "the cannon is finished, " + s.placed() + " blocks. What is left over is in the chest beside it"; b.event("cannon_done", t); return done(t); }
+            case DONE -> { String t = "the cannon is finished" + (total > 0 ? ", " + total + " blocks" : "") + ". What is left over is in the chest beside it"; b.event("cannon_done", t); return done(t); }
             case BROKEN -> { return fail(Cannon.explain(s.message())); }
             case CLOSER -> { if (saidAt == 0 || b.tick - saidAt > 6000) { saidAt = b.tick; b.say.accept("The cannon waits: the building site is too far away to be loaded. Somebody has to be near it"); } next = b.tick + 200; }
             case POWDER, FEED -> {
