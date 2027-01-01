@@ -1021,6 +1021,7 @@ public final class Work {
         private long asideAt;
         /** While the furnaces burn: wood, stone or ore that I can see from here. Never a search, only what is close. */
         private Task chore() {
+            if (!b.plan.on) return null; // on an errand for him nothing is dug up that he did not ask for
             long left = next - b.tick;
             if (left < 240 || b.tick < asideAt || b.threats.near() || b.bag.free() < 4 || b.me.health() < 10) return null;
             asideAt = b.tick + 200;
