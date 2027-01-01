@@ -15,6 +15,7 @@ public final class Config {
     public String modulesFile = "", planFile = "", planAsk = "wait";
     public int planAskSeconds = 600, stuckSeconds = 45, claudeCalls = 60, claudeTokens = 700;
     public String claudeKeyFile = "", claudeModel = "claude-haiku-5-5";
+    /** A newer build that was put in my folder may be taken on any world when the one who put it there asks for it. */ public boolean autoUpdate = true;
     /** Bright picture for whoever watches, singleplayer only. */ public boolean fullbright = true;
     /** Use the animals the minimap shows. */ public boolean mapAnimals = true;
     /** With a bed at home: start afresh when starving with nothing to eat anywhere. */ public boolean deathReset = true;
@@ -70,6 +71,7 @@ public final class Config {
         k.add(new Key("night_mine", "With no bed near, dig for ore from inside the night shelter.", () -> "" + nightMine, v -> nightMine = bool(v)));
         k.add(new Key("auto_respawn", "Press respawn after a short pause when the bot dies (never in hardcore).", () -> "" + autoRespawn, v -> autoRespawn = bool(v)));
         k.add(new Key("recover_after_death", "After respawning, go back once for the dropped things.", () -> "" + recoverAfterDeath, v -> recoverAfterDeath = bool(v)));
+        k.add(new Key("auto_update", "A newer build of the bot is taken by itself, without /bot update.", () -> "" + autoUpdate, v -> autoUpdate = bool(v)));
         k.add(new Key("fullbright", "Show caves and nights bright on your screen, in your own worlds only. The bot does not see more. Also /bot bright.", () -> "" + fullbright, v -> fullbright = bool(v)));
         k.add(new Key("map_animals", "Go to animals that the minimap shows as dots.", () -> "" + mapAnimals, v -> mapAnimals = bool(v)));
         k.add(new Key("death_reset", "Starving, nothing to eat and a bed at home: put everything into the chests and die to wake up full. Never on servers or in hardcore.", () -> "" + deathReset, v -> deathReset = bool(v)));

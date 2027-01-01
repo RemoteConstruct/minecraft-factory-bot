@@ -85,7 +85,7 @@ public final class FactoryBot implements factorybot.shell.Live {
         this.shell = shell; killKey = shell.killKey; resumeKey = shell.resumeKey;
         try { menuKey = shell.menuKey; } catch (NoSuchFieldError e) { menuKey = null; } // a shell from before the menu
         control.swap = () -> { Path j = Path.of(cfg.linkDir).toAbsolutePath().getParent().resolve("bot-mod").resolve("factorybot-0.4.58.jar"); shell.replace(j); return "taking the build from bot-mod"; };
-        control.record = this::record;
+        control.record = this::record; control.update = () -> cfg.autoUpdate;
         on(EventPriority.HIGHEST, ClientTickEvent.Pre.class, e -> { guard("menu", this::lift); guard("tick", this::pre); });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { post(); guard("menu", this::lower); });
         on(EventPriority.NORMAL, ClientTickEvent.Post.class, e -> { try { bright.tick(Minecraft.getInstance(), cfg.fullbright); } catch (Throwable t) { cfg.fullbright = false; LOG.warn("Factory Bot: no full brightness", t); } });

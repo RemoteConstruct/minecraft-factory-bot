@@ -20,6 +20,7 @@ final class Control {
     private int calm;
     /** One of my own test worlds that runs by itself: nobody may be there to press resume. */
     boolean holding() { return hold; }
+    /** Whether he lets a newer build in on any world. */ java.util.function.BooleanSupplier update = () -> false;
     Control(Speed speed) { this.speed = speed; }
 
     private static boolean testWorld(Minecraft mc) {
@@ -148,7 +149,7 @@ final class Control {
                 case "phantoms" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", phantoms(mc, a.equals("on"))); }
                 case "speed" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", speed.set(mc, a)); }
                 case "record" -> { if (mine) FactoryBot.LOG.info("Factory Bot control: {}", record.apply(a)); }
-                case "swap" -> { if (out || mine) FactoryBot.LOG.info("Factory Bot control: {}", swap.get()); }
+                case "swap" -> { if (out || mine || update.getAsBoolean()) FactoryBot.LOG.info("Factory Bot control: {}", swap.get()); }
                 case "leave" -> { if (mine) { leave(mc); return; } }
                 case "quit" -> { if (out || mine) { quit = true; calm = 0; if (mine) leave(mc); return; } }
                 default -> { }

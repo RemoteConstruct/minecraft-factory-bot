@@ -2053,7 +2053,7 @@ public final class Tasks {
 
     /** Throw away common rubble that only fills the bag, the way a miner does. */
     public static final class Toss extends Task {
-        private static final Set<String> RUBBLE = Set.of("cobblestone", "cobbled_deepslate", "dirt", "diorite", "granite", "tuff", "gravel", "netherrack", "deepslate", "blackstone");
+        static final Set<String> RUBBLE = Set.of("cobblestone", "cobbled_deepslate", "dirt", "diorite", "granite", "tuff", "gravel", "netherrack", "deepslate", "blackstone");
         private double yaw;
         private int thrown, aimed;
         private long wait;
@@ -2652,6 +2652,11 @@ public final class Tasks {
         private int clicks, tries, walkFails;
         private long wait;
         private boolean opened, calm; /** Parting a stack in my hand: that goes as fast as with any chest. */ boolean brisk;
+        /** Moving a whole store: shift held and the mouse drawn over the slots, as one does with a mouse that takes a slot a tick. */
+        final boolean swift() { return b.hasTask("move_store"); }
+        /** Slots I have just clicked: what they show is from before that. */
+        final Map<Integer, Long> fresh = new HashMap<>();
+        final boolean again(int s) { Long t = fresh.get(s); return t != null && b.tick - t < 14; }
         private int loads; private long slowly;
         AtBox(Brain b, String name) { super(b, name); }
         /** @return RUN while busy inside, DONE to close and move on. */
@@ -2667,12 +2672,12 @@ public final class Tasks {
             // something else is open: the key works only without it
             if (m != null && box == Chests.PACK && !m.pack) { if (b.tick >= wait) { b.me.closeMenu(); wait = b.tick + 6; } return false; }
             if (m != null) {
-                if (!opened) { opened = true; wait = b.tick + 7 + b.rnd.nextInt(8); return false; }
+                if (!opened) { opened = true; fresh.clear(); wait = b.tick + (swift() ? 4 : 7) + b.rnd.nextInt(swift() ? 3 : 8); return false; }
                 if (b.tick < wait) return false;
                 if (m.loading && loads++ < 100) return false;
                 if (m.terminal && b.tick < slowly) return false;
                 R r = inside(m, out);
-                if (m.terminal && !brisk) slowly = b.tick + 7 + b.rnd.nextInt(4);
+                if (m.terminal && !brisk) slowly = b.tick + (swift() ? 1 : 7 + b.rnd.nextInt(4));
                 if (r == R.RUN) return false;
                 // what it lists now is from before my last click: another look before I write it down
                 if (m.terminal && !calm) { calm = true; slowly = b.tick + 12; return false; }
@@ -2834,6 +2839,16 @@ public final class Tasks {
         private Set<String> these;
         /** Just these kinds, all of them. */
         Deposit these(Collection<String> ids) { these = new HashSet<>(ids); return this; }
+        private Map<String, Integer> leave = Map.of();
+        /** At least this many of a kind stay in the bag, by whole stacks. */
+        Deposit leave(Map<String, Integer> m) { leave = new HashMap<>(m); return this; }
+        /** The stacks that may go when so many of each are to stay: the smallest that are enough stay. */
+        static List<ItemView> over(List<ItemView> l, Map<String, Integer> leave) {
+            Map<String, Integer> all = new HashMap<>(); for (ItemView i : l) all.merge(i.id, i.count, Integer::sum);
+            List<ItemView> go = new ArrayList<>(l); go.sort(Comparator.comparingInt((ItemView i) -> -i.count).thenComparingInt(i -> i.slot));
+            go.removeIf(i -> { int n = leave.getOrDefault(i.id, 0); if (n <= 0) return false; if (all.get(i.id) - i.count < n) return true; all.merge(i.id, -i.count, Integer::sum); return false; });
+            return go;
+        }
         private boolean match(ItemView i) {
             if (i.empty() || b.cfg.stays(i) && !i.id.equals(what)) return false;
             if (these != null) return these.contains(i.id);
@@ -2903,17 +2918,18 @@ public final class Tasks {
             if (what.equals("junk")) hold = holdOn(b);
             if (what.equals("spare")) hold = spare(b);
             List<ItemView> l = new ArrayList<>();
-            for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (match(i)) l.add(i); }
-            return l;
+            for (int s = 0; s < 36; s++) { ItemView i = b.me.bag().get(s); if (match(i) && !again(s)) l.add(i); }
+            return leave.isEmpty() ? l : over(l, leave);
         }
         R inside(MenuView m, Out out) {
             brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
-            next = b.tick + 3 + b.rnd.nextInt(4);
+            next = b.tick + (swift() ? 1 : 3 + b.rnd.nextInt(4));
             if (part >= 0) { int s = part; part = -1; if (!b.me.bag().get(s).empty()) { b.me.click(m.mine[s], 0, Avatar.Click.QUICK); return R.RUN; } }
             List<ItemView> l = mine();
-            if (l.isEmpty() || !all && left <= 0 || ++stall > 45) { finish(m); return R.DONE; }
+            if (l.isEmpty() && !fresh.isEmpty() && swift() && stall < 45 && b.tick - Collections.max(fresh.values()) < 14) return R.RUN; // has it all gone in?
+            if (l.isEmpty() || !all && left <= 0 || ++stall > (swift() ? 110 : 45)) { finish(m); return R.DONE; }
             int free = 0;
             for (int i = 0; i < m.own; i++) if (m.slots.get(i).empty()) free++;
             ItemView i = l.get(0);
@@ -2938,7 +2954,7 @@ public final class Tasks {
                 split = new Split(m.mine[i.slot], spot, left);
                 moved += left; left = 0;
             } else {
-                b.me.click(m.mine[i.slot], 0, Avatar.Click.QUICK);
+                b.me.click(m.mine[i.slot], 0, Avatar.Click.QUICK); if (swift()) fresh.put(i.slot, b.tick);
                 moved += i.count;
                 if (!all) left -= i.count;
             }
@@ -3080,7 +3096,7 @@ public final class Tasks {
             brisk = split != null;
             if (split != null) { if (split.step(b)) { split = null; next = b.tick + 3; } return R.RUN; }
             if (b.tick < next) return R.RUN;
-            next = b.tick + 3 + b.rnd.nextInt(4);
+            next = b.tick + (swift() ? 2 + b.rnd.nextInt(2) : 3 + b.rnd.nextInt(4));
             if (++stall > 90) { finish(m); return R.DONE; }
             // room first
             if (!dropped && (full |= b.bag.free() < 6) && !b.chests.machine.test(b.chests.record(b.me.dimension(), box, b.mem.info(P.x(box), P.y(box), P.z(box)).id, m))) {
@@ -3097,7 +3113,7 @@ public final class Tasks {
                 if (slot < 0) continue;
                 if (b.bag.free() == 0) break;
                 ItemView i = m.slots.get(slot);
-                if (i.count <= want || want >= i.max && i.count > i.max) { int k = Math.min(i.count, i.max); b.me.click(slot, 0, Avatar.Click.QUICK); e.setValue(want - k); took += k; return R.RUN; }
+                if (i.count <= want || want >= i.max && i.count > i.max || swift()) { int k = Math.min(i.count, i.max); b.me.click(slot, 0, Avatar.Click.QUICK); e.setValue(want - k); took += k; return R.RUN; }
                 int to = -1;
                 for (int s = 35; s >= 0; s--) if (b.me.bag().get(s).empty()) { to = m.mine[s]; break; }
                 if (to < 0) break;
