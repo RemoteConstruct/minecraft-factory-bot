@@ -1066,7 +1066,7 @@ public final class Survival {
     private int[] up; private long upSince, upFoe, upNot;
     /**
      * Strong, but it walks: three blocks straight up, and from there down on its head. It comes back to the foot of it every time and never reaches me.
-     * Dylan's way with the wither skeleton that had killed me five times.
+     * The player's way with the wither skeleton that had killed me five times.
      */
     private boolean tower(Out out) {
         Avatar a = b.me;
