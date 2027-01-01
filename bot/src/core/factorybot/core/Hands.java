@@ -378,16 +378,18 @@ public final class Hands {
     private boolean steady(Out out) { return Math.abs(Head.wrap(out.yaw - b.me.yaw())) < 5 && Math.abs(out.pitch - b.me.pitch()) < 5; }
 
     /** Neighbour block and face that something at x y z could be placed against, or null. */
-    public int[] support(int x, int y, int z, boolean floorOnly) {
+    public int[] support(int x, int y, int z, boolean floorOnly) { return support(x, y, z, floorOnly, -1); }
+    /** @param only the one side of a neighbour it may be laid against, -1 for any */
+    int[] support(int x, int y, int z, boolean floorOnly, int only) {
         Avatar a = b.me;
         int[] best = null;
         double bd = a.reach() - 0.1;
         for (int f = 0; f < 6; f++) {
-            if (floorOnly && f != 1) continue;
+            if (floorOnly && f != 1 || only >= 0 && f != only) continue;
             int[] d = Avatar.FACE[f];
             int nx = x - d[0], ny = y - d[1], nz = z - d[2];
             Cells.Info n = b.mem.info(nx, ny, nz);
-            if (!n.is(Cells.FULL) && !(f == 1 && n.height > 0.8f && n.height < 1.01f) || n.is(Cells.DOOR)) continue;
+            if (!(only >= 0 && f != 1 && n.height > 0.5f) && !n.is(Cells.FULL) && !(f == 1 && n.height > 0.8f && n.height < 1.01f) || n.is(Cells.DOOR)) continue;
             double top = f == 1 && n.height > 0 ? n.height - 1 : 0;
             double px = nx + 0.5 + d[0] * 0.5, py = ny + 0.5 + d[1] * 0.5 + top, pz = nz + 0.5 + d[2] * 0.5;
             double ex = a.x() - px, ey = a.eyeY() - py, ez = a.z() - pz;
@@ -405,12 +407,13 @@ public final class Hands {
     }
 
     /** Place whatever matches at a spot. True once memory shows something there. False while trying or when impossible. */
-    public boolean place(Out out, int x, int y, int z, Predicate<ItemView> what, boolean floorOnly) {
+    public boolean place(Out out, int x, int y, int z, Predicate<ItemView> what, boolean floorOnly) { return place(out, x, y, z, what, floorOnly, -1); }
+    boolean place(Out out, int x, int y, int z, Predicate<ItemView> what, boolean floorOnly, int only) {
         Cells.Info now = b.mem.info(x, y, z);
         if (b.mem.known(x, y, z) && !now.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER)) return true;
         boolean thin = now.is(Cells.REPLACEABLE) && !now.is(Cells.AIR | Cells.WATER | Cells.LAVA);
         if (thin && now.height > 0) { mine(out, x, y, z); return false; } // more than one layer of snow does not make way by itself
-        int[] s = support(x, y, z, floorOnly);
+        int[] s = support(x, y, z, floorOnly, only);
         if (s == null) return false;
         // no block goes in where something with a body is, dead or alive. What has no body itself, like a torch, does
         if (b.occupied(x, y, z) != null && !b.bag.held().kind.equals("torch") && b.me.bag().stream().noneMatch(i -> !i.empty() && i.kind.equals("torch") && what.test(i))) { b.attend(x + 0.5, y + 0.3, z + 0.5); return false; }

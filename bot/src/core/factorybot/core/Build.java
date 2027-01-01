@@ -10,7 +10,7 @@ import java.util.function.BiFunction;
  */
 public final class Build extends Task {
     public boolean patient() { return true; }
-    public enum Stage { SITE, MATERIALS, GEAR, PLACE, UPLOAD, POSITION, LOAD, FEED, RUN, VERIFY, PACK, DONE }
+    public enum Stage { SITE, MATERIALS, GEAR, HAND, PLACE, UPLOAD, POSITION, LOAD, FEED, RUN, VERIFY, PACK, DONE }
     static final String CANNON = "create:schematicannon", TABLE = "create:schematic_table", EMPTY = "create:empty_schematic", SCHEMATIC = "create:schematic", CHEST = "minecraft:chest", POWDER = "minecraft:gunpowder";
 
     /** Everything needed to carry on later. */
@@ -164,6 +164,7 @@ public final class Build extends Task {
             case SITE -> site(out);
             case MATERIALS -> materials();
             case GEAR -> gear();
+            case HAND -> hand();
             case PLACE -> place(out);
             case UPLOAD -> upload();
             case POSITION -> position(out);
@@ -285,7 +286,8 @@ public final class Build extends Task {
         want.removeIf(id -> b.bag.count(id) > 0);
         if (!want.isEmpty()) {
             // everything for the gear on one list, so that what lies in one chest is fetched in one go
-            if (++tries > 3) return halted("I could not get " + String.join(", ", want) + (childNote.isEmpty() ? "" : " (" + childNote + ")") + ". Put it in my bag or a chest I know");
+            if ((++tries > 3 || tries > 1 && !childOk && b.athis()) && handy()) { b.event("note", "no " + Names.path(want.get(0)) + " to be had, I lay the " + schem.solid() + " blocks by hand"); go(Stage.HAND); return R.RUN; }
+            if (tries > 3) return halted("I could not get " + String.join(", ", want) + (childNote.isEmpty() ? "" : " (" + childNote + ")") + ". Put it in my bag or a chest I know");
             Map<String, Integer> l = new LinkedHashMap<>();
             for (String id : want) l.put(id, 1);
             boolean all = true;
@@ -299,6 +301,99 @@ public final class Build extends Task {
         // making the cannon may have eaten into the materials
         if (!job.started && !job.anyway && b.cfg.autoGather && gets < 3 && b.recipes != null && !Site.minus(left(), stock(true)).isEmpty()) { go(Stage.MATERIALS); return R.RUN; }
         go(Stage.PLACE);
+        return R.RUN;
+    }
+
+    private static final Set<String> TURNED = Set.of("create:mechanical_press", "create:mechanical_mixer", "create:encased_chain_drive", "create:water_wheel", "create:cogwheel", "create:large_cogwheel", "create:shaft");
+    /** Small, and nothing in it that minds which way round it stands, but for the axis of what turns. */
+    private boolean handy() {
+        if (schem.solid() > 48) return false;
+        for (int[] q : schem.blocks) {
+            String w = schem.palette.get(q[3]), id = Schem.id(w);
+            if (Schem.air(w)) continue;
+            if (TURNED.contains(id) ? axis(w).equals("y") || axis(w).isEmpty() && !id.endsWith("mixer") : w.contains("facing=") || w.contains("axis=") || w.contains("half=") || w.contains("type=") || w.contains("shape=")) return false;
+        }
+        return true;
+    }
+    /** The axis a block turns about, as it lies in the file. */
+    private static String axis(String w) {
+        int i = w.indexOf("axis="), f = w.indexOf("facing=");
+        if (i > 0 && (w.charAt(i - 1) == '[' || w.charAt(i - 1) == ',')) return w.substring(i + 5, i + 6);
+        return f < 0 ? "" : w.startsWith("north", f + 7) || w.startsWith("south", f + 7) ? "z" : w.startsWith("east", f + 7) || w.startsWith("west", f + 7) ? "x" : "y";
+    }
+    private static String axis(Cells.Info i) { String a = i.prop("axis"), f = i.prop("facing"); return !a.isEmpty() ? a : f.isEmpty() ? "" : f.equals("north") || f.equals("south") ? "z" : f.equals("east") || f.equals("west") ? "x" : "y"; }
+    private boolean holds(int x, int y, int z) { Cells.Info i = b.mem.info(x, y, z); return b.mem.known(x, y, z) && i.is(Cells.FULL) && !i.is(Cells.DOOR); }
+    private boolean held(int x, int y, int z) { return holds(x, y - 1, z) || holds(x - 1, y, z) || holds(x + 1, y, z) || holds(x, y, z - 1) || holds(x, y, z + 1) || holds(x, y + 1, z); }
+    private final Map<Long, Integer> laidTries = new HashMap<>();
+    private final Set<Long> props = new LinkedHashSet<>();
+    private long stoodFor = Long.MIN_VALUE;
+    private int fetches;
+    private boolean stepped;
+    /** Without a cannon: one block after the other from below, a prop under what would hang in the air. What turns is laid looking along its axis. */
+    private R hand() {
+        List<int[]> todo = new ArrayList<>();
+        Map<String, Integer> lack = new TreeMap<>();
+        Set<Long> plan = new HashSet<>();
+        for (int[] q : schem.blocks) {
+            String w = schem.palette.get(q[3]), id = Schem.id(w);
+            if (Schem.air(w)) continue;
+            int[] c = schem.world(q, job.x, job.y, job.z, job.turns);
+            plan.add(P.pack(c[0], c[1], c[2]));
+            Cells.Info i = b.mem.info(c[0], c[1], c[2]);
+            String want = axis(w); if ((job.turns & 1) == 1 && !want.isEmpty()) want = want.equals("x") ? "z" : "x";
+            if (i.id.equals(id) && (want.isEmpty() || axis(i).isEmpty() || axis(i).equals(want))) continue;
+            todo.add(new int[] {c[0], c[1], c[2], q[3], want.equals("x") ? 1 : want.equals("z") ? 2 : 0});
+            lack.merge(id, 1, Integer::sum);
+        }
+        if (todo.isEmpty()) {
+            for (long p : List.copyOf(props)) { props.remove(p); if (!b.mem.info(P.x(p), P.y(p), P.z(p)).is(Cells.AIR | Cells.REPLACEABLE)) { b.push(new Tasks.Mine(b, P.x(p), P.y(p), P.z(p)), "the prop goes again"); return R.RUN; } }
+            if (!stepped && !b.scaffold.isEmpty()) { stepped = true; b.push(new Work.StepsDown(b, (box[0] + box[3]) / 2, job.y, (box[2] + box[5]) / 2, null), "my own steps go again"); return R.RUN; }
+            String t = job.file + " is built by hand (" + schem.solid() + " blocks)";
+            b.event("build_done", t); b.job = null; b.save();
+            return done(t);
+        }
+        Map<String, Integer> out = new LinkedHashMap<>();
+        lack.forEach((k, v) -> { if (b.bag.count(k) < v) out.put(k, v); });
+        if (!out.isEmpty() && fetches++ < 4) { b.push(new Tasks.Fetch(b, out), "for the build"); return R.RUN; }
+        todo.sort(Comparator.comparingInt(c -> c[1]));
+        int[] t = null;
+        for (int[] c : todo) if (held(c[0], c[1], c[2])) { t = c; break; }
+        if (t == null) {
+            int[] c = todo.get(0);
+            int y = c[1] - 1;
+            while (y > job.y && !held(c[0], y, c[2])) y--;
+            long p = P.pack(c[0], y, c[2]);
+            String stone = b.bag.building();
+            if (plan.contains(p) || stone.isEmpty() || laidTries.merge(p, 1, Integer::sum) > 3) return halted("I cannot lay " + Names.path(Schem.id(schem.palette.get(c[3]))) + " at " + c[0] + " " + c[1] + " " + c[2] + ": nothing holds it");
+            props.add(p);
+            b.push(new Tasks.Place(b, stone, c[0], y, c[2], false), "a prop");
+            return R.RUN;
+        }
+        String id = Schem.id(schem.palette.get(t[3]));
+        long p = P.pack(t[0], t[1], t[2]);
+        int n = laidTries.getOrDefault(p, 0);
+        if (n > 5) return halted("I could not lay " + Names.path(id) + " at " + P.str(p) + (childNote.isEmpty() ? "" : ": " + childNote));
+        Cells.Info there = b.mem.info(t[0], t[1], t[2]);
+        if (b.mem.known(t[0], t[1], t[2]) && !there.is(Cells.AIR | Cells.REPLACEABLE | Cells.WATER)) {
+            // only my own, laid the wrong way round
+            boolean step = b.scaffold.contains(p);
+            if (!step && (!there.id.equals(id) || n == 0)) return halted("there is " + Names.path(there.id) + " at " + P.str(p) + " where " + Names.path(id) + " belongs");
+            stoodFor = Long.MIN_VALUE;
+            b.push(new Tasks.Collect(b, x -> x.equals(id), 6, 5).at_(p), "the wrong way round");
+            b.push(new Tasks.Mine(b, t[0], t[1], t[2]), step ? "my own step" : "the wrong way round");
+            return R.RUN;
+        }
+        if (t[4] > 0 && stoodFor != p) {
+            stoodFor = p;
+            // on the side from which what holds it can be seen
+            int dx = t[4] == 1 ? 1 : 0, dz = 1 - dx, side = holds(t[0] + dx, t[1], t[2] + dz) ? -1 : 1;
+            if ((n & 1) == 1) side = -side;
+            push(walkTo(t[0] + dx * side * 3, job.y, t[2] + dz * side * 3), 1, "to lay it the right way round");
+            return R.RUN;
+        }
+        laidTries.put(p, n + 1);
+        stoodFor = Long.MIN_VALUE;
+        b.push(new Tasks.Place(b, id, t[0], t[1], t[2], false), "by hand");
         return R.RUN;
     }
 

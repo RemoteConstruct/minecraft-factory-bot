@@ -99,9 +99,39 @@ public final class Work {
         private int smeltFails;
         private String noHunt = "";
         Set<String> all() { return want.keySet(); }
-        private boolean indoors;
+        private boolean indoors; private Boolean home;
         /** Only what can be made of the stores: no going out for anything. */
         public Get indoors() { indoors = true; return this; }
+        /** When all of it cannot be had: this many, and if not even those, as many as there is stuff for. The goal is a sum with what I own, and somebody may use that up meanwhile. */
+        public Get least(int n) { least = n; return this; }
+        private int least;
+        /** What was wanting for the rest, in parts. */ String lacks = "";
+        private boolean fits(Resolver.Plan q) { return q.ok() && !q.acts.isEmpty() && !(indoors && q.acts.stream().anyMatch(Resolver.Act::raw)); }
+        /** As many as go, with the plan for them. Null when it is none at all. */
+        private Object[] fewer(Resolver z, Recipes r, Resolver.World w, String id, Map<String, Integer> ow) {
+            int base = ow.getOrDefault(id, 0), top = Math.min(least, want.get(id) - base), lo = 0, hi = top; Resolver.Plan good = null;
+            if (top <= 0) return null;
+            for (int n = top; lo < hi; n = (lo + hi + 1) / 2) { Resolver.Plan q = z.plan(new TreeMap<>(Map.of(id, base + n)), new HashMap<>(ow)); if (fits(q)) { good = q; lo = n; } else hi = n - 1; }
+            if (lo < top) lacks = lacking(r, w, id, base + top, ow);
+            return good == null ? null : new Object[] {good, base + lo, lo};
+        }
+        /** Given plenty of what stops it, how much of that would go in? */
+        private String lacking(Recipes r, Resolver.World w, String id, int n, Map<String, Integer> ow) {
+            Map<String, Integer> gift = new LinkedHashMap<>(), all = new HashMap<>(ow);
+            for (int i = 0; i < 5; i++) {
+                Resolver.Plan q = new Resolver(r, w, all).plan(new TreeMap<>(Map.of(id, n)), new HashMap<>(all));
+                Set<String> more = new LinkedHashSet<>(q.impossible.keySet()); if (indoors) for (Resolver.Act a : q.acts) if (a.raw()) more.add(a.way.out);
+                more.remove(id);
+                if (more.isEmpty()) {
+                    if (!q.ok()) return "";
+                    Map<String, Integer> use = new HashMap<>(); for (Resolver.Act a : q.acts) need(a, a.runs).forEach((k, v) -> use.merge(k, v, Integer::sum));
+                    StringJoiner j = new StringJoiner(", "); for (String k : gift.keySet()) { int m = use.getOrDefault(k, 0) - ow.getOrDefault(k, 0); if (m > 0) j.add(m + " " + Names.path(k).replace('_', ' ')); }
+                    return j.toString();
+                }
+                for (String k : more) { if (gift.containsKey(k)) return ""; gift.put(k, 1); all.merge(k, 100000, Integer::sum); }
+            }
+            return "";
+        }
         /** Not worth going out for this one. */
         Get stayFor(String id) { noHunt = id; return this; }
         /** All that goes into this job: not to be left in some chest on the way. */
@@ -196,7 +226,8 @@ public final class Work {
                             Resolver.Plan q = here == null ? null : new Resolver(r, w, here).plan(wa, new HashMap<>(here));
                             // down in the mine: what can be smelted and made from the bag is made there, whatever lies in the chests at home
                             if (q == null || !q.ok() || q.acts.isEmpty() || q.acts.stream().anyMatch(x -> x.way.kind != Resolver.Kind.CRAFT && x.way.kind != Resolver.Kind.SMELT)) q = new Resolver(r, w, ow).plan(wa, ow);
-                            ready = new Object[] {q};
+                            Object[] f = least > 0 && wa.size() == 1 && !fits(q) ? fewer(new Resolver(r, w, ow), r, w, wa.keySet().iterator().next(), ow) : null;
+                            ready = f != null ? f : new Object[] {q};
                         }
                         catch (Throwable t) { b.log("resolver failed: " + t); Resolver.Plan p = new Resolver.Plan(); p.impossible.put("plan", "" + t); ready = new Object[] {p}; }
                     });
@@ -204,15 +235,24 @@ public final class Work {
                 if (ready == null) { b.rest(out); return R.RUN; }
                 planning = false;
                 plan = (Resolver.Plan) ready[0];
+                if (ready.length > 1) {
+                    String id = want.keySet().iterator().next(); int n = (Integer) ready[1];
+                    if (n < want.get(id)) { b.log("get: " + want.get(id) + " " + id + " is more than there is stuff for" + (lacks.isEmpty() ? "" : " (" + lacks + " short)") + ", so " + ready[2] + " of them"); want.put(id, n); hand = Map.of(id, (Integer) ready[2]); least = (Integer) ready[2]; }
+                }
                 using.clear(); using.addAll(want.keySet());
                 for (Resolver.Act q : plan.acts) { using.add(q.way.out); using.addAll(q.pick); }
                 if (!plan.ok()) {
                     StringJoiner j = new StringJoiner("; ");
                     plan.impossible.forEach((k, v) -> j.add(k + " " + v));
-                    return fail("cannot get " + text(want) + ": " + j + (childNote.isEmpty() ? "" : ". Last trouble: " + childNote));
+                    return fail((lacks.isEmpty() ? "" : "I lack " + lacks + "; ") + "cannot get " + text(want) + ": " + j + (childNote.isEmpty() ? "" : ". Last trouble: " + childNote));
                 }
                 if (!noHunt.isEmpty() && plan.acts.stream().anyMatch(q -> q.raw() && q.way.out.equals(noHunt))) return fail("no " + noHunt + " at home, and no journey for it");
-                if (indoors) { Resolver.Act o = plan.acts.stream().filter(q -> q.raw()).findFirst().orElse(null); if (o != null) return fail("I would have to go out for " + Names.path(o.way.out).replace('_', ' ')); }
+                if (indoors) { StringJoiner o = new StringJoiner(", "); for (Resolver.Act q : plan.acts) if (q.raw()) o.add((int) Math.ceil(q.amount - 1e-9) + " " + Names.path(q.way.out).replace('_', ' ')); if (o.length() > 0) return fail((lacks.isEmpty() ? "" : "I lack " + lacks + "; ") + "I would have to go out for " + o); }
+                // at his building nobody wanders off for a cane or an ore by himself. What he asked for by its own name he wants fetched
+                if (!indoors && (home == null ? home = b.athis() : home)) {
+                    StringJoiner o = new StringJoiner(", "); for (Resolver.Act q : plan.acts) if (q.raw() && !want.containsKey(q.way.out)) o.add((int) Math.ceil(q.amount - 1e-9) + " " + Names.path(q.way.out).replace('_', ' '));
+                    if (o.length() > 0) { String t = "for " + text(want) + " I lack " + o + ". I would have to leave the castle for that, so I wait. Put some into the store, or say get " + o.toString().replaceAll("^(\\d+) ([^,]+).*", "$2").replace(' ', '_') + " and I go"; b.say.accept(t); return fail(t); }
+                }
                 if (baked && plan.acts.stream().anyMatch(q -> q.raw())) return done("enough for now: " + meals(b) + " meals");
                 if (plan.acts.isEmpty()) { if (++idle > 20) return fail("the plan is empty but things are missing"); plan = null; return R.RUN; }
             }
@@ -228,7 +268,7 @@ public final class Work {
                 }
             }
             if (b.bag.free() < 5 && b.tick > noStow && !b.hasTask("stow") && (b.bag.free() < 1 || ready(plan) == null)) { plan = null; b.push(new Stow(b), "bag is filling up"); return R.RUN; }
-            Resolver.Act a = pick(plan);
+            Resolver.Act a = oneBlock(plan, pick(plan));
             note = text(want) + ": " + a + (plan.acts.size() > 1 ? ", then " + (plan.acts.size() - 1) + " more steps" : "");
             String say = a.way.kind + a.way.out;
             if (!say.equals(lastSay)) { lastSay = say; b.event("get_step", note); }
@@ -356,7 +396,50 @@ public final class Work {
             }
             return null;
         }
+        /** Steps that are done to one and the same block, one after the other: a log is stripped and then gets its alloy, and is broken once at the end. */
+        private List<Resolver.Act> chain = List.of();
+        private static boolean onBlock(Resolver.Act a) { return a.way.kind == Resolver.Kind.STRIP || a.way.kind == Resolver.Kind.APPLY; }
+        private Resolver.Act oneBlock(Resolver.Plan p, Resolver.Act a) {
+            chain = List.of();
+            for (int guard = 0; guard < 20 && onBlock(a); guard++) {
+                List<Resolver.Act> l = new ArrayList<>(List.of(a));
+                int first = p.acts.indexOf(a), end = first;
+                if (first < 0) return a;
+                while (true) {
+                    String out = l.get(l.size() - 1).way.out;
+                    Resolver.Act next = null;
+                    boolean only = !want.containsKey(out);
+                    // two kinds of casing out of one kind of log: the first of them now, the other after it
+                    for (Resolver.Act q : p.acts) if (q.pick.contains(out)) { only &= q.way.kind == Resolver.Kind.APPLY && q.pick.get(0).equals(out); if (next == null) next = q; }
+                    if (!only || next == null || l.contains(next)) break;
+                    l.add(next); end = Math.max(end, p.acts.indexOf(next));
+                }
+                if (l.size() == 1) return a;
+                // what goes onto it is made before the log goes down
+                Resolver.Act other = null;
+                for (int i = first + 1; i < end && other == null; i++) if (!l.contains(p.acts.get(i))) other = p.acts.get(i);
+                if (other == null) { chain = l; return a; }
+                a = other;
+            }
+            return a;
+        }
+        private void startChain(String why) {
+            Resolver.Act f = chain.get(chain.size() - 1);
+            int k = Math.min(f.runs, 16), left = k;
+            Map<String, Integer> own = b.owned(true), m = new LinkedHashMap<>();
+            Map<String, String> before = new LinkedHashMap<>();
+            for (int i = chain.size() - 1; i >= 0; i--) {
+                Resolver.Act c = chain.get(i);
+                if (c.pick.size() > 1) m.merge(c.pick.get(1), left, Integer::sum);
+                int t = i == 0 ? left : Math.min(left, own.getOrDefault(c.pick.get(0), 0));
+                if (t > 0) m.merge(c.pick.get(0), t, Integer::sum);
+                left -= t;
+            }
+            for (int i = 0; i < chain.size() - 1; i++) before.put(chain.get(i).pick.get(0), chain.get(i).way.kind == Resolver.Kind.STRIP ? "axe" : chain.get(i).pick.get(1));
+            if (!bring(b, m, why)) b.push(new Apply(b, f.pick.get(0), f.pick.get(1), f.way.out, k).before(before), why);
+        }
         private void start(Resolver.Act a) {
+            if (chain.size() > 1 && chain.get(0) == a) { startChain("for " + text(want)); return; }
             Resolver.Way y = a.way;
             int n = (int) Math.min(Integer.MAX_VALUE, a.amount);
             String why = "for " + text(want);
@@ -398,7 +481,7 @@ public final class Work {
                 }
                 case CATCH -> { int k = Math.min(a.runs, 8); if (!bring(b, need(a, k), why)) b.push(new Catch(b, k), why); }
                 case HUNT -> b.push(new Tasks.Hunt(b, 64).only(Set.of(y.word.split(",")), y.out, Math.min(n, 48)), why);
-                case FILL -> { if (!bring(b, Map.of("minecraft:bucket", 1), why) || b.bag.count("minecraft:bucket") > 0) b.push(new Fill(b, y.word), why); }
+                case FILL -> { int k = Math.max(1, Math.min(a.runs, 16)); if (!bring(b, Map.of("minecraft:bucket", k), why)) b.push(new Fill(b, y.word).many(k), why); }
                 case STRIP -> { int k = Math.min(a.runs, 16); Map<String, Integer> m = Map.of(a.pick.get(0), k); if (!bring(b, m, why)) b.push(new Strip(b, a.pick.get(0), y.out, k), why); }
                 case APPLY -> { int k = Math.min(a.runs, 16); Map<String, Integer> m = need(a, k); if (!bring(b, m, why)) b.push(new Apply(b, a.pick.get(0), a.pick.get(1), y.out, k), why); }
                 case CRAFT -> {
@@ -1175,18 +1258,25 @@ public final class Work {
         private int tries, taps, deep, trips, abroad, back;
         private long spot = Long.MIN_VALUE, cool;
         private boolean there;
-        private final int had;
+        private int had;
         private final String full;
+        private int more;
+        /** So many, as long as there are empty ones: no second way for the next bucket. */
+        Fill many(int n) { more = n - 1; return this; }
         public Fill(Brain b, String what) { super(b, "fill"); this.what = what; full = "minecraft:" + what + "_bucket"; had = b.bag.count(full); note = what; }
         /** Can it be got at? Water from above; a bucket takes lava out of a wall as well. */
         private boolean bare(long p, int flag) {
             for (int[] d : Avatar.FACE) if ((d[1] > 0 || flag == Cells.LAVA && d[1] == 0) && b.mem.known(P.x(p) + d[0], P.y(p) + d[1], P.z(p) + d[2]) && b.mem.info(P.x(p) + d[0], P.y(p) + d[1], P.z(p) + d[2]).is(Cells.AIR)) return true;
             return false;
         }
+        /** Two full ones beside it: what I take out comes back. */
+        private boolean springs(long p, Predicate<Cells.Info> src) { int n = 0; for (int[] d : Avatar.FACE) if (d[1] == 0 && b.mem.known(P.x(p) + d[0], P.y(p), P.z(p) + d[2]) && src.test(b.mem.info(P.x(p) + d[0], P.y(p), P.z(p) + d[2]))) n++; return n >= 2; }
         /** From this very cell first. */
         Fill(Brain b, String what, long where) { this(b, what); spot = where; at(where); }
         public R tick(Out out) {
             boolean below = b.me.dimension().equals("minecraft:the_nether");
+            boolean near = b.hasTask("cannon") || b.hasTask("build");
+            if (b.bag.count(full) > had && more > 0 && b.bag.count("minecraft:bucket") > 0) { more--; had = b.bag.count(full); taps = 0; cool = b.tick + 6; return R.RUN; }
             if (b.bag.count(full) > had) {
                 if (abroad > 0 && below && back++ < 2) { b.grant(4000); b.push(new Gate.Go(b, "minecraft:overworld").within(400), "home with the lava"); return R.RUN; }
                 return done("filled a bucket with " + what);
@@ -1199,7 +1289,10 @@ public final class Work {
             Predicate<Cells.Info> src = i -> i.is(flag) && i.height <= 0 && Names.path(i.id).equals(what) && (i.prop("level").equals("0") || i.prop("level").isEmpty());
             if (spot == Long.MIN_VALUE) {
                 double[] bd = {1e9};
-                b.scanNear(src, b.cfg.searchRadius, (p, d) -> { if (d < bd[0] && !b.kept(p) && b.avoid.getOrDefault(p, 0L) <= b.tick && bare(p, flag)) { bd[0] = d; spot = p; } });
+                // not the nearest as the crow flies: one on my own floor before one in a cave under it. A spring that fills itself up again may be used wherever it is, a lone one on his land belongs to a machine
+                b.scanNear(src, b.cfg.searchRadius, (p, d) -> { double q = d + 5 * Math.max(0, Math.abs(P.y(p) - b.me.y()) - 2) + (flag == Cells.WATER && b.mem.info(P.x(p), P.y(p) - 1, P.z(p)).is(Cells.WATER) && !src.test(b.mem.info(P.x(p), P.y(p) - 1, P.z(p))) ? 15 : 0); if (q >= bd[0] || b.avoid.getOrDefault(p, 0L) > b.tick || !bare(p, flag)) return; if (near && (Math.abs(P.y(p) - b.me.y()) > 6 || d > 64)) return; if (!(flag == Cells.WATER && springs(p, src)) && (b.kept(p) || b.site(p))) return; bd[0] = q; spot = p; });
+                // for a crafting step while I build nobody climbs down a cave or through a portal
+                if (spot == Long.MIN_VALUE && near) return fail("there is no " + what + " on this floor that I may take. Put a bucket of " + what + " into the store");
                 watch = null;
                 // the portal is next door and the other side is full of it: no digging down to the bottom of the world for a bucket
                 if (spot == Long.MIN_VALUE && flag == Cells.LAVA && !below && abroad == 0 && b.recipes != null && b.portals.containsKey("minecraft:the_nether") && b.me.armor() >= 8 && b.me.health() > 13) {
@@ -1358,24 +1451,40 @@ public final class Work {
         private final int had;
         private long at = Long.MIN_VALUE, cool;
         private int phase, taps, bad, taken;
+        /** What goes before on the same block: what stands there, and what is used on it ("axe" to strip it). It is broken once, at the very end. */
+        private final Map<String, String> before = new LinkedHashMap<>();
+        private String last = "";
+        private boolean axed, homed;
+        OnBlock before(Map<String, String> m) { before.putAll(m); return this; }
+        private static boolean axe(ItemView i) { return i.kind.equals("axe") && i.left() > 1; }
+        /** The furthest on of what I have goes down first. */
+        private String lay() { if (b.bag.count(block) > 0) return block; String r = null; for (String k : before.keySet()) if (b.bag.count(k) > 0) r = k; return r; }
         OnBlock(Brain b, String name, String block, String result, int n) { super(b, name); this.block = block; this.result = result; this.n = n; had = b.bag.count(result); note = n + " " + result; }
         abstract boolean hold();
         abstract String lacking();
-        public void childDone(Task c, boolean good) { if (!good) { bad++; note = c.note; phase = 0; } }
+        public void childDone(Task c, boolean good) { if (!good && !c.name.equals("goto")) { bad++; note = c.note; phase = 0; } }
         public R tick(Out out) {
             if (b.bag.count(result) - had >= n) return done("made " + n + " " + result);
             if (bad > 5) return fail(note);
             if (taken >= n && phase == 0 && b.me.hasPack()) return fail("my bag gave nothing for it: " + result + " may lie in my backpack");
+            if (before.containsValue("axe") && b.bag.count(OnBlock::axe) == 0) { if (axed) return fail("I have no axe"); axed = true; b.push(obtain(b, "minecraft:" + (b.owned(true).getOrDefault("minecraft:cobblestone", 0) >= 3 ? "stone_axe" : "wooden_axe"), 1), "to strip logs"); return R.RUN; }
             String no = lacking();
             // the last one may just have been used up: look at the block first
             if (no != null && (phase == 0 || b.tick > cool + 30)) return fail(no);
             if (phase == 0) {
-                if (b.bag.count(block) == 0) return fail("ran out of " + block);
+                // not beside his machines, and not at the far end of the castle: in front of the store
+                if (!homed && b.athis()) {
+                    homed = true;
+                    long t = b.chests.terminalBy(b.me.dimension(), b.me.x(), b.me.y(), b.me.z(), 64);
+                    if (t != Long.MIN_VALUE && (P.dist(t, b.me.x(), b.me.y(), b.me.z()) > 7 || b.machineBy(P.floor(b.me.x()), P.floor(b.me.y()), P.floor(b.me.z()), 2))) { b.push(new Tasks.Goto(b, P.x(t), P.y(t), P.z(t), 3), "to work in front of the store"); return R.RUN; }
+                }
+                String down = lay();
+                if (down == null) return fail("ran out of " + block);
                 int[] s = Tasks.bench(b, at);
                 if (s == null) { bad++; b.push(Tasks.stepAside(b), "room to work"); return R.RUN; }
                 at = P.pack(s[0], s[1], s[2]);
                 phase = 1; taps = 0;
-                b.push(new Tasks.Place(b, block, s[0], s[1], s[2], true), "to work on it");
+                b.push(new Tasks.Place(b, down, s[0], s[1], s[2], true), "to work on it");
                 return R.RUN;
             }
             String is = b.mem.info(P.x(at), P.y(at), P.z(at)).id;
@@ -1385,7 +1494,16 @@ public final class Work {
                 b.push(new Tasks.Mine(b, P.x(at), P.y(at), P.z(at)), "taking it");
                 return R.RUN;
             }
-            if (!is.equals(block)) { phase = 0; bad++; return R.RUN; }
+            String with = before.get(is);
+            if (!is.equals(block) && with == null) { phase = 0; bad++; return R.RUN; }
+            if (!is.equals(last)) { last = is; taps = 0; }
+            if (with != null) {
+                if (!with.equals("axe") && b.bag.count(with) == 0) return fail("ran out of " + with);
+                if (b.me.bag().size() > 40 && b.me.bag().get(40).kind.equals("shield") && with.equals("axe")) out.sneak = true;
+                if (!b.bag.hold(i -> with.equals("axe") ? axe(i) : i.id.equals(with), i -> 0)) return R.RUN;
+                if (b.tick > cool && b.hands.click(out, P.x(at), P.y(at), P.z(at))) { cool = b.tick + 12; if (++taps > 5) return fail(is + " did not change under " + with); }
+                return R.RUN;
+            }
             if (no != null) { out.lookAt(b.me, P.x(at) + 0.5, P.y(at) + 0.5, P.z(at) + 0.5); return R.RUN; }
             if (!hold()) return R.RUN;
             if (b.tick > cool && b.hands.click(out, P.x(at), P.y(at), P.z(at))) { cool = b.tick + 12; if (++taps > 5) return fail(block + " did not turn into " + result); }
@@ -1650,6 +1768,7 @@ public final class Work {
                 return made > 0 ? done("polished " + made) : fail("ran out of " + in);
             }
             if (b.me.menu() != null) { if (b.tick >= wait) b.me.closeMenu(); return R.RUN; }
+            if (b.bag.count(i -> i.id.endsWith("sand_paper")) == 0) return made > 0 ? done("polished " + made + ", then the sand paper was used up") : fail("I have no sand paper");
             if (!b.bag.hold(i -> i.id.endsWith("sand_paper"), i -> 0)) return R.RUN;
             // with a chest, a door or a machine before me the click would go to that: turn until nothing of the kind is there
             Avatar.Cross c = b.me.cross();
@@ -1737,6 +1856,7 @@ public final class Work {
         private Goal.Face at;
         private int bricks;
         private boolean poured, only;
+        private int gets;
         /** Set by a look: whether the cell was seen, and had water in it. */
         boolean saw, wet;
         /** Only go and see. */
@@ -1753,6 +1873,7 @@ public final class Work {
             if (only && b.seenNow(P.pack(x, y, z))) { saw = true; wet = full(); return clear(out); }
             if (full() || poured && b.bag.count(bucket) < before) return clear(out);
             if (poured && b.tick < cool) return R.RUN;
+            if (!only && !poured && b.bag.count(bucket) == 0 && b.recipes != null && gets++ < 2) { b.push(new Get(b, Map.of(bucket, 1), true), "to pour it in"); return R.RUN; }
             if (!only && b.bag.count(bucket) == 0) return poured && b.tick < cool + 60 ? R.RUN : fail(poured ? "the water did not end up in " + x + " " + y + " " + z : "I have no " + bucket);
             if (b.tick - startTick > 4000) return fail("it takes too long to get at " + x + " " + y + " " + z);
             if (b.tick % 100 == 0) b.log("pour: " + (tower != null ? "pillar at " + tower[0] + " " + tower[2] + " up to y " + tower[3] + ", " + climb : at != null ? "aiming" : looked ? "looking for a place" : "going there") + ", walking " + b.nav.state + " " + (b.nav.at < b.nav.path.size() ? b.nav.path.get(b.nav.at) : "-") + ", I am at " + String.format(Locale.ROOT, "%.1f %.1f %.1f", b.me.x(), b.me.y(), b.me.z()) + ", tries " + tries + ", blocks " + b.bag.countBuilding());
@@ -2405,10 +2526,26 @@ public final class Work {
         private int seen;
         private boolean upFirst;
         private int hand;
+        private int base = -1, checks; private boolean asked;
+        /** A found wall has no chest of its own: its work turns up in the store or in a chest beside it, and there I count it. */
+        private R wallOut(Out out) {
+            String id = expect.keySet().iterator().next();
+            if (!asked) { if (b.tick < next) { watch(b, s, out); return R.RUN; } asked = true; Set<Long> l = Wall.ends(b, s); b.push(new Tasks.ScanChests(b, 64).only(l::contains).about(b.me.dimension().equals(s.dim) ? l.iterator().next() : 0L).within(90), "is it in the store"); return R.RUN; }
+            asked = false; int n = total(id) - base;
+            if (n > 0) { got.put(id, n); s.stalls = 0; b.event("station_done", s.id + " made " + text(got)); return done(s.id + " made " + text(got)); }
+            if (++checks >= 6) { err = "the crafters gave nothing that I can find in the store or a chest beside them"; return R.RUN; }
+            next = b.tick + 200; return R.RUN;
+        }
+        private int total(String id) { int n = 0; for (long p : Wall.ends(b, s)) { Chests.Rec r = b.chests.get(s.dim, p); if (r != null) n += r.items.getOrDefault(id, 0); } return n; }
         public R tick(Out out) {
             if (Own.hand(m)) { if (hand++ == 0) { b.push(new Own.Run(b, s, all, expect, runs), "by hand"); return R.RUN; } return err.isEmpty() ? done("made it with what stands here") : fail(err); }
             // from the bottom of a mine the machines are up the stairs, not through the rock
             if (!upFirst) { upFirst = true; if (Tasks.Surface.deep(b) && s.y - b.me.y() > 14) { b.push(new Tasks.Surface(b).within(700), "up to " + s.id); return R.RUN; } }
+            if (m.wall && base < 0 && err.isEmpty()) {
+                if (width > m.cols || (cells.size() + width - 1) / Math.max(1, width) > m.rows) return fail("the wall of crafters is too small for that");
+                if (Wall.ends(b, s).isEmpty()) return fail("I know neither a store nor a chest where the crafters put their work");
+                base = total(expect.keySet().iterator().next());
+            }
             if (!err.isEmpty() && phase < 4) { left.clear(); phase = 4; port = 0; }
             switch (phase) {
                 case 0 -> { // nothing from an earlier batch may be in the way
@@ -2487,7 +2624,7 @@ public final class Work {
                             if (q == null) { err = "the grid is too small"; return R.RUN; }
                             long p = pos(q);
                             if (cellTry != cellAt) { cellTry = cellAt; cellTries = 0; }
-                            b.push(new UseOn(b, cells.get(cellAt++), P.x(p), P.y(p), P.z(p), Stations.turn("north", s.turns), 1), "filling the grid");
+                            b.push(new UseOn(b, cells.get(cellAt++), P.x(p), P.y(p), P.z(p), (m.face.isEmpty() ? Stations.turn("north", s.turns) : m.face), 1), "filling the grid");
                             return R.RUN;
                         }
                         if (!b.scaffold.isEmpty() && !down) { down = true; int[] q = b.stations.box(s); b.push(new StepsDown(b, (q[0] + q[3]) / 2, q[1], (q[2] + q[5]) / 2, null), "taking my steps down"); return R.RUN; }
@@ -2520,6 +2657,7 @@ public final class Work {
                     next = b.tick + (long) Math.min(600, Math.max(60, span() * 20 * 0.7));
                 }
                 case 3 -> {
+                    if (m.wall) return wallOut(out);
                     // away for a meal or a fight in the meantime: the clock stood still, and there is a look into the chest first
                     if (workedAt > 0 && b.tick - workedAt > 200) { since += b.tick - workedAt; next = b.tick; }
                     workedAt = b.tick;
@@ -2571,7 +2709,7 @@ public final class Work {
                         emptied = true;
                         int[] q = b.stations.box(s);
                         // what lies in the crafters comes back with an empty hand
-                        if (!cells.isEmpty() && !pressed) for (int k = 0; k < cellAt && k < cells.size(); k++) if (!cells.get(k).isEmpty()) for (Stations.Port p : m.input) if (p.row == k / width && p.col == k % width) b.push(new UseOn(b, "", P.x(pos(p)), P.y(pos(p)), P.z(pos(p)), Stations.turn("north", s.turns), 1), "taking it out again");
+                        if (!cells.isEmpty() && !pressed) for (int k = 0; k < cellAt && k < cells.size(); k++) if (!cells.get(k).isEmpty()) for (Stations.Port p : m.input) if (p.row == k / width && p.col == k % width) b.push(new UseOn(b, "", P.x(pos(p)), P.y(pos(p)), P.z(pos(p)), (m.face.isEmpty() ? Stations.turn("north", s.turns) : m.face), 1), "taking it out again");
                         for (int x = q[0]; x <= q[3]; x++) for (int y = q[1]; y <= q[4]; y++) for (int z = q[2]; z <= q[5]; z++) if (b.mem.info(x, y, z).id.equals("create:basin")) { b.push(new UseOn(b, "", x, y, z, "", 1), "emptying the basin"); return R.RUN; }
                     }
                     String why = err + (left.isEmpty() ? ", the input was empty" : ", still in the input: " + text(left));

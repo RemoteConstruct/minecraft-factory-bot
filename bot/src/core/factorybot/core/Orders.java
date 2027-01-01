@@ -51,10 +51,12 @@ public final class Orders {
         spec("plan", "what w", "step w");
         spec("claim", "what w", "radius i 0 8");
         spec("build", "!what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "rotation i 0 270");
+        spec("finish", "what w");
         spec("cannon", "what w", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W, "file w");
         spec("farm"); spec("home_bed"); spec("sleep"); spec("shelter"); spec("go_home"); spec("recover_items", "x i " + -W + " " + W, "y i -2032 2031", "z i " + -W + " " + W);
         spec("grave", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "dimension w");
         spec("pour", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
+        spec("use", "!what w", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W, "face w", "times i 1 64");
         spec("avoid", "!x i " + -W + " " + W, "!y i -2032 2031", "!z i " + -W + " " + W);
         spec("need", "!what w", "count i 1 100000");
         spec("sethome"); spec("map"); spec("stop"); spec("pause"); spec("resume"); spec("status");
@@ -145,6 +147,7 @@ public final class Orders {
         if (spec == null) throw new Bad("I do not know \"" + p[0] + "\". Try: " + String.join(", ", SPEC.keySet()));
         List<Arg> order = spec;
         if (o.task.equals("goto") && p.length == 3) order = List.of(spec.get(0), spec.get(2)); // goto x z
+        if (o.task.equals("cannon") && p.length == 3 && !p[2].matches("-?\\d+")) order = List.of(spec.get(0), spec.get(4)); // cannon print name
         if (p.length - 1 > order.size()) throw new Bad("too many words for " + o.task);
         for (int i = 1; i < p.length; i++) o.args.put(order.get(i - 1).name, value(order.get(i - 1), p[i]));
         check(o, spec);
@@ -159,7 +162,8 @@ public final class Orders {
             case "explore" -> new Tasks.Explore(b, o.i("seconds", 300), o.i("legs", 0), o.i("heading") == null ? null : (double) o.i("heading"), null);
             case "gather" -> Tasks.gather(b, o.s("what"), null, o.i("count", 16));
             case "hunt" -> new Tasks.Hunt(b, o.i("count", 3));
-            case "cannon" -> "verify".equals(o.s("what")) ? Inspect.make(b, o) : new Feeder(b, "check".equals(o.s("what"))).at_("fix".equals(o.s("what")), o.i("x") == null || o.i("y") == null || o.i("z") == null ? null : new int[] {o.i("x"), o.i("y"), o.i("z")}).load("load".equals(o.s("what")) ? o.s("file") == null ? "" : o.s("file") : null);
+            case "finish" -> Finish.make(b, o);
+            case "cannon" -> "verify".equals(o.s("what")) ? Inspect.make(b, o) : new Feeder(b, "check".equals(o.s("what"))).at_("fix".equals(o.s("what")), o.i("x") == null || o.i("y") == null || o.i("z") == null ? null : new int[] {o.i("x"), o.i("y"), o.i("z")}).load(Set.of("load", "print").contains("" + o.s("what")) ? o.s("file") == null ? "" : o.s("file") : null).fire("print".equals(o.s("what")));
             case "scan_chests" -> new Tasks.ScanChests(b, o.i("radius", 48));
             case "deposit" -> new Tasks.Deposit(b, o.s("what"), o.i("count", 0), pos);
             case "withdraw" -> new Tasks.Withdraw(b, o.s("what"), o.i("count", 1), pos);
@@ -167,6 +171,7 @@ public final class Orders {
             case "craft" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "smelt" -> new Tasks.Craft(b, o.s("what"), o.i("count", 1), 0);
             case "place" -> new Tasks.Place(b, o.s("what"), o.i("x"), o.i("y"), o.i("z"), false);
+            case "use" -> new Work.UseOn(b, Set.of("hand", "nothing", "empty").contains(o.s("what")) || o.s("what").endsWith(":hand") ? "" : o.s("what").contains(":") ? o.s("what") : "minecraft:" + o.s("what"), o.i("x"), o.i("y"), o.i("z"), o.s("face") == null ? "" : o.s("face"), o.i("times", 1));
             case "pour" -> { String k = o.s("what"); k = k.contains("lava") ? "minecraft:lava_bucket" : "minecraft:water_bucket"; yield new Work.Pour(b, k, o.i("x"), o.i("y"), o.i("z")); }
             case "mine" -> new Tasks.Mine(b, o.i("x"), o.i("y"), o.i("z"));
             case "follow" -> new Tasks.Follow(b, o.s("who"));

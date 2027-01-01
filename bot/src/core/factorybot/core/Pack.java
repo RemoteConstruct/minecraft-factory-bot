@@ -151,7 +151,7 @@ public final class Pack {
             if (st.equals("BOT_SMITH") && ins.size() == 3) { Resolver.Way h = copy(w); h.kind = Resolver.Kind.BENCH; h.station = Bench.SMITH; h.cost = 1; h.in = with(ins, new Resolver.In(List.of(Bench.SMITH), 0.02)); ways.add(h); }
             if (st.equals("BOT_HAND")) { if (type.equals("bot:strip_with_axe") && ins.size() == 1) { w.kind = Resolver.Kind.STRIP; w.cost = 0.6; ways.add(w); } continue; }
             if (st.equals("MILL") && ins.size() == 1 && ins.get(0).n() == 1 && fluids.isEmpty()) { Resolver.Way h = copy(w); h.kind = Resolver.Kind.HANDMILL; h.cost = 8; h.in = with(ins, new Resolver.In(List.of("create:millstone"), 0.02), new Resolver.In(List.of("create:cogwheel"), 0.02), new Resolver.In(List.of("create:hand_crank"), 0.02)); ways.add(h); }
-            if (st.equals("SAND") && ins.size() == 1) { Resolver.Way h = copy(w); h.kind = Resolver.Kind.SAND; h.cost = 1.5; h.in = with(ins, new Resolver.In(List.of("create:sand_paper", "create:red_sand_paper"), 0.13)); ways.add(h); }
+            if (st.equals("SAND") && ins.size() == 1) { Resolver.Way h = copy(w); h.kind = Resolver.Kind.SAND; h.cost = 1.5; h.in = with(ins, new Resolver.In(List.of("create:sand_paper", "create:red_sand_paper"), 0.125)); ways.add(h); }
             if (st.equals("SLICE") && ins.size() == 1 && !tools.isEmpty()) { Resolver.Way h = copy(w); h.kind = Resolver.Kind.SLICE; h.cost = 1; h.in = with(ins, tools.get(0), new Resolver.In(List.of("farmersdelight:cutting_board"), 0.02)); ways.add(h); }
             // casings: Create lets a player click the plate onto a stripped log
             if (st.equals("DEPLOY") && Names.path(out).endsWith("_casing") && ins.size() == 2) {

@@ -45,7 +45,7 @@ public final class Feeder extends Task {
             case 1 -> {
                 if (b.bag.count(Build.SCHEMATIC) > 0) return fail("I carry a schematic already. Put it away first, or I mix the two up");
                 if (b.bag.free() == 0) return fail("my bag is full, I need one free slot for the schematic");
-                fixing = 2; boolean[] stop = {last != null && last.state().equals("RUNNING")};
+                fixing = 2; boolean[] stop = {last != null && !last.state().equals("STOPPED")}; // the old place would stay in its head
                 b.push(new Work.Visit(b, "taking the schematic out", cannon, 300, (m, o) -> {
                     if (b.tick < next) return R.RUN;
                     next = b.tick + 6 + b.rnd.nextInt(5);
@@ -78,13 +78,16 @@ public final class Feeder extends Task {
             }
             default -> {
                 if (b.bag.count(Build.SCHEMATIC) > 0) { fixing = 3; return ++fails > 3 ? fail("the schematic does not go back in. It is in my bag") : R.RUN; }
-                fails = 0; fixing = 0; moved = true; need = null; print = null; summed = false; phase = 1; // and look at it once more
+                fails = 0; fixing = 0; moved = true; swapped = true; need = null; print = null; summed = false; phase = 1; // and look at it once more
             }
         }
         return R.RUN;
     }
     /** Another schematic into the cannon: written at a schematic table, put in its place and loaded. */
     private String load; private boolean loadedNew, cleared, right, sentOff; private int stows, tables, writes; private long table = Long.MIN_VALUE;
+    /** Load it and go on to print it. */
+    private boolean fire; private int firsts;
+    Feeder fire(boolean on) { fire = on; if (on) note = "printing " + load; return this; }
     Feeder load(String file) { if (file != null) { load = file; fix = true; note = "loading " + file; } return this; }
     private R fresh() {
         String name = b.cannon.names().stream().filter(q -> q.equalsIgnoreCase(load)).findFirst().orElse(null);
@@ -154,7 +157,51 @@ public final class Feeder extends Task {
         }
         return R.RUN;
     }
-    private boolean moved; private long moveBy;
+    private Cannon.Print plan; private boolean moved, swapped, renew; private long moveBy;
+    /** Seen on his server: the stop button leaves the cannon with the plan it had, whatever lies in it then. Only when it has finished, or is a new one, does it read again. */
+    private boolean stale() {
+        if (last.state().equals("STOPPED") && Cannon.react(last, false) == Cannon.Do.PLAY) return true;
+        return loaded != null && last.total() > loaded.solid() + 8 && last.message().equals("ready");
+    }
+    /** A block of the plan that is not there. The item only when it can be laid by hand any way round. */
+    private record Gap(int x, int y, int z, String state, String item) { }
+    private final List<Gap> gaps = new ArrayList<>(); private final Deque<Gap> todo = new ArrayDeque<>(); private int laidBack;
+    /** Earth grows over and copper turns: still the same block. */
+    private static String kin(String id) { String p = id.replaceAll("(exposed|weathered|oxidized|waxed)_", ""); return switch (p) { case "minecraft:grass_block", "minecraft:podzol", "minecraft:mycelium", "minecraft:dirt_path", "minecraft:farmland" -> "minecraft:dirt"; default -> p; }; }
+    private static final java.util.regex.Pattern MOVER = java.util.regex.Pattern.compile("bearing|piston|pulley|gantry|cart_assembler|elevator|swivel");
+    /** What I have just looked at and is not as in the plan. A plan with a bearing may have parts under way: of that one only a wrong block counts, never an empty place. */
+    private List<Gap> missing() {
+        List<Gap> l = new ArrayList<>(); boolean moves = loaded.palette.stream().anyMatch(q -> MOVER.matcher(Schem.id(q)).find());
+        int[] c = Schem.corner(loaded.sx, loaded.sz, plan.anchor(), plan.turns());
+        for (int[] q : loaded.blocks) {
+            String st = loaded.palette.get(q[3]); if (Schem.air(st)) continue;
+            int[] w = loaded.world(q, c[0], c[1], c[2], plan.turns()); if (!b.mem.known(w[0], w[1], w[2]) || b.hidden.contains(P.pack(w[0], w[1], w[2]))) continue;
+            Cells.Info i = b.mem.info(w[0], w[1], w[2]); if (kin(i.id).equals(kin(Schem.id(st)))) continue;
+            boolean empty = i.is(Cells.AIR | Cells.REPLACEABLE); if (moves && empty) continue;
+            Map<String, Integer> cost = b.cannon.cost(st); if (cost == null) cost = Schem.plainCost(st);
+            if (cost.isEmpty()) continue; // water, the upper half of a door
+            boolean plain = empty && cost.size() == 1 && cost.values().iterator().next() == 1 && !st.matches(".*[\\[,](facing|axis|face|half|type|part|shape|orientation|rotation|hinge|pointing|axis_along_first)=.*");
+            l.add(new Gap(w[0], w[1], w[2], st, plain ? cost.keySet().iterator().next() : null));
+        }
+        l.sort(Comparator.comparingInt(g -> g.y)); return l;
+    }
+    /** How many blocks of the plan I have seen standing wrong or not at all. */
+    private int wrong() {
+        Cannon.Print print = this.print != null ? this.print : plan; if (loaded == null || print == null || !print.placed()) return 0;
+        int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns()); int n = 0;
+        for (int[] q : loaded.blocks) { String st = loaded.palette.get(q[3]); if (Schem.air(st)) continue; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (b.mem.known(w[0], w[1], w[2]) && !b.hidden.contains(P.pack(w[0], w[1], w[2])) && !b.mem.info(w[0], w[1], w[2]).id.equals(Schem.id(st))) n++; }
+        return n;
+    }
+    private String finished = "";
+    /** What it cannot do comes after it: water, filters, what has to be mine. */
+    private R byHand(String t) {
+        String f = plan != null ? plan.file() : print != null ? print.file() : load;
+        if (f != null && !f.isEmpty()) b.printed = f;
+        if (!b.cfg.finishPrints || !Finish.has(b, f)) return done(t);
+        finished = t; b.say.accept(t + ". Now what is left to do by hand");
+        b.push(new Finish(b, f), "the cannon is done with it");
+        return R.RUN;
+    }
     public void childDone(Task c, boolean good) { ok = good; err = good ? "" : c.note; }
 
     private Cells.Info cell(long p) { return b.mem.info(P.x(p), P.y(p), P.z(p)); }
@@ -189,7 +236,8 @@ public final class Feeder extends Task {
     /** How many of a thing lie where the cannon itself gets at them. */
     private int lies(String id) { int n = 0; for (long p : touching()) { Chests.Rec c = b.chests.get(b.me.dimension(), p); if (c != null) n += c.items.getOrDefault(id, 0); } return n; }
     /** The terminal of the store the cannon draws on, when it stands against its connector. */
-    private long hub = Long.MIN_VALUE;
+    private long hub = Long.MIN_VALUE; private int walks, hubs, after, again28;
+    boolean draws(long p) { return hub != Long.MIN_VALUE && hub == p; }
     private Set<Long> stood = Set.of(); private boolean came;
     private final Deque<Long> reread = new ArrayDeque<>(); private int again, wasPlaced = -1;
     private void open(long p) { b.push(new Work.Visit(b, "looking into the chest beside the cannon", p, 200, (m, o) -> { b.chests.record(b.me.dimension(), p, cell(p).id, m); return R.DONE; }), "for the cannon"); }
@@ -208,9 +256,10 @@ public final class Feeder extends Task {
         return m;
     }
     private final Map<String, String> why = new LinkedHashMap<>(); private String makingId = "";
-    private static final Map<String, String> MACHINE = Map.of("HAUNT", "a haunting fan", "CRUSH", "a crusher", "WASH", "a washing fan", "MILL", "a millstone", "PRESS", "a press", "MIX", "a mixer", "SMELT", "a furnace fan", "SAW", "a saw", "SPOUT", "a spout", "FREEZE", "a freezing fan");
+    private static final Map<String, String> MACHINE = Map.of("HAUNT", "a haunting fan", "CRUSH", "a crusher", "WASH", "a washing fan", "MILL", "a millstone", "PRESS", "metal sheets (press them)", "MIX", "a mixer", "SMELT", "a furnace fan", "SAW", "a saw", "SPOUT", "a spout", "FREEZE", "a freezing fan");
     /** Why something cannot be had, in a few words anybody understands. */
     public static String plain(String err) {
+        java.util.regex.Matcher z = java.util.regex.Pattern.compile("I lack ([^;]+)").matcher(err); if (z.find()) return z.group(1) + " short";
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\S+:)?(\\S+) needs ([A-Z]+).*").matcher(err);
         if (m.find()) return "needs " + MACHINE.getOrDefault(m.group(3), "a machine I have not built");
         m = java.util.regex.Pattern.compile("(\\S+:)?(\\S+) only have \\d+").matcher(err); if (m.find()) return "out of " + m.group(2).replace('_', ' ');
@@ -233,6 +282,7 @@ public final class Feeder extends Task {
         for (String k : l) { String w = near(b, k, plain(why.get(k))); b.say.accept("  " + Names.path(k).replace('_', ' ') + ": " + Menu.stacks(lack.get(k)) + (w.isEmpty() ? "" : " (" + w + ")")); }
         why.clear();
     }
+    private Work.Get maker; private int makeN;
     private boolean waited; private long packTry; private final Set<String> noCut = new HashSet<>();
     private boolean stow, detour; private int loads, heldBefore = -1, piled = -1; private long lookedAt;
     /** What of the things still wanted lies in the backpack. */
@@ -262,7 +312,7 @@ public final class Feeder extends Task {
             if (b.tick < t[0]) return R.RUN;
             Cannon.Status s = b.cannon.status();
             if (s == null) return R.DONE;
-            print = b.cannon.print(); powder = m.own == 5 && m.slots.get(4).id.equals(Build.POWDER) ? m.slots.get(4).count : 0;
+            print = b.cannon.print(); if (print != null) plan = print; powder = m.own == 5 && m.slots.get(4).id.equals(Build.POWDER) ? m.slots.get(4).count : 0;
             // the buttons as they have to be, before the first shot: put solid blocks in place of solid ones, wait for what is missing, skip nothing
             if (play && buttons < 3) { b.cannon.press(new String[] {print == null ? "REPLACE_ANY" : b.cannon.mode(print.file()), "SKIP_MISSING", "SKIP_BLOCK_ENTITIES"}[buttons], buttons == 0); if (++buttons == 3) b.say.accept("Cannon settings are right: " + switch (print == null ? "" : b.cannon.mode(print.file())) { case "REPLACE_EMPTY" -> "it also takes away what stands in the way there"; case "DONT_REPLACE" -> "it only closes holes and replaces nothing"; default -> "it replaces the ground"; } + ", and waits when a block is missing"); t[0] = b.tick + 6 + b.rnd.nextInt(5); return R.RUN; }
             // the first press only makes it read the file: it stands still once more after that, with nothing wrong
@@ -368,6 +418,7 @@ public final class Feeder extends Task {
     }
 
     public R tick(Out out) {
+        if (!finished.isEmpty()) return done(finished);
         if (b.cannon == null) return fail("Create is not installed");
         if (cannon != Long.MIN_VALUE && b.mem.known(P.x(cannon), P.y(cannon), P.z(cannon)) && !cell(cannon).id.equals(Build.CANNON) && (phase < 17 || phase > 19)) return fail("the cannon is gone");
         switch (phase) {
@@ -377,22 +428,72 @@ public final class Feeder extends Task {
                 cannon = find();
                 if (cannon == Long.MIN_VALUE) { if (looks++ < 90) { b.sweep(out, 270, 72, 12); return R.RUN; } return fail("I see no schematicannon within " + NEAR + " blocks. Stand beside it and try again"); }
                 if (b.foreign(P.x(cannon), P.z(cannon))) return fail("that cannon is on land of " + b.whose(P.x(cannon), P.z(cannon)));
+                // from far off I see neither its store nor its chests, and what I do not see I would call missing: first there, then the sums
+                if (!fix && P.dist(cannon, b.me.x(), b.me.y(), b.me.z()) > 16 && walks++ < 2) { b.push(new Tasks.Goto(b, P.x(cannon), P.y(cannon), P.z(cannon), 4).within(240), "over to the cannon"); return R.RUN; }
                 // moving the schematic takes nothing out of a chest, and what I have read once I remember: only new ones are opened
                 phase = 1;
                 // he works at these chests as well: what I wrote down about them earlier is worth nothing
-                if (!fix) for (long p : touching()) b.chests.forget(b.me.dimension(), p);
+                if (!fix) for (long p : touching()) if (p != hub) b.chests.forget(b.me.dimension(), p);
                 // he may have filled my backpack by hand since I last looked in there
                 if (!fix && b.me.hasPack()) { phase = 26; looks = 0; }
                 // fed by a whole store: that store is all it needs, the chests of his farms and the rest stay shut
-                if (!fix && !touching().isEmpty() && hub != Long.MIN_VALUE) { if (b.chests.get(b.me.dimension(), hub) == null) b.push(new Tasks.ScanChests(b, 48).only(p -> p == hub).within(120), "what is in the store"); }
+                if (!fix && !touching().isEmpty() && hub != Long.MIN_VALUE) { after = phase; phase = 41; hubs = 0; }
                 else if (!fix && unread()) b.push(new Tasks.ScanChests(b, 48).only(p -> b.chests.get(b.me.dimension(), p) == null).within(600), "the chests here I have not seen yet");
             }
             // by itself: behind the chests its time ran out before it had even begun, and thousands of bricks in there were not seen
             case 26 -> { if (looks++ < 3 && b.packSeen < startTick) { b.push(new Tasks.LookInPack(b).within(30), "what is in my backpack"); return R.RUN; } phase = 1; looks = 0; }
+            // it counts only what it has shot, and leaves a block out now and then without a word: a look at what stands
+            case 43 -> {
+                phase = 44; Cannon.Print q = plan;
+                if (loaded == null || q == null || !q.placed() || loaded.sx > 50 || loaded.sz > 50) { phase = 46; return R.RUN; }
+                int[] c = Schem.corner(loaded.sx, loaded.sz, q.anchor(), q.turns());
+                if (Math.hypot(c[0] + loaded.sx / 2.0 - b.me.x(), c[2] + loaded.sz / 2.0 - b.me.z()) > 90) { phase = 46; return R.RUN; }
+                b.push(new Inspect(b, q.file(), c[0], c[1], c[2], q.turns()).quiet().anew().within(200), "is it all there");
+            }
+            case 44 -> {
+                if (!ok) { phase = 46; return R.RUN; } // no good look at it: no word about it either
+                gaps.clear(); gaps.addAll(missing()); phase = 45;
+                if (laidBack == 0 && other(gaps.size())) return oldPlan(gaps.size());
+                if (laidBack > 0 || gaps.isEmpty() || gaps.size() > 6) { phase = 46; return R.RUN; }
+                Map<String, Integer> w = new TreeMap<>(); for (Gap g : gaps) if (g.item != null) w.merge(g.item, 1, Integer::sum);
+                Map<String, Integer> have = b.owned(true); w.entrySet().removeIf(e -> have.getOrDefault(e.getKey(), 0) < e.getValue());
+                todo.clear(); for (Gap g : gaps) if (g.item != null && w.containsKey(g.item)) todo.add(g);
+                w.entrySet().removeIf(e -> b.bag.count(e.getKey()) >= e.getValue());
+                if (!w.isEmpty()) b.push(new Tasks.Fetch(b, w).within(120), "blocks the cannon left out");
+            }
+            case 45 -> {
+                Gap g = todo.poll();
+                if (g == null) { if (laidBack > 0) { phase = 43; return R.RUN; } phase = 46; return R.RUN; }
+                if (b.bag.count(g.item) == 0) return R.RUN;
+                laidBack++; b.push(new Tasks.Place(b, g.item, g.x, g.y, g.z, false).within(45), "the cannon left that one out");
+            }
+            case 46 -> {
+                String t = "the cannon is finished" + (total > 0 ? ", " + total + " blocks" : "");
+                if (laidBack > 0) t += ". It had left some out, I laid " + laidBack + " by hand";
+                if (!gaps.isEmpty()) {
+                    StringJoiner j = new StringJoiner(", "); for (Gap g : gaps.subList(0, Math.min(6, gaps.size()))) j.add(Names.path(Schem.id(g.state)).replace('_', ' ') + " at " + g.x + " " + g.y + " " + g.z);
+                    t += ". " + (gaps.size() == 1 ? "One block is" : gaps.size() + " blocks are") + " not there: " + j + (gaps.size() > 6 ? " and more. Load it again to fill those" : "");
+                    b.event("cannon_gaps", t);
+                }
+                t += ". What is left over is in the chest beside it"; b.event("cannon_done", t); return byHand(t);
+            }
+            case 42 -> { if (b.tick < next) { b.rest(out); return R.RUN; } phase = 1; looks = 0; }
+            // nothing is counted, made or fetched before I have seen what is in the store
+            case 41 -> {
+                if (hubs > 0 && ok && b.chests.get(b.me.dimension(), hub) != null) { phase = after; looks = 0; return R.RUN; }
+                if (hubs++ >= 3) return fail("I cannot look into the store at " + P.str(hub) + (err.isEmpty() ? "" : ": " + err) + ". Without that I do not know what is there, so I begin nothing. Open it once yourself, or clear the way to it, then try again");
+                ok = false; err = ""; long h = hub; b.push(new Tasks.ScanChests(b, 48).only(p -> p == h).about(h).within(120), "what is in the store");
+            }
             case 1 -> { if (looks++ > 200) return fail("I cannot open the cannon: " + err); last = null; phase = 2; look(false); }
             case 2 -> {
                 if (last == null) { if (++fails > 3) return fail("I cannot open the cannon: " + err); phase = 1; return R.RUN; }
                 if (load != null) {
+                    // what is being printed comes to its end first, it is never thrown out half done without a word
+                    if (fire && print != null && !print.file().equalsIgnoreCase(load) && (last.state().equals("RUNNING") || last.state().equals("PAUSED") && last.placed() > 0 && last.placed() < last.total())) {
+                        if (firsts++ > 0) return fail("the cannon is still on " + print.file() + ", " + last.placed() + " of " + last.total() + " blocks, and I cannot get it finished" + (err.isEmpty() ? "" : ": " + err) + ". " + load + " waits. To throw the rest of the old one away: /bot cannon load " + load);
+                        b.say.accept("The cannon is still on " + print.file() + ", " + last.percent() + "%. I finish that one first, then " + load); b.event("cannon_first", print.file() + " before " + load);
+                        phase = 1; looks = 0; b.push(new Feeder(b, false), "the old one first"); return R.RUN;
+                    }
                     if (last.state().equals("RUNNING") && !(print != null && print.file().equalsIgnoreCase(load) && b.cannon.renewed(load))) return fail("the cannon is still at work, " + last.percent() + "% done. Load the next one when it is finished");
                     if (print == null || !print.file().equalsIgnoreCase(load) || b.cannon.renewed(load)) { if (print != null && print.file().equalsIgnoreCase(load)) b.say.accept("There is a newer " + load + " than the one in the cannon. I put that in, what stands already stays"); phase = 20; return R.RUN; }
                     load = null; // it is in there already
@@ -400,6 +501,15 @@ public final class Feeder extends Task {
                 if (print == null) return fail(last.message().equals("finished") && b.job != null ? "the cannon has gone through the whole schematic and is empty now. What it did not have it may have left out: Inspect shows that, Load " + b.job.file + " again prints what is not there" : "there is no schematic in the cannon. Put it in, then try again");
                 if (!count()) return R.RUN;
                 fails = 0;
+                // just put in, it reads the plan at once and says ready. One that still says stopped has kept the old plan, and that is what it would shoot
+                if (!running && print.placed() && (swapped || !started && !fix && !check && (last.placed() == 0 || last.message().equals("idle"))) && stale()) {
+                    if (again28++ % 2 == 0) { phase = 42; next = b.tick + 50; return R.RUN; } // a slow server: a moment, and look again
+                    if (broke++ >= 2) return fail("the cannon does not take the new plan, it still holds an old one. I press nothing. Break it and set it up again yourself, then load " + print.file());
+                    b.event("cannon_old_plan", last.state() + " " + last.message() + " " + last.placed() + "/" + last.total());
+                    b.say.accept("The cannon still has the old plan in its head and would print that one. I break it and set it on the same spot again, then it reads " + print.file());
+                    phase = 16; outs = 0; renew = true; return R.RUN;
+                }
+                if (swapped) { swapped = false; }
                 if (need != null && !placedRight) {
                     String bad = misplaced();
                     if (!bad.isEmpty()) {
@@ -410,14 +520,18 @@ public final class Feeder extends Task {
                     placedRight = true;
                     int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
                     b.say.accept("The schematic " + print.file() + " lies at " + c[0] + " " + c[1] + " " + c[2] + " to " + (c[0] + (turns % 2 == 0 ? loaded.sx : loaded.sz) - 1) + " " + (c[1] + loaded.sy - 1) + " " + (c[2] + (turns % 2 == 0 ? loaded.sz : loaded.sx) - 1) + (want == null ? "" : ", that is right"));
-                    if (fix && loadedNew) { b.event("cannon_loaded", print.file()); check = true; }
+                    // it never shoots at what is right beside it, and says finished all the same
+                    List<String> by = new ArrayList<>(); for (int[] q : loaded.blocks) { String st = loaded.palette.get(q[3]); if (Schem.air(st)) continue; int[] w = loaded.world(q, c[0], c[1], c[2], print.turns()); if (Math.hypot(Math.hypot(w[0] - P.x(cannon), w[1] - P.y(cannon)), w[2] - P.z(cannon)) < 2 && !kin(b.mem.info(w[0], w[1], w[2]).id).equals(kin(Schem.id(st)))) by.add(Names.path(Schem.id(st)).replace('_', ' ') + " at " + w[0] + " " + w[1] + " " + w[2]); }
+                    if (!by.isEmpty()) b.say.accept("The cannon does not shoot right beside itself: " + String.join(", ", by.subList(0, Math.min(6, by.size()))) + (by.size() > 6 ? " and " + (by.size() - 6) + " more" : "") + ". I lay what I can of that by hand when it is finished");
+                    if (fix && loadedNew) { b.event("cannon_loaded", print.file()); if (fire) fix = false; else check = true; }
+                    else if (fix && fire) fix = false;
                     else if (fix) { String t = moved ? "the schematic is where it belongs now. /bot cannon fills and starts it" : "it was in the right place already"; b.event("cannon_placed", t); return done(t); }
                 }
                 chest = beside();
                 // just loaded and near enough to have the whole site in view of the server: what it counts itself is the truth, whatever I remember
-                if (need != null && print.placed() && last.message().equals("ready") && last.total() == last.placed() && last.missing().isEmpty()) {
+                if (need != null && print.placed() && last.message().equals("ready") && last.total() == last.placed() && last.missing().isEmpty() && wrong() <= Math.max(8, loaded.solid() / 20)) {
                     int[] c = Schem.corner(loaded.sx, loaded.sz, print.anchor(), print.turns());
-                    if (Math.hypot(c[0] + loaded.sx / 2.0 - b.me.x(), c[2] + loaded.sz / 2.0 - b.me.z()) < 100) { String t = print.file() + " is finished: the cannon itself finds nothing left to put there"; b.event("cannon_done", t); return done(t); }
+                    if (Math.hypot(c[0] + loaded.sx / 2.0 - b.me.x(), c[2] + loaded.sz / 2.0 - b.me.z()) < 100) { String t = print.file() + " is finished: the cannon itself finds nothing left to put there"; b.event("cannon_done", t); return byHand(t); }
                 }
                 // the cannon has counted the whole site itself: what I have never seen, or not for long, is taken as laid from the bottom up until the sums agree. No walk through the building for that
                 if (!looked && need != null && print.placed() && last.total() > 0) {
@@ -562,7 +676,11 @@ public final class Feeder extends Task {
             }
             case 9 -> { return move(out); }
             case 13 -> {
-                if (!making.isEmpty()) { if (!ok) { cant.add(making.replace('_', ' ') + " (" + err + ")"); why.put(makingId, err); } making = ""; }
+                if (!making.isEmpty()) {
+                    // part of it is made: the same again for the rest, as long as that brings any
+                    if (ok && maker != null && !maker.lacks.isEmpty()) { int rest = Site.minus(left(), stock()).getOrDefault(makingId, 0); if (rest > 0 && rest < makeN) make.addFirst(Map.entry(makingId, rest)); else if (rest > 0) { ok = false; err = "I lack " + maker.lacks; } }
+                    maker = null;
+                    if (!ok) { cant.add(making.replace('_', ' ') + " (" + err + ")"); why.put(makingId, err); } making = ""; }
                 // what is made for it does not pile up in my bag: into the backpack, or over to the cannon with it
                 if (b.bag.free() < 14 && !make.isEmpty() && need != null) {
                     Set<String> ids = new HashSet<>(left().keySet()); int n = 0; for (int s = 0; s < 36; s++) if (ids.contains(b.me.bag().get(s).id)) n++;
@@ -583,7 +701,7 @@ public final class Feeder extends Task {
                 // the stonecutter in the backpack does the lot in one go, and right here
                 Map<String, Integer> lack = Site.minus(left(), stock()); Object[] src = noCut.contains(e.getKey()) || !lack.containsKey(e.getKey()) ? null : PackCut.source(b, e.getKey(), left());
                 if (src != null && (Integer) src[1] >= 8) { noCut.add(e.getKey()); int all = Math.min(lack.get(e.getKey()), (Integer) src[1]); b.push(new PackCut(b, (String) src[0], e.getKey(), all).within(60 + all / 40), "the building lacks it"); if (all < lack.get(e.getKey())) make.addLast(Map.entry(e.getKey(), Math.min(512, lack.get(e.getKey()) - all))); return R.RUN; }
-                b.push(new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().leave(left()).just(e.getKey(), e.getValue()).within(600), "the building lacks it");
+                makeN = e.getValue(); maker = new Work.Get(b, Map.of(e.getKey(), b.owned(true).getOrDefault(e.getKey(), 0) + e.getValue()), true).indoors().leave(left()).just(e.getKey(), e.getValue()).least(e.getValue()); b.push(maker.within(600), "the building lacks it");
             }
             case 11 -> { if (reread.isEmpty()) { phase = 7; next = waited ? b.tick + 1200 : 0; waited = false; } else open(reread.poll()); }
             case 20, 21, 22, 23, 24 -> { return fresh(); }
@@ -603,7 +721,7 @@ public final class Feeder extends Task {
             case 17 -> {
                 if (cell(cannon).id.equals(Build.CANNON)) {
                     if (++back > 4) return fail("I cannot break the cannon: " + err + (b.bag.count(Build.SCHEMATIC) > 0 ? ". The schematic is in my bag" : ""));
-                    b.push(new Tasks.Mine(b, P.x(cannon), P.y(cannon), P.z(cannon)).within(60), "a fresh one goes there"); return R.RUN;
+                    b.laid(P.x(cannon), P.y(cannon), P.z(cannon)); b.push(new Tasks.Mine(b, P.x(cannon), P.y(cannon), P.z(cannon)).within(60), "a fresh one goes there"); return R.RUN;
                 }
                 if (b.bag.count(Build.CANNON) == 0 && back < 10) { back += 3; b.push(new Tasks.Collect(b, i -> i.equals(Build.CANNON), 8, 12), "the cannon"); return R.RUN; }
                 phase = 18; back = 0;
@@ -615,7 +733,7 @@ public final class Feeder extends Task {
             }
             case 19 -> {
                 if (b.tick < next) { b.rest(out); return R.RUN; }
-                if (b.bag.count(Build.SCHEMATIC) == 0) { afresh(); cured = false; return R.RUN; }
+                if (b.bag.count(Build.SCHEMATIC) == 0) { if (renew) { renew = false; phase = 1; looks = 0; return R.RUN; } afresh(); cured = false; return R.RUN; }
                 if (++back > 4) return fail("the schematic does not go back into the cannon. It is in my bag" + (err.isEmpty() ? "" : ": " + err));
                 boolean[] powdered = {false};
                 b.push(new Work.Visit(b, "putting the schematic back", cannon, 300, (m, o) -> {
@@ -680,6 +798,11 @@ public final class Feeder extends Task {
     }
     private final Map<String, Integer> madeFor = new HashMap<>();
     private final Set<Long> seen = new HashSet<>(); private final Deque<Map.Entry<String, Integer>> make = new ArrayDeque<>(); private final List<String> cant = new ArrayList<>(); private String making = ""; private boolean counted, emptied; private int restarts; private int empty, jams, buttons, powder;
+    private boolean other(int off) { return off > Math.max(8, loaded == null ? 8 : loaded.solid() / 20) && (total * 2 < off || off * 2 > loaded.solid()); }
+    private R oldPlan(int off) {
+        String f = plan == null ? "it" : plan.file(), t = "the cannon says it is finished, but it shot only " + total + " blocks, and of " + f + " I see " + off + " that are not there. I think it printed an older plan. Load " + f + " again, then it is read afresh";
+        b.event("cannon_wrong_plan", t); return fail(t);
+    }
     private R react(Cannon.Status s) {
         if (print == null && !started) return fail("there is no schematic in the cannon any more");
         if (s.percent() / 10 > percent / 10) { percent = s.percent(); if (percent > 0) b.say.accept("Cannon: " + percent + "% done"); }
@@ -688,7 +811,10 @@ public final class Feeder extends Task {
         if (s.placed() != wasPlaced) { int w = wasPlaced; wasPlaced = s.placed(); used(w, wasPlaced); progressAt = b.tick; again = 0; }
         next = 0;
         switch (Cannon.react(s, started)) {
-            case DONE -> { String t = "the cannon is finished" + (total > 0 ? ", " + total + " blocks" : "") + ". What is left over is in the chest beside it"; b.event("cannon_done", t); return done(t); }
+            case DONE -> {
+                int off = wrong(); // what it shot has to fit what I saw missing
+                if (off > Math.max(8, loaded == null ? 8 : loaded.solid() / 20) && total * 2 < off) return oldPlan(off);
+                phase = 43; return R.RUN; }
             case BROKEN -> { return fail(Cannon.explain(s.message())); }
             case CLOSER -> { if (saidAt == 0 || b.tick - saidAt > 6000) { saidAt = b.tick; b.say.accept("The cannon waits: the building site is too far away to be loaded. Somebody has to be near it"); } next = b.tick + 200; }
             case POWDER, FEED -> {

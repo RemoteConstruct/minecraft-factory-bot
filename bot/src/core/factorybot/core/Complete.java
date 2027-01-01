@@ -87,8 +87,9 @@ public final class Complete {
     private static List<String> what(String task, String w, Source s) {
         switch (task) {
             case "gather" -> { List<String> f = new ArrayList<>(s.seen()); if (w.isEmpty()) f.addAll(0, GROUPS.subList(0, 4)); f.addAll(GROUPS); return rank(f, s.blocks(), w, CAP); }
+            case "finish" -> { return rank(new ArrayList<>(s.schematics()), List.of(), w, CAP); }
             case "build" -> { List<String> f = new ArrayList<>(s.schematics()); f.addAll(List.of("status", "resume", "anyway", "stop")); return rank(f, List.of(), w, CAP); }
-            case "cannon" -> { return prefix(List.of("check", "fix", "load", "verify"), w); }
+            case "cannon" -> { return prefix(List.of("check", "fix", "load", "print", "verify"), w); }
             case "module" -> { return rank(s.modules(), List.of(), w, CAP); }
             case "get", "deliver", "where" -> { return rank(List.of("minecraft:iron_ingot", "minecraft:oak_log"), s.items(), w, CAP); }
             case "craft", "need" -> { return rank(List.of(), s.makeable(), w, CAP); }

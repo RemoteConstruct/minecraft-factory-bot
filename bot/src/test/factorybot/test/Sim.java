@@ -224,7 +224,7 @@ final class Sim implements WorldEye, Avatar {
             case "torch" -> { i.kind = "torch"; i.isBlock = true; }
             case "cobblestone", "dirt", "oak_planks" -> { i.building = true; i.isBlock = true; }
             case "gravel", "oak_door" -> i.isBlock = true;
-            case "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
+            case "deployer", "depot", "mechanical_press", "encased_chain_drive", "water_wheel", "barrel", "inventory_connector", "storage_terminal", "basin", "spout", "obsidian", "composter", "millstone", "cogwheel", "hand_crank", "stripped_oak_wood", "oak_wood", "netherrack", "smithing_table", "stonecutter", "mason_table", "stripped_oak_log", "andesite_casing", "stone", "andesite", "schematicannon", "schematic_table", "cutting_board", "crafting_table", "furnace", "chest", "oak_log", "oak_sapling" -> i.isBlock = true;
             default -> { String p = Names.path(id); for (String k : new String[] {"pickaxe", "axe", "shovel", "sword", "hoe"}) if (p.endsWith("_" + k)) { i.kind = k; i.max = 1; i.maxDamage = p.startsWith("diamond") ? 1500 : p.startsWith("iron") ? 250 : p.startsWith("stone") ? 130 : 60; i.attack = k.equals("sword") ? 6 : 3; i.attackSpeed = 1.4; break; } if (p.matches(".*_(helmet|chestplate|leggings|boots)")) { i.max = 1; i.maxDamage = 200; } if (p.startsWith("cooked_")) { i.nutrition = 7; i.saturation = 10; } if (p.endsWith("_ore") || p.endsWith("_planks") || p.endsWith("_log") || p.endsWith("_bed") || p.contains("andesite") && !p.contains("alloy")) i.isBlock = true; }
         }
         return i;
@@ -523,6 +523,7 @@ final class Sim implements WorldEye, Avatar {
     String seen(String k) { int n = 0; double bd = 1e9; long w = 0; for (var e : brain.mem.notable.long2IntEntrySet()) if (brain.mem.cells().info(e.getIntValue()).id.contains(k)) { n++; double d = Math.hypot(Math.hypot(P.x(e.getLongKey()) - x, P.y(e.getLongKey()) - y), P.z(e.getLongKey()) - z); if (d < bd) { bd = d; w = e.getLongKey(); } } return n + (n > 0 ? " nearest " + P.str(w) : ""); }
     int block(String id) { if (id.equals("create:hand_crank") || id.equals("create:cogwheel")) return ids.containsKey(id) ? ids.get(id) : reg(id, Cells.PARTIAL | Cells.MACHINE, id.contains("crank") ? 0.8 : 1, 1, "axe", false);  return ids.containsKey(id) ? ids.get(id) : reg(id, Cells.FULL | Cells.OPAQUE | (id.contains("_wood") || id.contains("_log") ? Cells.LOG : 0), 1, 1.5, id.contains("wood") || id.contains("log") ? "axe" : "pickaxe", false); }
     final Random luck = new Random(5);
+    /** What turns is laid along the way I look, as in the game. */ int logsLaid; boolean looked; int laidWays, crooked = -1;
     Map<String, Integer> milled = new HashMap<>(); int cranked;
     int composter(int lv) { return ids.computeIfAbsent("minecraft:composter[level=" + lv + "]", k -> cells.register(new Cells.Info(k, Cells.PARTIAL | Cells.INTERACT, 1, 0.6f, "axe", false))); }
     boolean finish(int max) { for (int i = 0; i < max && !dead; i++) { step(); if (brain.run == Brain.Run.STOPPED || !brain.hasWork()) return true; } return false; }
@@ -638,7 +639,7 @@ final class Sim implements WorldEye, Avatar {
         } else { digAt = Long.MIN_VALUE; dig = 0; }
         // use
         // as in Create: the paper takes the piece out of the off hand for as long as it is rubbed, and gives it back when let go too soon
-        if (out.useHold && menu == null && inv[sel].id.equals("create:sand_paper") && inv.length > 40 && (polish > 0 || inv[40].id.equals("create:rose_quartz"))) { if (polish == 0) inv[40] = with(inv[40], inv[40].count - 1); rub = true; if (++polish >= 32) { polish = 0; rub = false; add(item("create:polished_rose_quartz", 1)); } } else if (polish > 0) { polish = 0; rub = false; add(item("create:rose_quartz", 1)); }
+        if (out.useHold && menu == null && inv[sel].id.endsWith("sand_paper") && inv.length > 40 && (polish > 0 || inv[40].id.equals("create:rose_quartz"))) { if (polish == 0) inv[40] = with(inv[40], inv[40].count - 1); rub = true; if (++polish >= 32) { polish = 0; rub = false; if (inv[sel].maxDamage > 0) { ItemView w = copy(inv[sel], sel); w.damage++; inv[sel] = w.damage >= w.maxDamage ? ItemView.EMPTY : w; } add(item("create:polished_rose_quartz", 1)); } } else if (polish > 0) { polish = 0; rub = false; add(item("create:rose_quartz", 1)); }
         boolean arm = out.useHold && inv[40] != null && inv[40].kind.equals("shield") && !(inv[sel].nutrition > 0 && food < 20); guardT = arm ? guardT + 1 : 0;
         using = out.useHold && inv[sel].nutrition > 0 && food < 20;
         if (using) { if (++useT >= 32) { useT = 0; food = Math.min(20, food + inv[sel].nutrition); inv[sel] = with(inv[sel], inv[sel].count - 1); } } else useT = 0;
@@ -661,7 +662,7 @@ final class Sim implements WorldEye, Avatar {
             double[] d = Vision.dir(yaw, pitch); boolean[] hit = {false}, hot = {false};
             VoxelRay.cast(x, eyeY(), z, d[0], d[1], d[2], 4.5, (a, b, q, t) -> { Cells.Info i = in(a, b, q); if (get(a, b, q) == LAVA) { hot[0] = true; set(a, b, q, AIR); return false; } if (get(a, b, q) == WATER) { hit[0] = true; return false; } return i.height <= 0; });
             if (hot[0]) { inv[sel] = copy(item("minecraft:lava_bucket", 1), sel); return; }
-            if (hit[0]) { inv[sel] = copy(item("minecraft:water_bucket", 1), sel); return; }
+            if (hit[0]) { if (inv[sel].count > 1) { inv[sel] = with(inv[sel], inv[sel].count - 1); give("minecraft:water_bucket", 1); } else inv[sel] = copy(item("minecraft:water_bucket", 1), sel); return; }
         }
         if (out.useTap && inv[sel].id.equals("minecraft:water_bucket") && c != null && c.block()) {
             int[] f = FACE[c.face()];
@@ -674,6 +675,7 @@ final class Sim implements WorldEye, Avatar {
             if (in(c.x(), c.y(), c.z()).id.equals("minecraft:sweet_berry_bush") && in(c.x(), c.y(), c.z()).is(Cells.RIPE)) { set(c.x(), c.y(), c.z(), bush(false)); drop(c.x(), c.y(), c.z(), "minecraft:sweet_berries", 3); return; }
             if (inv[sel].id.equals("minecraft:flint_and_steel") && get(c.x(), c.y(), c.z()) == OBSIDIAN && c.face() == 1) { for (int ox = -1; ox <= 0; ox++) if (get(c.x() + ox, c.y(), c.z()) == OBSIDIAN && get(c.x() + ox + 1, c.y(), c.z()) == OBSIDIAN && get(c.x() + ox, c.y() + 4, c.z()) == OBSIDIAN && get(c.x() + ox + 1, c.y() + 4, c.z()) == OBSIDIAN && get(c.x() + ox - 1, c.y() + 2, c.z()) == OBSIDIAN && get(c.x() + ox + 2, c.y() + 2, c.z()) == OBSIDIAN) box(c.x() + ox, c.y() + 1, c.z(), c.x() + ox + 1, c.y() + 3, c.z(), PORTAL); return; }
             int cell = get(c.x(), c.y(), c.z());
+            if (at != null) { String ci = cells.info(cell).id; at.hit(ci, inv[sel].empty() ? "" : inv[sel].id, P.pack(c.x(), c.y(), c.z())); if (ci.contains("crafter") || ci.contains("button")) return; }
             if (clicked != null) { String ci = cells.info(cell).id; clicked.accept(ci, inv[sel].empty() ? "" : inv[sel].id); if ((ci.endsWith("item_drain") || ci.endsWith("create:basin")) && (inv[sel].id.equals("minecraft:water_bucket") || inv[sel].id.equals("minecraft:lava_bucket"))) { inv[sel] = copy(item("minecraft:bucket", 1), sel); return; } if (ci.contains("crafter") && !inv[sel].empty()) { inv[sel] = with(inv[sel], inv[sel].count - 1); return; } }
             if (cells.info(cell).id.equals("create:hand_crank")) { if (cells.info(get(c.x(), c.y() - 1, c.z())).id.equals("create:cogwheel")) cranked += 6; return; }
             if (cells.info(cell).id.equals("create:millstone") && inv[sel].empty()) {
@@ -694,6 +696,7 @@ final class Sim implements WorldEye, Avatar {
                 else if (inv[sel].id.contains("knife") && onBoard.equals("minecraft:cornflower")) { onBoard = ""; Mob m = mob("item", c.x() + 0.5, c.y() + 0.2, c.z() + 0.5); m.item = "minecraft:blue_dye"; m.count = 2; }
                 return;
             }
+            if (cell == STRIPPED && inv[sel].id.equals("create:brass_ingot")) { set(c.x(), c.y(), c.z(), block("create:brass_casing")); inv[sel] = with(inv[sel], inv[sel].count - 1); return; }
             if (cell == STRIPPED && inv[sel].id.equals("create:andesite_alloy")) { set(c.x(), c.y(), c.z(), CASING); inv[sel] = with(inv[sel], inv[sel].count - 1); return; }
             if (cells.info(cell).is(Cells.INTERACT) && !sneak) {
                 if (cell == DOOR || cell == DOOR_OPEN) { int n = cell == DOOR ? DOOR_OPEN : DOOR; for (int d = -1; d <= 1; d++) if (get(c.x(), c.y() + d, c.z()) == cell) set(c.x(), c.y() + d, c.z(), n); }
@@ -715,6 +718,8 @@ final class Sim implements WorldEye, Avatar {
                 Cells.Info at = in(bx, by, bz);
                 String id = inv[sel].id;
                 int b = id.equals("minecraft:composter") ? composter(0) : id.equals("minecraft:wheat_seeds") ? reg("minecraft:wheat[age=0]", Cells.CROP, 0, 0, "", false) : id.equals("minecraft:oak_log") ? LOG : id.matches("minecraft:stripped_oak_(log|wood)") ? STRIPPED : id.equals("minecraft:oak_sapling") ? SAPLING : block(id.equals("minecraft:chest") ? "minecraft:chest[facing=north,type=single]" : id);
+                if (looked && id.matches("create:(mechanical_press|encased_chain_drive|water_wheel)")) { boolean ew = Math.abs(Math.sin(Math.toRadians(yaw))) > 0.7071 ^ laidWays == crooked; String w = id + (id.endsWith("drive") ? "[axis=" + (ew ? "x" : "z") + "]" : "[facing=" + (ew ? "east" : "south") + "]"); laidWays++; b = ids.containsKey(w) ? ids.get(w) : reg(w, id.endsWith("drive") ? Cells.FULL | Cells.OPAQUE | Cells.MACHINE : Cells.PARTIAL | Cells.MACHINE, 1, 1, "axe", false); }
+                if (b == LOG || b == STRIPPED || b == CASING) logsLaid++;
                 boolean solid = cells.info(b).height > 0;
                 boolean hitsMe = solid && bx < x + 0.3 && bx + 1 > x - 0.3 && bz < z + 0.3 && bz + 1 > z - 0.3 && by < y + 1.8 && by + 1 > y + 1e-6;
                 if (at.is(Cells.REPLACEABLE) && !hitsMe) { if (guarded != null && guarded.test(bx, bz)) undo.put(P.pack(bx, by, bz), get(bx, by, bz)); set(bx, by, bz, b); if (b == DOOR) set(bx, by + 1, bz, b); placed++; inv[sel] = with(inv[sel], inv[sel].count - 1); }
@@ -786,7 +791,7 @@ final class Sim implements WorldEye, Avatar {
         double q = Math.hypot(px, pz);
         if (q > 0) { vx += px / q * 0.014; vz += pz / q * 0.014; }
     }
-    java.util.function.BiConsumer<String, String> clicked;
+    java.util.function.BiConsumer<String, String> clicked; interface Hit { void hit(String cell, String held, long p); } Hit at;
     final ItemView[] grave = new ItemView[54]; { Arrays.fill(grave, ItemView.EMPTY); }
     /** Water runs into a hole beside or under it. */
     private boolean flood(int a, int b, int c) { return get(a, b + 1, c) == WATER || get(a + 1, b, c) == WATER || get(a - 1, b, c) == WATER || get(a, b, c + 1) == WATER || get(a, b, c - 1) == WATER; }

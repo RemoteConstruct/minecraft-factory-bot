@@ -24,6 +24,6 @@ public final class ItemView {
     /** An enchanted tool keeps its last bit for a repair, an iron one as long as iron is short: two of those are joined. Any other is used until it breaks and the slot is free. */
     public boolean spent() { return maxDamage > 0 && left() <= 2 && !plain() && (enchanted || id.startsWith("minecraft:iron_")); }
     /** So little left that it does not count as having one. */
-    public boolean worn() { return maxDamage > 0 && left() < Math.min(20, maxDamage / 3 + 1); }
+    public boolean worn() { return !id.endsWith("sand_paper") && maxDamage > 0 && left() < Math.min(20, maxDamage / 3 + 1); }
     public int left() { return maxDamage == 0 ? Integer.MAX_VALUE : maxDamage - damage; }
 }

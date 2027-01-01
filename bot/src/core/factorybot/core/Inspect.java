@@ -16,7 +16,9 @@ public final class Inspect extends Task {
         if (f == null || !here && (j == null || !j.file.equalsIgnoreCase(f))) return new Tasks.Say(b, "say which building and where: /bot cannon verify x y z name");
         return new Inspect(b, f, here ? o.i("x") : j.x, here ? o.i("y") : j.y, here ? o.i("z") : j.z, j != null && j.file.equalsIgnoreCase(f) ? j.turns : 0);
     }
-    private boolean fresh(int a, int h, int c) { return b.mem.known(a, h, c) && b.mem.ageSeconds(a, h, c, b.me.gameTime()) * 20 + 200 <= b.me.gameTime() - from + 400; }
+    private boolean fresh(int a, int h, int c) { return b.mem.known(a, h, c) && b.mem.ageSeconds(a, h, c, b.me.gameTime()) * 20 + 200 <= b.me.gameTime() - from + (anew ? 190 : 400); }
+    /** What I saw a moment before the cannon laid it does not count: only what I see from now on. */
+    private boolean anew; Inspect anew() { anew = true; return this; }
     public R tick(Out out) {
         if (!loading) { loading = true; b.pool.execute(() -> { try { loaded = Schem.read(b.cannon.read(file)); } catch (Exception e) { bad = "I cannot read " + file + ": " + e.getMessage(); } }); }
         if (bad != null) return fail(bad);

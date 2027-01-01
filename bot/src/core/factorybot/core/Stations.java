@@ -13,6 +13,8 @@ public final class Stations implements Resolver.Ready {
         public String id = "", schematic = "", heat = "none";
         public List<String> station = List.of();
         public int sx, sy, sz;
+        /** A wall of crafters that was found standing: the side it is filled from, and how big it is. */
+        public boolean wall; public String face = ""; public int cols, rows;
         public final List<Port> input = new ArrayList<>(), output = new ArrayList<>(), fuel = new ArrayList<>();
         public final List<Step> after = new ArrayList<>();
         public Set<String> fluids = Set.of();
@@ -173,7 +175,7 @@ public final class Stations implements Resolver.Ready {
 
     public JsonArray toJson() {
         JsonArray a = new JsonArray();
-        for (Built b : built) { JsonObject o = new JsonObject(); o.addProperty("id", b.id); o.addProperty("dimension", b.dim); o.addProperty("x", b.x); o.addProperty("y", b.y); o.addProperty("z", b.z); o.addProperty("turns", b.turns); o.addProperty("tested", b.tested); o.addProperty("after", b.after); o.addProperty("trouble", b.trouble); o.addProperty("fluid", b.fluid); if (b.lever) o.addProperty("lever", true); a.add(o); }
+        for (Built b : built) { if (b.id.equals(Wall.ID)) continue; JsonObject o = new JsonObject(); o.addProperty("id", b.id); o.addProperty("dimension", b.dim); o.addProperty("x", b.x); o.addProperty("y", b.y); o.addProperty("z", b.z); o.addProperty("turns", b.turns); o.addProperty("tested", b.tested); o.addProperty("after", b.after); o.addProperty("trouble", b.trouble); o.addProperty("fluid", b.fluid); if (b.lever) o.addProperty("lever", true); a.add(o); }
         return a;
     }
     public void fromJson(JsonArray a) {

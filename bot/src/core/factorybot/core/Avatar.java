@@ -65,6 +65,10 @@ public interface Avatar {
     /** Press that key. */
     default void openPack() { }
     void click(int slot, int button, Click type);
+    /** What a level emitter that is open is set to: the number, and 1 when it goes on with less than that. Null when none is open. */
+    default int[] emitter() { return null; }
+    /** Type the number into it and press its button, as long as that differs. */
+    default boolean setEmitter(int count, boolean less) { return false; }
     /** Drag what is on the cursor over these slots with the left button held: the same number into each, the rest stays on the cursor. False when that does not work here. */
     default boolean spread(java.util.List<Integer> slots) { return false; }
     /** At an open crafting terminal: the button that puts what lies in its grid back into the store. False where there is none. */

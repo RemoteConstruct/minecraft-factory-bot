@@ -83,6 +83,13 @@ public final class CreateCannon implements Cannon {
         catch (IOException | RuntimeException e) { FactoryBot.LOG.warn("spots.txt: {}", e.toString()); }
         return "REPLACE_ANY";
     }
+    /** Lines of "name step..." in steps.txt beside the schematics. */
+    @Override public List<String> steps(String name) {
+        List<String> r = new ArrayList<>();
+        try { Path f = extra().resolve("steps.txt"); if (Files.isRegularFile(f)) for (String l : Files.readAllLines(f)) { String[] q = l.trim().split("\\s+", 2); if (q.length == 2 && !l.startsWith("#") && q[0].equalsIgnoreCase(name)) r.add(q[1].trim()); } }
+        catch (IOException | RuntimeException e) { FactoryBot.LOG.warn("steps.txt: {}", e.toString()); }
+        return r;
+    }
     /** Lines of "name x y z" in spots.txt beside the schematics. */
     @Override public int[] spot(String name) {
         try { Path f = extra().resolve("spots.txt"); if (Files.isRegularFile(f)) for (String l : Files.readAllLines(f)) { String[] q = l.trim().split("\\s+"); if (q.length == 4 && q[0].equalsIgnoreCase(name)) return new int[] {Integer.parseInt(q[1]), Integer.parseInt(q[2]), Integer.parseInt(q[3])}; } }

@@ -1671,15 +1671,17 @@ public final class Survival {
             }
         }
         // what fell out of a monster or out of the wall and lies right here comes along, whatever I am on the way to
-        if (b.tick % 5 == 0 && b.tick > gleanAt && a.onGround() && !b.hands.busy() && b.bag.free() > 0 && a.health() > 5 && Set.of("collect", "shelter", "sleep", "build", "station", "craft_step", "visit", "withdraw", "deposit", "recover_items", "throw_away", "kelp", "wear", "tidy").stream().noneMatch(b::hasTask)
+        if (b.tick % 5 == 0 && b.tick > gleanAt && a.onGround() && !b.hands.busy() && b.bag.free() > 0 && a.health() > 5 && Set.of("collect", "shelter", "sleep", "build", "station", "craft_step", "visit", "withdraw", "deposit", "recover_items", "throw_away", "kelp", "wear", "tidy").stream().noneMatch(b::hasTask) && (b.plan.on || !b.hasTask("cannon"))
                 && !(b.litterAt != Long.MIN_VALUE && b.tick - b.litterTick < 6000 && P.dist(b.litterAt, a.x(), a.y(), a.z()) < 12)) {
             if (gleaned.size() > 400) gleaned.clear();
             Set<String> ids = new HashSet<>();
+            // on an order only what lies at my feet; the rest waits until I have nothing to do
+            double reach = b.asked() || b.hasTask("pour") ? 3 : 7;
             for (Sighting s : b.vision.sightings.values()) {
-                if (!s.item || b.tick - s.seenTick > 200 || gleaned.contains(s.id) || Math.abs(s.y - a.y()) > 2.5 || s.dist(a.x(), a.y(), a.z()) > 7 || !worthALook(s.detail)) continue;
+                if (!s.item || b.tick - s.seenTick > 200 || gleaned.contains(s.id) || Math.abs(s.y - a.y()) > 2.5 || s.dist(a.x(), a.y(), a.z()) > reach || !worthALook(s.detail) || b.fromMachine(s)) continue;
                 gleaned.add(s.id); ids.add(s.detail);
             }
-            if (!ids.isEmpty()) { gleanAt = b.tick + 10; b.push(new Tasks.Collect(b, ids::contains, 7.5, 6), "that lies there for the taking"); return; }
+            if (!ids.isEmpty()) { gleanAt = b.tick + 10; b.push(new Tasks.Collect(b, ids::contains, reach + 0.5, 6).leave(b::fromMachine), "that lies there for the taking"); return; }
         }
         // a village or a ruin on the way: what is in the chests and urns, and hay for bread
         if (b.tick > lootAt && !b.hasTask("loot") && !b.hasTask("shelter") && !b.hasTask("sleep") && !b.hasTask("build") && !b.hasTask("station") && !b.hasTask("craft_step") && !b.hasTask("recover_items") && !b.hasTask("visit") && !b.hasTask("withdraw") && a.onGround() && a.health() > 11 && b.nightWork()) {

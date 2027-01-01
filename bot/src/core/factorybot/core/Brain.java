@@ -239,8 +239,13 @@ public final class Brain {
     boolean kept(long p) { return kept(P.x(p), P.y(p), P.z(p)); }
     /** Comes from over there and from nowhere else: losing it means going again. */
     boolean recipesOnly(String id) { return id.equals("create:blaze_burner") || id.equals("minecraft:blaze_rod") || id.equals("minecraft:ancient_debris") || id.equals("minecraft:netherite_scrap"); }
+    private static final java.util.regex.Pattern PLANTED = java.util.regex.Pattern.compile("minecraft:(sugar_cane|bamboo|cactus|kelp|kelp_plant|nether_wart|sweet_berry_bush|cocoa)");
+    /** What grows in a farm within his walls: the machine reaps that. */
+    boolean planted(int x, int y, int z) { return PLANTED.matcher(mem.info(x, y, z).id).matches() && site(P.pack(x, y, z)); }
+    /** I stand in his building or right at it, and no big plan sends me out. */
+    boolean athis() { if (plan.on || cannon == null || me == null || !dim.equals("minecraft:overworld")) return false; for (int[] q : cannon.sites()) if (me.x() >= q[0] - 24 && me.x() <= q[3] + 24 && me.z() >= q[2] - 24 && me.z() <= q[5] + 24) return true; return false; }
     /** Not now, or not ours. */
-    boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || foreign(p) || zoned(p) || grim(p); }
+    boolean shut(long p) { return avoid.getOrDefault(p, 0L) > tick || planted(P.x(p), P.y(p), P.z(p)) || foreign(p) || zoned(p) || grim(p); }
     private void mention(String team) { if (told.add(dim + team)) { diary("claimed by " + team + ", going around"); log("claimed by " + team + ", going around"); } }
     /** What we did here was undone, or a door stayed shut: this land has an owner, whatever the map says. */
     void refused(int x, int z) {
@@ -725,13 +730,22 @@ public final class Brain {
         if (cannon == null || !dim.equals("minecraft:overworld")) return false;
         boolean in = false; for (int[] q : cannon.sites()) in |= x >= q[0] && x <= q[3] && y >= q[1] && y <= q[4] && z >= q[2] && z <= q[5];
         if (!in || scaffold.contains(P.pack(x, y, z)) || tick - laid.getOrDefault(P.pack(x, y, z), -99999L) < 6000) return false;
-        Cells.Info i = mem.info(x, y, z);
+        Cells.Info i = mem.info(x, y, z); if (planted(x, y, z)) return stack.isEmpty() || !stack.peekLast().name.equals("mine");
         if (i.height <= 0 || i.id.equals("minecraft:snow") || i.is(Cells.WORKBENCH | Cells.LEAVES)) return false;
         return stack.isEmpty() || !Set.of("mine", "strip", "build_module", "build").contains(stack.peekLast().name);
     }
+    /** Inside the box of his building. */
+    boolean site(long p) { if (cannon == null || !dim.equals("minecraft:overworld")) return false; int x = P.x(p), y = P.y(p), z = P.z(p); for (int[] q : cannon.sites()) if (x >= q[0] && x <= q[3] && y >= q[1] && y <= q[4] && z >= q[2] && z <= q[5]) return true; return false; }
     /** What I put down myself a moment ago, to work on it: that I take up again wherever it stands. */
     final Map<Long, Long> laid = new HashMap<>();
+    /** The last thing a cannon of his has printed, and what I have set by hand since and cannot see. */
+    public String printed = ""; final Set<String> setByHand = new HashSet<>();
     void laid(int x, int y, int z) { if (laid.size() > 400) laid.values().removeIf(t -> tick - t > 6000); laid.put(P.pack(x, y, z), tick); }
+    private static final java.util.regex.Pattern WORKS = java.util.regex.Pattern.compile("[a-z_]*(create|tfmg|mekanism|toms_storage|minecraft)[a-z_]*:([a-z_]*_)?(belt|depot|press|mixer|basin|millstone|crushing_wheel|funnel|chute|hopper|deployer|encased_fan|spout|item_drain|saw|drill|harvester|ejector|mechanical_arm|mechanical_crafter)");
+    /** Something that works on things stands within that many blocks. */
+    boolean machineBy(int x, int y, int z, int r) { for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) for (int dz = -r; dz <= r; dz++) if (mem.known(x + dx, y + dy, z + dz) && !mem.info(x + dx, y + dy, z + dz).is(Cells.AIR) && WORKS.matcher(mem.info(x + dx, y + dy, z + dz).id).matches()) return true; return stations.inside(dim, x, y, z); }
+    /** It fell out of a machine, or it is on the way into one: not mine to take along. */
+    boolean fromMachine(Sighting s) { return machineBy(P.floor(s.x), P.floor(s.y + 0.1), P.floor(s.z), 3); }
     /** The terminal I have left open, because the next thing is most likely done there too. */
     long keptOpen = Long.MIN_VALUE, keptAt;
     void shutKept() { if (keptOpen == Long.MIN_VALUE) return; keptOpen = Long.MIN_VALUE; if (me.menu() != null) me.closeMenu(); }
@@ -784,6 +798,7 @@ public final class Brain {
         stations.dim = dimension;
         stations.barred = (x, z) -> foreign(x, z) || room != null && room.dim.equals(dim) && room.inside(x, z, 2);
         chests.roomy = r -> room != null && room.has(r.dim, r.pos);
+        chests.first = p -> { for (Task t : stack) if (t instanceof Feeder f && f.draws(p)) return true; return false; };
         chests.closed = r -> r.supply && !chests.showAll && !hasTask("cannon") && !hasTask("build") && !hasTask("inspect") && !forTheBuilding() || (r.pos == Chests.PACK ? chestOff.getOrDefault(r.pos, 0L) > tick : r.dim.equals(dim) && (room != null && (room.isDesk(r.dim, r.pos) || Chests.terminal(r) && room.dim.equals(r.dim) && room.inside(P.x(r.pos), P.z(r.pos), 1)) || foreign(r.pos) || me != null && grim(r.pos) || chestOff.getOrDefault(r.pos, 0L) > tick || me != null && r.missed > 0 && r.shut(me.gameTime(), chests.athome.test(r))));
         chests.way = r -> !r.dim.equals(dim) || me == null ? 0 : Math.hypot(P.dist(r.pos, me.x(), P.y(r.pos), me.z()), 2.2 * (P.y(r.pos) - me.y())) + (me.y() - P.y(r.pos) > 14 && !chests.athome.test(r) ? 3 * (me.y() - P.y(r.pos)) : 0); // down a mine is further than it looks
         chests.sawPack = () -> packSeen = tick;
@@ -1007,7 +1022,7 @@ public final class Brain {
     }
     public void resume() {
         if (run != Run.PAUSED) return;
-        run = Run.RUNNING; woken = true;
+        run = Run.RUNNING; woken = true; aliveAt = tick; // the time he had the controls is no time of mine
         pauseWhy = "";
         event("resumed", "");
     }
@@ -1170,8 +1185,8 @@ public final class Brain {
     public Map<String, Integer> gunMiss = Map.of();
     /** Places of the building that a look all over it did not show: something stands in front. */ Set<Long> hidden = Set.of();
     private boolean forTheBuilding() { for (Task t : stack) if (t instanceof Work.Get g && !plan.on && g.all().stream().allMatch(gunMiss::containsKey)) return true; return false; }
-    boolean asked() { return !plan.on && (hasTask("move_store") || hasTask("get") || hasTask("cannon") || hasTask("build")); }
-    boolean errand() { return stocking && hasTask("plan") || hasTask("move_store") || hasTask("scan_chests") || hasTask("cannon") || !plan.on && hasTask("build"); }
+    boolean asked() { return !plan.on && (hasTask("move_store") || hasTask("get") || hasTask("cannon") || hasTask("build") || hasTask("finish")); }
+    boolean errand() { return stocking && hasTask("plan") || hasTask("move_store") || hasTask("scan_chests") || hasTask("cannon") || hasTask("finish") || !plan.on && hasTask("build"); }
     /** The plan has just begun and I still look what is there already. */
     boolean stocking;
     /** No climbing down into caves before this tick. */
@@ -1205,13 +1220,13 @@ public final class Brain {
     /** Run an order. Returns what to tell whoever gave it. */
     public String order(Orders.Order o) {
         switch (o.task) {
-            case "stop" -> { if (plan.on) { plan.on = false; diary("Stopped by order."); save(); } stop("told to stop"); return "stopped"; }
+            case "stop" -> { wasPlan = plan.on; if (plan.on) { plan.on = false; diary("Stopped by order."); save(); } stop("told to stop"); return "stopped"; }
             case "pause" -> { pause("told to pause"); return "paused"; }
             case "resume" -> {
                 if (run == Run.PAUSED) { resume(); return "carrying on"; }
-                // stopped, for a recording say: people mean the plan, whatever it is called in here
-                if (!plan.steps.isEmpty() && !(plan.on && stack.stream().anyMatch(t -> t instanceof PlanRun))) return plan("start", null);
-                return run == Run.RUNNING ? "I am at it already: " + status() : "there is nothing to go on with, /bot plan start begins";
+                // stopped, for a recording say: people mean the plan, but only when it was the plan I was stopped at
+                if (wasPlan && !plan.steps.isEmpty() && !(plan.on && stack.stream().anyMatch(t -> t instanceof PlanRun))) return plan("start", null);
+                return run == Run.RUNNING ? "I am at it already: " + status() : "there is nothing to go on with, I stand by";
             }
             case "status" -> { return status(); }
             case "grave" -> { long at = P.pack(o.i("x", 0), o.i("y", 0), o.i("z", 0)); if (graves.stream().noneMatch(g -> g.at == at)) graves.add(0, new Grave(at, String.valueOf(o.args.getOrDefault("dimension", dim)), true, 0)); save(); return graves.size() + " places where I lost things"; }
@@ -1234,6 +1249,7 @@ public final class Brain {
             case "deliver" -> { if (recipes == null) return "recipe file is not loaded: " + recipeProblem; String id = Barrels.find(this, o.s("what")); if (id == null) return "I know nothing called \"" + o.s("what").replace('_', ' ') + "\""; o.args.put("what", id); }
             case "module" -> { boolean known = false; for (String k : stations.modules.keySet()) known |= k.equalsIgnoreCase(o.s("what")); if (!known) return "I know no module " + o.s("what") + (stations.modules.isEmpty() ? ". No modules file is loaded" : ". There is " + String.join(", ", stations.modules.keySet())) + (stations.problem.isEmpty() ? "" : " (problems: " + stations.problem + ")"); }
             case "build" -> { String r = Build.say(this, o); if (r != null) return r; }
+            case "finish" -> { String r = Finish.say(this, o); if (r != null) return r; }
             default -> { }
         }
         if (o.mode.equals("queue") && !stack.isEmpty()) { queue.add(o); return "queued"; }
@@ -1251,6 +1267,8 @@ public final class Brain {
         return "waiting, the player has the controls";
     }
 
+    /** It was the big plan that the last stop ended, and nothing else was asked of me since. */
+    private boolean wasPlan;
     private PlanRun planRun() { for (Task t : stack) if (t instanceof PlanRun p) return p; return null; }
     /** /bot plan start, status, pause, skip, next, castle, reset. */
     /** For a new build put in while the old one was at work. */
@@ -1944,6 +1962,7 @@ public final class Brain {
     }
     /** What the resolver may count on right now. */
     public Resolver.World world(Set<String> banned) {
+        if (!plan.on) Wall.find(this);
         Resolver.World w = new Resolver.World();
         Set<String> seen = new HashSet<>();
         Map<String, Double> near = new HashMap<>();

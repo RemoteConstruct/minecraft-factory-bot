@@ -112,6 +112,8 @@ public final class Chests {
     public Rec get(String dim, long pos) { return all.get(key(dim, pos)); }
     public void forget(String dim, long pos) { if (all.remove(key(dim, pos)) != null) dirty = true; }
     static boolean terminal(Rec r) { return r.block != null && r.block.endsWith("_terminal"); }
+    /** The store terminal nearest to there, or MIN_VALUE. */
+    long terminalBy(String dim, double x, double y, double z, double r) { long best = Long.MIN_VALUE; double d = r; for (Rec t : all.values()) if (terminal(t) && t.dim.equals(dim) && !t.off && t.pos != PACK && !closed.test(t) && P.dist(t.pos, x, y, z) < d) { d = P.dist(t.pos, x, y, z); best = t.pos; } return best; }
     /** Everything in it is listed by a terminal close by as well: the same things, seen twice. */
     boolean twice(Rec r) {
         if (r.items.isEmpty()) return false;
@@ -131,6 +133,8 @@ public final class Chests {
         return m;
     }
     int worn(String id, String dim) { int n = 0; for (Rec r : all.values()) if (r.dim.equals(dim) && athome.test(r) && !closed.test(r)) n = Math.max(n, r.worn.getOrDefault(id, 0)); return n; }
+    /** The store that work in hand draws on. */
+    java.util.function.LongPredicate first = p -> false;
     /** Nearest container known to hold the item. */
     public Rec with(String id, String dim, double x, double y, double z, Set<Long> skip) {
         Rec b = null;
@@ -138,6 +142,8 @@ public final class Chests {
         for (Rec r : all.values()) {
             if (!r.dim.equals(dim) || !r.items.containsKey(id) || skip.contains(r.pos) || outside(r) || closed.test(r) || buried.test(r) || cheap(id, r)) continue;
             double d = r.pos == PACK ? -1 : P.dist(r.pos, x, y + (P.y(r.pos) - y) * -1.2, z);
+            // the whole store behind one door comes before a handful in some chest: the one the cannon draws on always, any other when it is not far
+            if (terminal(r) && r.pos != PACK) d = first.test(r.pos) ? -0.5 : d <= 64 ? d / 10 : d;
             if (d < bd) { bd = d; b = r; }
         }
         return b;

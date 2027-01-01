@@ -217,6 +217,19 @@ final class Body implements Avatar {
         if (toms != null) { toms.fill(v, Body::view); shown = v; }
         return v;
     }
+    @Override public int[] emitter() {
+        if (!containerOpen() || !pl().containerMenu.getClass().getName().endsWith(".LevelEmitterMenu")) return null;
+        try { Object m = pl().containerMenu; return new int[] {m.getClass().getField("count").getInt(m), m.getClass().getField("lessThan").getBoolean(m) ? 1 : 0}; } catch (ReflectiveOperationException e) { FactoryBot.LOG.warn("Level emitter", e); return null; }
+    }
+    @Override public boolean setEmitter(int count, boolean less) {
+        int[] is = emitter(); if (is == null || mc.screen == null) return false;
+        boolean box = false, button = false;
+        for (var w : List.copyOf(mc.screen.children())) {
+            if (w instanceof net.minecraft.client.gui.components.EditBox e) { box = true; if (!e.getValue().equals("" + count)) { mc.screen.mouseClicked(e.getX() + 3, e.getY() + 3, 0); e.setValue("" + count); } }
+            else if (w instanceof net.minecraft.client.gui.components.AbstractWidget a && w.getClass().getSimpleName().equals("ToggleButton")) try { button = true; if ((boolean) w.getClass().getMethod("getState").invoke(w) != less) mc.screen.mouseClicked(a.getX() + a.getWidth() / 2.0, a.getY() + a.getHeight() / 2.0, 0); } catch (ReflectiveOperationException x) { FactoryBot.LOG.warn("Level emitter", x); return false; }
+        }
+        return box && button;
+    }
     private Toms toms;
     /** The terminal that is open now, or null. */
     private Toms shop() { return toms = containerOpen() ? Toms.of(pl().containerMenu, toms) : null; }

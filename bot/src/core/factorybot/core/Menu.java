@@ -273,15 +273,26 @@ public final class Menu {
         button("minecraft:compass", "Here", rx, y + 30, (rw - 3) / 2, 18, TEXT, "Use the spot where I stand", () -> { typed.put("cx", "" + P.floor(b.me.x())); typed.put("cy", "" + P.floor(b.me.y())); typed.put("cz", "" + P.floor(b.me.z())); });
         int[] own1 = b.cannon.spot(n), s = own1 != null ? own1 : b.cfg.castleSpot;
         button("minecraft:nether_brick", own1 != null ? "Its place" : "Castle", rx + (rw + 3) / 2, y + 30, (rw - 3) / 2, 18, TEXT, own1 != null ? "The corner that was planned for this one" : "Use the corner of the castle from the settings", s == null ? null : () -> { typed.put("cx", "" + s[0]); typed.put("cy", "" + s[1]); typed.put("cz", "" + s[2]); });
-        button("minecraft:writable_book", "Inspect", rx + rw / 2 + 2, y + 52, rw - rw / 2 - 2, 20, TEXT, "Walks over the finished building and compares it with the schematic", ok ? () -> host.order("cannon verify " + at + " " + n) : () -> say("Type the corner first"));
-        careful("create:schematicannon", "Do it all", rx, y + 52, rw / 2 - 2, 20, "The bot sets up its own cannon, hauls the blocks and prints", ok ? () -> host.order("build " + n + " " + at) : () -> say("Type the corner first"));
-        y += 90; int bw = (w - 12) / 4;
+        if (unfolded) button("minecraft:writable_book", "Inspect", rx + rw / 2 + 2, y + 52, rw - rw / 2 - 2, 20, TEXT, "Walks over the finished building and compares it with the schematic", ok ? () -> host.order("cannon verify " + at + " " + n) : () -> say("Type the corner first"));
+        if (unfolded) careful("create:schematicannon", "Do it all", rx, y + 52, rw / 2 - 2, 20, "The bot sets up its own cannon, hauls the blocks and prints", ok ? () -> host.order("build " + n + " " + at) : () -> say("Type the corner first"));
+        if (!unfolded) careful("create:schematicannon", "Load and fire", rx, y + 52, rw, 20, "Puts it into the cannon I placed, makes what is missing, presses play and does the last steps by hand. One that is still being printed is finished first", ok ? () -> host.order("cannon print " + at + " " + n) : () -> say("Type the corner first"));
+        y += 90; int bw = (w - 16) / 5;
+        if (!unfolded) {
+            int cw = (w - 8) / 4;
+            button("minecraft:barrier", "Stop", x, y, cw, 20, BAD, "I stop what I am doing. The cannon itself goes on until it lacks something", () -> host.order("stop"));
+            frame(x + cw + 4, y, 2 * cw, 20, CARD, LINE); text("Finish prints by myself", x + cw + 9, y + 6, 2 * cw - 44, TEXT); toggle(x + 3 * cw - 26, y + 4, b.cfg.finishPrints, () -> { b.cfg.finishPrints = !b.cfg.finishPrints; host.save(); });
+            button("", "More", x + 3 * cw + 8, y, w - 3 * cw - 8, 20, DIM, "Load, Fire, Check, Fix, Finish, Inspect, Do it all", () -> unfolded = true);
+            list(q, x, y + 26, w, h - 116); return;
+        }
+        button("", "Less", x + w - 110, y - 90 - 18, 36, 14, DIM, "Back to the few buttons", () -> unfolded = false);
         careful("create:schematic", "Load", x, y, bw, 20, "Writes this schematic and puts it into the cannon I placed, at this corner. An old one comes out", ok ? () -> host.order("cannon load " + at + " " + n) : () -> say("Type the corner first"));
         button("minecraft:spyglass", "Check", x + bw + 4, y, bw, 20, TEXT, "Is the schematic in the cannon I placed in the right place, and what is missing?", () -> host.order("cannon check" + (ok ? " " + at : "")));
         careful("minecraft:compass", "Fix", x + 2 * (bw + 4), y, bw, 20, "Moves the schematic in the cannon I placed to this corner. The chests stay as they are", ok ? () -> host.order("cannon fix " + at) : () -> say("Type the corner first"));
         careful("minecraft:gunpowder", "Fire", x + 3 * (bw + 4), y, bw, 20, "Keeps the chest at my cannon full and presses play", () -> host.order("cannon"));
+        button("minecraft:water_bucket", "Finish", x + 4 * (bw + 4), y, bw, 20, TEXT, "What is left to do by hand once it is printed: water, filters and the rest of steps.txt", Finish.has(b, n) ? () -> host.order("finish " + n) : null);
         list(q, x, y + 26, w, h - 116);
     }
+    private boolean unfolded;
     private boolean wide; public boolean listed() { return wide; }
     static String stacks(int n) { int s = n / 64, r = n % 64; return s == 0 ? "" + r : s + (s == 1 ? " stack" : " stacks") + (r == 0 ? "" : " + " + r); }
     /** What it takes, what is short comes first. */

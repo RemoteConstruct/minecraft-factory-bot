@@ -9,7 +9,7 @@ public final class Config {
     public String linkDir = "factory-bot/bot-link";
     public String routesFile = "factory-bot/item_routes.json";
     public boolean linkCommands = true, watchWhilePlaying = true, runUnfocused = true, protectHome = true, travelDig = true, travelPlace = true,
-            barrelRoom = true, myStore = true, autoHome = true, spareHomeAnimals = true, useBenches = true, sideOres = true, shutMine = true, nightMine = true, overlay = false, showPath = true, fellWholeTree = true, replantTrees = true, autoRespawn = true, recoverAfterDeath = true, autoGather = true;
+            barrelRoom = true, myStore = true, autoHome = true, finishPrints = true, spareHomeAnimals = true, useBenches = true, sideOres = true, shutMine = true, nightMine = true, overlay = false, showPath = true, fellWholeTree = true, replantTrees = true, autoRespawn = true, recoverAfterDeath = true, autoGather = true;
     public int homeRadius = 24, eatAt = 14, pathNodes = 60000, viewBlocks = 96, raysPerTick = 260, searchRadius = 160, maxTreeLogs = 40, maxFurnaces = 6, autoResumeSeconds = 0;
     public double visionMillis = 1.2, hearing = 8;
     public String modulesFile = "", planFile = "", planAsk = "wait";
@@ -53,6 +53,7 @@ public final class Config {
         k.add(new Key("replant_trees", "Put a sapling back where the tree stood when there is one in the bag.", () -> "" + replantTrees, v -> replantTrees = bool(v)));
         k.add(new Key("keep_on_me", "Things that stay on you: never put into a chest or thrown away unless you name them. Names or parts of names with commas between.", () -> String.join(", ", keepOnMe), v -> { List<String> q = new ArrayList<>(); for (String w : v.toLowerCase(Locale.ROOT).split(",")) if (!w.isBlank()) q.add(w.trim().replace(' ', '_')); keepOnMe = q; }));
         k.add(new Key("only_my_storage", "On your orders, take things only from your storage terminal and the chests within 48 blocks of it (and those beside the cannon). false = from any chest it has ever looked into.", () -> "" + myStore, v -> myStore = bool(v)));
+        k.add(new Key("finish_prints", "Finish prints by myself: water, filters and whatever else steps.txt says a cannon cannot do.", () -> "" + finishPrints, v -> finishPrints = bool(v)));
         k.add(new Key("auto_gather_for_builds", "Get missing building materials by itself instead of stopping.", () -> "" + autoGather, v -> autoGather = bool(v)));
         k.add(new Key("barrel_room", "Build a room of barrels at home and keep everything in there.", () -> "" + barrelRoom, v -> barrelRoom = bool(v)));
         k.add(new Key("max_furnaces", "Furnaces used side by side for big batches.", () -> "" + maxFurnaces, v -> maxFurnaces = num(v, 1, 16)));
